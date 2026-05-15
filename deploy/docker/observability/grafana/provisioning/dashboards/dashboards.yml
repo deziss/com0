@@ -1,0 +1,18 @@
+# Dashboard provider — tells Grafana to scan a directory for JSON
+# dashboard files at startup. We point it at a sibling `dashboards/`
+# directory under provisioning; drop dashboard JSON in there and it
+# shows up in the UI without an import step.
+
+apiVersion: 1
+
+providers:
+  - name: 'com0-dev'
+    orgId: 1
+    folder: 'Com0'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards/files
+      foldersFromFilesStructure: true

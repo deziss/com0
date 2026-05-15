@@ -1,0 +1,14 @@
+{
+  "name": "@com0/openapi-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "emit": "pnpm --filter @com0/control-plane openapi:emit",
+    "gen": "node run.mjs",
+    "all": "pnpm emit && pnpm gen"
+  },
+  "devDependencies": {
+    "@openapitools/openapi-generator-cli": "2.15.3"
+  }
+}

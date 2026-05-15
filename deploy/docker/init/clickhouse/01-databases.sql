@@ -1,0 +1,5 @@
+-- Com0 — ClickHouse initialization
+
+CREATE DATABASE IF NOT EXISTS com0;
+CREATE DATABASE IF NOT EXISTS com0_audit;
+CREATE DATABASE IF NOT EXISTS com0_billing;

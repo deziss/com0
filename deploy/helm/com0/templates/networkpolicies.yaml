@@ -1,0 +1,100 @@
+{{/*
+NetworkPolicies — default-deny + explicit allows.
+
+Self-host clusters often share a namespace with other tenants' apps.
+Without these policies, a compromised dispatcher pod could connect to
+arbitrary in-cluster services. With them, dispatchers can only reach:
+
+  • Postgres + Redis + RabbitMQ (the data plane it needs)
+  • Egress to the public internet (provider APIs are external)
+
+The control plane additionally accepts ingress from the dashboard +
+ingress controller, and from internal RPC peers (dispatchers calling
+back for outbox draining, etc).
+
+Disabled by default because vanilla kind / minikube doesn't run a
+NetworkPolicy controller. Production profile flips it on.
+*/}}
+{{- if .Values.security.networkPolicies.enabled }}
+
+# Default deny — everything in this namespace is closed unless an
+# explicit allow rule below opens it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny
+  labels: {{- include "com0.commonLabels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# Allow control plane + dispatchers to reach Postgres / Redis / RabbitMQ
+# inside the namespace, plus the cluster DNS + the public internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-app-egress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values: [{{ .Release.Name }}]
+  policyTypes: [Egress]
+  egress:
+    # Cluster DNS.
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # In-namespace data plane.
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [data-store, message-bus, cache]
+    # Public internet for provider APIs (Twilio, SendGrid, OpenAI, etc).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16          # link-local + AWS metadata
+              - 100.64.0.0/10           # CGNAT / GKE pod range
+---
+# Ingress to the control plane: only from the ingress controller +
+# from dashboard + dispatchers + ai-agents.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-control-plane-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: control-plane
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values: [{{ .Release.Name }}]
+      ports:
+        - protocol: TCP
+          port: 3000
+{{- end }}

@@ -1,0 +1,71 @@
+// Conversation = a thread spanning channels for a contact. The unified
+// inbox UX hinges on this: an email reply + a WhatsApp follow-up = one thread.
+
+enum ConversationState {
+  OPEN
+  PENDING
+  RESOLVED
+  ARCHIVED
+}
+
+enum ConversationAssignment {
+  UNASSIGNED
+  HUMAN_AGENT
+  AI_AGENT
+  BOT_FALLBACK
+}
+
+model Conversation {
+  id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String                 @db.Uuid
+  projectId         String                 @db.Uuid
+  contactId         String?                @db.Uuid
+  // Primary channel — additional channels recorded via `participatingChannels`.
+  primaryChannel    ChannelKind
+  participatingChannels ChannelKind[]      @default([])
+  state             ConversationState      @default(OPEN)
+  assignment        ConversationAssignment @default(UNASSIGNED)
+  assignedUserId    String?                @db.Uuid
+  assignedAgentId   String?                @db.Uuid
+  // AI-generated summary refreshed periodically.
+  aiSummary         String?
+  aiSummaryAt       DateTime?              @db.Timestamptz(6)
+  // Sentiment + intent latest snapshot.
+  sentimentScore    Float?                                                            // -1..1
+  intentLabels      String[]               @default([])
+  topicLabels       String[]               @default([])
+  // SLA timers.
+  firstResponseAt   DateTime?              @db.Timestamptz(6)
+  resolvedAt        DateTime?              @db.Timestamptz(6)
+  metadataJson      Json?
+  createdAt         DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @db.Timestamptz(6)
+
+  tenant            Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project           Project                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contact           Contact?               @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  messages          Message[]
+  notes             ConversationNote[]
+  agentRuns         AgentRun[]
+
+  @@index([tenantId, state])
+  @@index([projectId, updatedAt(sort: Desc)])
+  @@index([contactId])
+  @@index([assignedUserId])
+  @@map("conversations")
+}
+
+// Internal-only notes (not sent to contact).
+model ConversationNote {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId  String       @db.Uuid
+  authorUserId    String?      @db.Uuid                                          // null = AI agent
+  authorAgentId   String?      @db.Uuid
+  body            String
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@map("conversation_notes")
+}

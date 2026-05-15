@@ -1,0 +1,67 @@
+{{- /*
+Generates Deployments for the three services that don't fit the dispatcher
+or control-plane shape:
+  - inbound-event-consumer  (Kafka consumer)
+  - billing-aggregator      (periodic worker)
+  - workflow-runtime        (Temporal worker)
+
+Each has the same env wiring (DATABASE_URL + region) plus a per-service env
+block in values.yaml. None expose an HTTP service — only a Prometheus metrics
+endpoint that the cluster's scrape config picks up via the standard
+`prometheus.io/*` annotations.
+*/ -}}
+
+{{- range $name, $cfg := dict
+      "inbound-event-consumer" .Values.inboundEventConsumer
+      "billing-aggregator"     .Values.billingAggregator
+      "workflow-runtime"       .Values.workflowRuntime }}
+{{- if $cfg.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "com0.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "com0.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  replicas: {{ $cfg.replicas }}
+  selector:
+    matchLabels:
+      {{- include "com0.selectorLabels" (merge (dict "component" $name) $) | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9120"
+      labels:
+        {{- include "com0.selectorLabels" (merge (dict "component" $name) $) | nindent 8 }}
+    spec:
+      containers:
+        - name: {{ $name }}
+          image: {{ include "com0.image" (merge (dict "image" $cfg.image) $) }}
+          ports:
+            - { name: metrics, containerPort: 9120 }
+          env:
+            - { name: DATABASE_URL,            valueFrom: { secretKeyRef: { name: com0-db,     key: url } } }
+            - { name: RABBITMQ_URL,            valueFrom: { secretKeyRef: { name: com0-rabbit, key: url } } }
+            - { name: KAFKA_BROKERS,           value: {{ printf "%s-kafka:9092" $.Release.Name | quote }} }
+            - { name: COM0_REGION,             value: {{ $.Values.global.region | quote }} }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ $.Values.observability.otelEndpoint | quote }} }
+            {{- if eq $name "billing-aggregator" }}
+            - { name: STRIPE_SECRET_KEY,       valueFrom: { secretKeyRef: { name: com0-secrets, key: stripe-secret-key, optional: true } } }
+            {{- end }}
+            {{- range $k, $v := $cfg.env }}
+            - { name: {{ $k }}, value: {{ $v | quote }} }
+            {{- end }}
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits:   { cpu: "1",  memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: metrics }
+            initialDelaySeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: metrics }
+            initialDelaySeconds: 15
+---
+{{- end }}
+{{- end }}

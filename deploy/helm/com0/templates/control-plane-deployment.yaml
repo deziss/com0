@@ -1,0 +1,74 @@
+{{- if .Values.controlPlane.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "com0.fullname" . }}-control-plane
+  labels:
+    {{- include "com0.labels" . | nindent 4 }}
+    app.kubernetes.io/component: control-plane
+spec:
+  replicas: {{ .Values.controlPlane.replicas }}
+  selector:
+    matchLabels:
+      {{- include "com0.selectorLabels" (merge (dict "component" "control-plane") .) | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- if .Values.observability.prometheus.scrapeAnnotations }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+        {{- end }}
+      labels:
+        {{- include "com0.selectorLabels" (merge (dict "component" "control-plane") .) | nindent 8 }}
+    spec:
+      {{- include "com0.podSecurityContext" . | nindent 6 }}
+      {{- include "com0.topologySpread" (merge (dict "component" "control-plane") .) | nindent 6 }}
+      containers:
+        - name: control-plane
+          image: {{ include "com0.image" (merge (dict "image" .Values.controlPlane.image) .) }}
+          imagePullPolicy: {{ .Values.controlPlane.image.pullPolicy }}
+          {{- include "com0.containerSecurityContext" . | nindent 10 }}
+          ports:
+            - { name: http, containerPort: 3000 }
+          env:
+            - { name: NODE_ENV,            value: production }
+            - { name: COM0_DEPLOY_MODE,    value: {{ .Values.global.deployMode | quote }} }
+            - { name: COM0_REGION,         value: {{ .Values.global.region | quote }} }
+            - { name: API_PORT,            value: "3000" }
+            - { name: DATABASE_URL,        valueFrom: { secretKeyRef: { name: com0-db,         key: url } } }
+            - { name: REDIS_URL,           valueFrom: { secretKeyRef: { name: com0-redis,      key: url } } }
+            - { name: RABBITMQ_URL,        valueFrom: { secretKeyRef: { name: com0-rabbit,     key: url } } }
+            - { name: KAFKA_BROKERS,       value: {{ printf "%s-kafka:9092" .Release.Name | quote }} }
+            - { name: JWT_SECRET,          valueFrom: { secretKeyRef: { name: com0-secrets,    key: jwt-secret } } }
+            - { name: ENCRYPTION_KEY,      valueFrom: { secretKeyRef: { name: com0-secrets,    key: encryption-key } } }
+            - { name: FEATURE_HIPAA_MODE,  value: {{ .Values.compliance.hipaaMode | quote }} }
+            - { name: FEATURE_PCI_SCRUB,   value: {{ .Values.compliance.pciScrub  | quote }} }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.observability.otelEndpoint | quote }} }
+            {{- range $k, $v := .Values.controlPlane.env }}
+            - { name: {{ $k }}, value: {{ $v | quote }} }
+            {{- end }}
+          resources:
+            {{- toYaml .Values.controlPlane.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            initialDelaySeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 30
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "com0.fullname" . }}-control-plane
+  labels:
+    {{- include "com0.labels" . | nindent 4 }}
+    app.kubernetes.io/component: control-plane
+spec:
+  type: {{ .Values.controlPlane.service.type }}
+  ports:
+    - { name: http, port: {{ .Values.controlPlane.service.port }}, targetPort: http }
+  selector:
+    {{- include "com0.selectorLabels" (merge (dict "component" "control-plane") .) | nindent 4 }}
+{{- end }}

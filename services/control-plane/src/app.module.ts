@@ -1,0 +1,234 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { PrometheusModule } from '@willsoto/nestjs-prometheus';
+import { join } from 'node:path';
+import { loadEnv } from './config/env.js';
+import { PrismaModule } from './common/prisma.module.js';
+import { HealthController } from './health/health.controller.js';
+import { AuthModule } from './auth/auth.module.js';
+import { TenantModule } from './tenant/tenant.module.js';
+import { ProjectModule } from './project/project.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
+import { Com0GraphQLModule } from './graphql/graphql.module.js';
+import { TemplateModule } from './templates/template.module.js';
+import { WebhookModule } from './webhooks/webhook.module.js';
+import { ChannelsModule } from './channels/channels.module.js';
+import { ContactsModule } from './contacts/contacts.module.js';
+import { AgentsModule } from './agents/agents.module.js';
+import { SecretsModule } from './secrets/secrets.module.js';
+import { SuppressionModule } from './suppression/suppression.module.js';
+import { AuditModule } from './audit/audit.module.js';
+import { BillingModule } from './billing/billing.module.js';
+import { WorkflowsModule } from './workflows/workflows.module.js';
+import { TeamModule } from './team/team.module.js';
+import { KnowledgeModule } from './knowledge/knowledge.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
+import { InvitesModule } from './invites/invites.module.js';
+import { LogsModule } from './logs/logs.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
+import { LimitsModule } from './limits/limits.module.js';
+import { ComplianceModule } from './compliance/compliance.module.js';
+import { StreamsModule } from './streams/streams.module.js';
+import { VerifyModule } from './verify/verify.module.js';
+import { LookupModule } from './lookup/lookup.module.js';
+import { DsrModule } from './dsr/dsr.module.js';
+import { PreferencesModule } from './preferences/preferences.module.js';
+import { NumbersModule } from './numbers/numbers.module.js';
+import { CostModule } from './cost/cost.module.js';
+import { ProxyModule } from './proxy/proxy.module.js';
+import { RoutingModule } from './routing/routing.module.js';
+import { ConversationsModule } from './conversations/conversations.module.js';
+import { EmailOnboardingModule } from './email-onboarding/email-onboarding.module.js';
+import { StatusModule } from './status/status.module.js';
+import { SendTimeModule } from './send-time/send-time.module.js';
+import { SurveysModule } from './surveys/surveys.module.js';
+import { SegmentsModule } from './segments/segments.module.js';
+import { SavedRepliesModule } from './saved-replies/saved-replies.module.js';
+import { SlackModule } from './slack/slack.module.js';
+import { ImpersonationModule } from './impersonation/impersonation.module.js';
+import { EmailTrackingModule } from './email-tracking/tracking.module.js';
+import { OnboardingModule } from './onboarding/onboarding.module.js';
+import { QuietHoursModule } from './quiet-hours/quiet-hours.module.js';
+import { SenderHealthModule } from './sender-health/sender-health.module.js';
+import { ApiKeysModule } from './api-keys/api-keys.module.js';
+import { ScimModule } from './scim/scim.module.js';
+import { BulkModule } from './bulk/bulk.module.js';
+import { AbuseModule } from './abuse/abuse.module.js';
+import { ProviderHealthModule } from './provider-health/provider-health.module.js';
+import { WarmupModule } from './warmup/warmup.module.js';
+import { SlaModule } from './sla/sla.module.js';
+import { AgentCapacityModule } from './agent-capacity/capacity.module.js';
+import { TenantExportModule } from './tenant-export/export.module.js';
+import { ProviderCredentialsModule } from './provider-credentials/provider-credentials.module.js';
+import { LineageModule } from './lineage/lineage.module.js';
+import { BackupDrillsModule } from './backup-drills/backup-drills.module.js';
+import { RoutingOptimizerModule } from './routing-optimizer/optimizer.module.js';
+import { CostAnomalyModule } from './cost-anomaly/anomaly.module.js';
+import { CostLogModule } from './cost-log/cost-log.module.js';
+import { TenantCloneModule } from './tenant-clone/clone.module.js';
+import { ResidencyModule } from './residency/residency.module.js';
+import { VoiceRecordingModule } from './voice-recording/recording.module.js';
+import { ConsentTimelineModule } from './consent-timeline/consent-timeline.module.js';
+import { ChaosModule } from './chaos/chaos.module.js';
+import { AgentBudgetsModule } from './agent-budgets/agent-budgets.module.js';
+import { EmailScorerModule } from './email-scorer/email-scorer.module.js';
+import { ScheduledReportsModule } from './scheduled-reports/scheduled-reports.module.js';
+import { ContactTagsModule } from './contact-tags/contact-tags.module.js';
+import { ForecastingModule } from './forecasting/forecasting.module.js';
+import { KbIngestionModule } from './kb-ingestion/kb-ingestion.module.js';
+import { LinkPoliciesModule } from './link-policies/link-policies.module.js';
+import { PromptLibraryModule } from './prompt-library/prompt-library.module.js';
+import { TrustPortalModule } from './trust-portal/trust-portal.module.js';
+import { AttestationModule } from './compliance-attestation/attestation.module.js';
+import { ResourceVersioningModule } from './resource-versioning/snapshots.module.js';
+import { InboundClassifierModule } from './inbound-classifier/inbound-classifier.module.js';
+import { SiemExportModule } from './siem-export/siem.module.js';
+import { RegionHealthModule } from './region-health/region-health.module.js';
+import { OnboardingSequenceModule } from './onboarding-sequence/onboarding-sequence.module.js';
+import { CsvMapperModule } from './csv-mapper/csv-mapper.module.js';
+import { DeployHooksModule } from './deploy-hooks/deploy-hooks.module.js';
+import { SsoModule } from './sso/sso.module.js';
+import { PreferenceCenterModule } from './preference-center/preference-center.module.js';
+import { DlqModule } from './dlq/dlq.module.js';
+import { UsageAlertsModule } from './usage-alerts/usage-alerts.module.js';
+import { ApiChangelogModule } from './api-changelog/api-changelog.module.js';
+import { TcrRegistrationsModule } from './tcr-registrations/tcr-registrations.module.js';
+import { IvrFlowsModule } from './ivr-flows/ivr-flows.module.js';
+import { TemplateBlocksModule } from './template-blocks/template-blocks.module.js';
+import { RegionFailoverModule } from './region-failover/region-failover.module.js';
+import { SmsRateCardsModule } from './sms-rate-cards/sms-rate-cards.module.js';
+import { NumberPortingModule } from './number-porting/number-porting.module.js';
+import { WhatsAppTemplatesModule } from './whatsapp-templates/whatsapp-templates.module.js';
+import { EmailSenderAuthModule } from './email-sender-auth/email-sender-auth.module.js';
+import { WebhookTransformsModule } from './webhook-transforms/webhook-transforms.module.js';
+import { CarrierOutagesModule } from './carrier-outages/carrier-outages.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      cache: true,
+      validate: (env) => loadEnv(),
+    }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
+    PrometheusModule.register({ defaultMetrics: { enabled: true } }),
+    GraphQLModule.forRootAsync<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      inject: [ConfigService],
+      useFactory: () => ({
+        autoSchemaFile: join(process.cwd(), 'schema.gql'),
+        sortSchema: true,
+        playground: false,
+        introspection: process.env.NODE_ENV !== 'production',
+        subscriptions: { 'graphql-ws': true },
+        path: '/graphql',
+        context: ({ req, res }: any) => ({ req, res }),
+      }),
+    }),
+    PrismaModule,
+    SecretsModule,
+    AuditModule,
+    AuthModule,
+    TenantModule,
+    ProjectModule,
+    TemplateModule,
+    MessagingModule,
+    WebhookModule,
+    ChannelsModule,
+    ContactsModule,
+    AgentsModule,
+    SuppressionModule,
+    BillingModule,
+    WorkflowsModule,
+    TeamModule,
+    KnowledgeModule,
+    AnalyticsModule,
+    InvitesModule,
+    LogsModule,
+    UploadsModule,
+    LimitsModule,
+    ComplianceModule,
+    StreamsModule,
+    VerifyModule,
+    LookupModule,
+    DsrModule,
+    PreferencesModule,
+    NumbersModule,
+    CostModule,
+    ProxyModule,
+    RoutingModule,
+    ConversationsModule,
+    EmailOnboardingModule,
+    StatusModule,
+    SendTimeModule,
+    SurveysModule,
+    SegmentsModule,
+    SavedRepliesModule,
+    SlackModule,
+    ImpersonationModule,
+    EmailTrackingModule,
+    OnboardingModule,
+    QuietHoursModule,
+    SenderHealthModule,
+    ApiKeysModule,
+    ScimModule,
+    BulkModule,
+    AbuseModule,
+    ProviderHealthModule,
+    WarmupModule,
+    SlaModule,
+    AgentCapacityModule,
+    TenantExportModule,
+    ProviderCredentialsModule,
+    LineageModule,
+    BackupDrillsModule,
+    RoutingOptimizerModule,
+    CostAnomalyModule,
+    CostLogModule,
+    TenantCloneModule,
+    ResidencyModule,
+    VoiceRecordingModule,
+    ConsentTimelineModule,
+    ChaosModule,
+    AgentBudgetsModule,
+    EmailScorerModule,
+    ScheduledReportsModule,
+    ContactTagsModule,
+    ForecastingModule,
+    KbIngestionModule,
+    LinkPoliciesModule,
+    PromptLibraryModule,
+    TrustPortalModule,
+    AttestationModule,
+    ResourceVersioningModule,
+    InboundClassifierModule,
+    SiemExportModule,
+    RegionHealthModule,
+    OnboardingSequenceModule,
+    CsvMapperModule,
+    DeployHooksModule,
+    SsoModule,
+    PreferenceCenterModule,
+    DlqModule,
+    UsageAlertsModule,
+    ApiChangelogModule,
+    TcrRegistrationsModule,
+    IvrFlowsModule,
+    TemplateBlocksModule,
+    RegionFailoverModule,
+    SmsRateCardsModule,
+    NumberPortingModule,
+    WhatsAppTemplatesModule,
+    EmailSenderAuthModule,
+    WebhookTransformsModule,
+    CarrierOutagesModule,
+    Com0GraphQLModule,
+  ],
+  controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+})
+export class AppModule {}

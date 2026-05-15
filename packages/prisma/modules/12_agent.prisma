@@ -1,0 +1,235 @@
+// AI agents — first-class, not bolted-on. The Agent owns a system prompt,
+// a set of allowed tools, optional knowledge bases, guardrail config, and
+// channel bindings. Each invocation creates an AgentRun with full trace.
+
+enum AgentKind {
+  AUTORESPONDER       // replies to inbound on a channel within rules
+  IVR_VOICE           // conversational IVR replacement
+  COPILOT             // suggests replies to human agents (does not send)
+  WORKFLOW            // multi-step orchestrator triggered by events
+  CLASSIFIER          // sentiment / intent / topic on every inbound
+}
+
+model AIAgent {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String            @db.Uuid
+  projectId       String            @db.Uuid
+  slug            String                                                              // unique per project
+  name            String
+  kind            AgentKind
+  description     String?
+  systemPrompt    String
+  // Model + provider routing — picked up by the LLM gateway.
+  modelRef        String                                                              // e.g. "anthropic:claude-opus-4-7" | "openai:gpt-5" | "self:llama-3-70b"
+  modelParamsJson Json?                                                               // temperature, max_tokens, etc.
+  // Allowed tools (resolved against AgentTool registry below).
+  allowedTools    String[]          @default([])
+  // Channels this agent can act on.
+  channels        ChannelKind[]     @default([])
+  // Optional knowledge bases attached for RAG.
+  knowledgeBaseIds String[]         @default([])
+  // Guardrail policy.
+  guardrailJson   Json?
+  // BYO key — overrides tenant-default LLM credentials.
+  byoKeyEnvVar    String?
+  enabled         Boolean           @default(true)
+  // Versioning — editing creates a new version row; this points to active.
+  activeVersionId String?           @db.Uuid
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(6)
+
+  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions        AgentVersion[]
+  runs            AgentRun[]
+
+  @@unique([projectId, slug])
+  @@index([tenantId])
+  @@map("ai_agents")
+}
+
+model AgentVersion {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId         String   @db.Uuid
+  version         Int
+  systemPrompt    String
+  modelRef        String
+  modelParamsJson Json?
+  allowedTools    String[]
+  guardrailJson   Json?
+  // Eval results recorded when this version was promoted.
+  evalSummaryJson Json?
+  createdById     String?  @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  agent           AIAgent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, version])
+  @@map("agent_versions")
+}
+
+// Tool registry — both built-in (send_message, lookup_contact, query_kb...) and
+// customer-defined (HTTP-call style).
+enum AgentToolKind {
+  BUILTIN
+  HTTP_OPENAPI
+  WEBHOOK
+}
+
+model AgentTool {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String        @db.Uuid
+  projectId     String?       @db.Uuid
+  slug          String
+  name          String
+  kind          AgentToolKind
+  description   String?
+  // For BUILTIN: name is enough. For HTTP_OPENAPI: spec + auth. For WEBHOOK: url + secret.
+  configJson    Json
+  enabled       Boolean       @default(true)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@unique([projectId, slug])
+  @@index([tenantId])
+  @@map("agent_tools")
+}
+
+enum AgentRunStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  TIMED_OUT
+  ABORTED
+  AWAITING_HUMAN
+}
+
+model AgentRun {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String           @db.Uuid
+  projectId       String           @db.Uuid
+  agentId         String           @db.Uuid
+  agentVersionId  String?          @db.Uuid
+  conversationId  String?          @db.Uuid
+  triggerSource   String                                                                 // "webhook" | "inbound:sms" | "schedule" | ...
+  triggerJson     Json?
+  inputJson       Json?
+  status          AgentRunStatus   @default(RUNNING)
+  // Token + cost accounting (mirrors UsageRecord but local to the run).
+  tokensInput     Int              @default(0)
+  tokensOutput    Int              @default(0)
+  costMicrosUsd   BigInt           @default(0)
+  // Trace pointer to Langfuse (or compatible).
+  traceId         String?
+  startedAt       DateTime         @default(now()) @db.Timestamptz(6)
+  finishedAt      DateTime?        @db.Timestamptz(6)
+  errorMessage    String?
+  // Final output snapshot — last assistant message + structured result.
+  outputJson      Json?
+
+  agent           AIAgent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  conversation    Conversation?    @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  steps           AgentStep[]
+
+  @@index([tenantId, startedAt(sort: Desc)])
+  @@index([agentId])
+  @@index([conversationId])
+  @@map("agent_runs")
+}
+
+enum AgentStepKind {
+  USER_INPUT
+  MODEL_CALL
+  TOOL_CALL
+  TOOL_RESULT
+  GUARDRAIL_CHECK
+  HUMAN_HANDOFF
+  FINAL_OUTPUT
+}
+
+model AgentStep {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId         String         @db.Uuid
+  index         Int
+  kind          AgentStepKind
+  payloadJson   Json
+  startedAt     DateTime       @default(now()) @db.Timestamptz(6)
+  finishedAt    DateTime?      @db.Timestamptz(6)
+  tokensInput   Int?
+  tokensOutput  Int?
+  costMicrosUsd BigInt?
+
+  run           AgentRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, index])
+  @@index([runId])
+  @@map("agent_steps")
+}
+
+// Knowledge base for RAG. Documents → chunks (stored elsewhere — Qdrant/pgvector).
+enum KnowledgeBaseStatus {
+  PROVISIONING
+  READY
+  REINDEXING
+  ERROR
+}
+
+model KnowledgeBase {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String              @db.Uuid
+  projectId     String              @db.Uuid
+  name          String
+  description   String?
+  status        KnowledgeBaseStatus @default(PROVISIONING)
+  // Embedder model + dimensions.
+  embedModel    String              @default("bge-large-en-v1.5")
+  embedDims     Int                 @default(1024)
+  // Vector store backend ref (qdrant collection name / pgvector table).
+  vectorStore   String              @default("qdrant")
+  vectorRef     String?
+  documentCount Int                 @default(0)
+  chunkCount    Int                 @default(0)
+  createdAt     DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
+
+  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  documents     KnowledgeDocument[]
+
+  @@index([projectId])
+  @@map("knowledge_bases")
+}
+
+enum DocumentSource {
+  UPLOAD
+  URL
+  NOTION
+  CONFLUENCE
+  GDRIVE
+  SLACK_EXPORT
+  S3
+  WEBHOOK
+}
+
+model KnowledgeDocument {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  knowledgeBaseId String          @db.Uuid
+  source          DocumentSource
+  title           String?
+  uri             String?
+  contentType     String?
+  byteSize        Int?
+  hashSha256      String?
+  chunkCount      Int             @default(0)
+  ingestStatus    String          @default("PENDING")
+  ingestError     String?
+  metadataJson    Json?
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
+
+  knowledgeBase   KnowledgeBase   @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeBaseId])
+  @@index([hashSha256])
+  @@map("knowledge_documents")
+}

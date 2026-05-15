@@ -1,0 +1,77 @@
+# =============================================================================
+# Com0 — Production profile values
+#
+# Apply on top of the default values:
+#
+#   helm install com0 ./deploy/helm/com0 -f profiles/production.yaml
+#
+# This profile assumes a multi-AZ Kubernetes cluster with a
+# NetworkPolicy controller (Cilium / Calico / etc), a working ingress
+# controller, and external Postgres + Redis + RabbitMQ + Kafka clusters.
+# The bundled subcharts are turned off — production should not run
+# stateful stores under the application's own Helm release.
+# =============================================================================
+
+global:
+  deployMode: saas
+  imagePullSecrets:
+    - name: ghcr-pull
+
+# Bundled stores OFF — point at managed services via secrets-placeholder.
+postgresql: { enabled: false }
+redis: { enabled: false }
+rabbitmq: { enabled: false }
+
+# Heavy services ON.
+kafka:
+  enabled: false                 # use AWS MSK / Confluent Cloud externally
+pulsar:
+  enabled: false                 # use StreamNative Cloud externally
+clickhouse:
+  enabled: false                 # use ClickHouse Cloud externally
+opensearch:
+  enabled: false
+
+# Realtime DB push for collaborative editing + live dashboard updates.
+supabaseRealtime:
+  enabled: true
+
+# WebRTC — multi-region anycast TURN; SFU runs as its own deployment.
+coturn: { enabled: true, service: { type: LoadBalancer } }
+mediasoup: { enabled: true, replicas: 4 }
+
+# Workflow runtime requires a Temporal cluster reachable.
+workflowRuntime:
+  enabled: true
+
+# ----- Replica counts sized for SaaS load -----
+controlPlane:    { replicas: 4 }
+dashboard:       { replicas: 4 }
+aiAgents:        { replicas: 6 }
+realtimeHub:     { replicas: 6 }
+inboundReceiver: { replicas: 4 }
+webhookPump:     { replicas: 4 }
+
+dispatchers:
+  email:    { replicas: 6 }
+  sms:      { replicas: 6 }
+  whatsapp: { replicas: 4 }
+  voice:    { replicas: 3 }
+  push:     { replicas: 4 }
+  social:   { replicas: 2 }
+
+# ----- Security: full hardening -----
+security:
+  hardened: true
+  podDisruptionBudgets:
+    enabled: true
+    policy: minAvailable
+    minAvailable: 1
+  topologySpread:
+    enabled: true
+  networkPolicies:
+    enabled: true
+
+# ----- Observability — wire to a real OTEL collector -----
+observability:
+  otelEndpoint: otel-collector.observability.svc.cluster.local:4317

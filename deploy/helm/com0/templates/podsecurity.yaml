@@ -1,0 +1,47 @@
+{{/*
+Pod-level security defaults applied to every Com0 workload.
+
+Rather than copy-paste `securityContext`, `topologySpreadConstraints`, and
+`podDisruptionBudget` blocks across each Deployment, we render them here
+as standalone PDB resources and provide a helper template
+(`com0.podSecurity`) that other templates pull in for the pod-spec block.
+
+Production values (`profiles/production.yaml`) flip
+`security.hardened: true` which makes the helper emit a strict
+nonRoot + readOnlyRootFs + no-cap-add SecurityContext. Dev mode leaves
+it permissive so init scripts that touch /tmp etc still work.
+*/}}
+
+{{- if .Values.security.podDisruptionBudgets.enabled }}
+{{- $services := list
+    "control-plane"
+    "dashboard"
+    "ai-agents"
+    "realtime-hub"
+    "inbound-receiver"
+    "inbound-event-consumer"
+    "webhook-pump"
+    "billing-aggregator"
+}}
+{{- range $svc := $services }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $.Release.Name }}-{{ $svc }}-pdb
+  labels:
+    app.kubernetes.io/name: {{ $svc }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/managed-by: helm
+spec:
+  {{- if eq $.Values.security.podDisruptionBudgets.policy "minAvailable" }}
+  minAvailable: {{ $.Values.security.podDisruptionBudgets.minAvailable | default 1 }}
+  {{- else }}
+  maxUnavailable: {{ $.Values.security.podDisruptionBudgets.maxUnavailable | default 1 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $svc }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+{{- end }}
+{{- end }}

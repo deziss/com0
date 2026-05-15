@@ -1,0 +1,38 @@
+# Auto-provisioned Grafana datasources for the local dev stack.
+# Loaded at startup by Grafana's provisioning subsystem
+# (https://grafana.com/docs/grafana/latest/administration/provisioning/).
+#
+# Editing this file requires a Grafana restart. The dev compose service
+# does that automatically when you `docker compose restart grafana`.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    # Dev stack: Prometheus is reachable on the compose-internal DNS
+    # name `prometheus`. Compose puts every service on the same default
+    # bridge network so service-name resolution works without extra
+    # config.
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+    jsonData:
+      timeInterval: 15s
+
+  - name: Jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686
+    editable: true
+
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: true
+    # Loki is optional in the dev stack — compose can boot without it.
+    # We keep the datasource declared so the Grafana UI shows it as
+    # "configured but unreachable" instead of the operator having to
+    # add it by hand once they enable Loki.

@@ -1,0 +1,49 @@
+_format_version: "3.0"
+_transform: true
+
+# Com0 — Kong declarative config (DB-less mode for local dev).
+# In production this is generated from Terraform / managed via decK.
+
+services:
+  - name: control-plane
+    url: http://host.docker.internal:3000
+    routes:
+      - name: api-rest
+        paths: ["/v1"]
+        strip_path: false
+      - name: api-graphql
+        paths: ["/graphql"]
+        strip_path: false
+
+  - name: realtime-hub
+    url: http://host.docker.internal:4000
+    routes:
+      - name: realtime-ws
+        paths: ["/ws", "/socket.io"]
+        protocols: [http, https]
+        strip_path: false
+
+  - name: ai-agents
+    url: http://host.docker.internal:5000
+    routes:
+      - name: agents-api
+        paths: ["/v1/agents", "/v1/llm"]
+        strip_path: false
+
+plugins:
+  - name: cors
+    config:
+      origins: ["http://localhost:3001", "http://localhost:3002"]
+      methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+      headers: [Authorization, Content-Type, Idempotency-Key, X-Com0-Project]
+      credentials: true
+      max_age: 3600
+
+  - name: rate-limiting
+    config:
+      minute: 600
+      policy: local
+
+  - name: request-size-limiting
+    config:
+      allowed_payload_size: 10

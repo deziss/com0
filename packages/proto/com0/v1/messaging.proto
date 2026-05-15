@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package com0.v1;
+
+import "com0/v1/common.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/com0/com0/packages/shared-go/gen/proto/com0/v1;com0v1";
+
+// MessagingService is the internal gRPC surface called by AI plane and other
+// internal services to enqueue messages or look them up. Public API is REST +
+// GraphQL via the control plane.
+service MessagingService {
+  // Enqueue a single outbound message. Idempotent on `idempotency_key`.
+  rpc EnqueueMessage(EnqueueMessageRequest) returns (EnqueueMessageResponse);
+  rpc GetMessage(GetMessageRequest) returns (Message);
+  rpc StreamMessageEvents(StreamMessageEventsRequest) returns (stream MessageEvent);
+  rpc CancelMessage(CancelMessageRequest) returns (CancelMessageResponse);
+}
+
+message EnqueueMessageRequest {
+  TenantContext tenant = 1;
+  ChannelKind channel = 2;
+  string to = 3;
+  string from = 4;
+  string template_id = 5;
+  google.protobuf.Struct template_variables = 6;
+  google.protobuf.Struct body = 7;
+  google.protobuf.Timestamp scheduled_for = 8;
+  string idempotency_key = 9;
+  string contact_id = 10;
+  google.protobuf.Struct metadata = 11;
+}
+
+message EnqueueMessageResponse {
+  string message_id = 1;
+  MessageStatus status = 2;
+}
+
+message GetMessageRequest {
+  TenantContext tenant = 1;
+  string message_id = 2;
+}
+
+message Message {
+  string id = 1;
+  string tenant_id = 2;
+  string project_id = 3;
+  ChannelKind channel = 4;
+  MessageStatus status = 5;
+  string to = 6;
+  string from = 7;
+  string subject = 8;
+  google.protobuf.Struct payload = 9;
+  Money cost = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  google.protobuf.Timestamp delivered_at = 13;
+}
+
+message StreamMessageEventsRequest {
+  TenantContext tenant = 1;
+  string message_id = 2;
+}
+
+message MessageEvent {
+  string id = 1;
+  string message_id = 2;
+  string kind = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+  google.protobuf.Struct details = 5;
+}
+
+message CancelMessageRequest {
+  TenantContext tenant = 1;
+  string message_id = 2;
+}
+
+message CancelMessageResponse {
+  bool cancelled = 1;
+  string reason = 2;
+}

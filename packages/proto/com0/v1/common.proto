@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package com0.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/com0/com0/packages/shared-go/gen/proto/com0/v1;com0v1";
+
+enum ChannelKind {
+  CHANNEL_KIND_UNSPECIFIED = 0;
+  EMAIL = 1;
+  SMS = 2;
+  WHATSAPP = 3;
+  RCS = 4;
+  VOICE = 5;
+  PUSH = 6;
+  IN_APP = 7;
+  INSTAGRAM = 8;
+  MESSENGER = 9;
+  TELEGRAM = 10;
+  LINE = 11;
+  X_DM = 12;
+  DISCORD = 13;
+  SLACK_DM = 14;
+}
+
+enum MessageStatus {
+  MESSAGE_STATUS_UNSPECIFIED = 0;
+  QUEUED = 1;
+  SCHEDULED = 2;
+  DISPATCHING = 3;
+  SENT_TO_PROVIDER = 4;
+  DELIVERED = 5;
+  READ = 6;
+  CLICKED = 7;
+  FAILED = 8;
+  EXPIRED = 9;
+  CANCELLED = 10;
+  RECEIVED = 11;
+  PROCESSED = 12;
+}
+
+message TenantContext {
+  string tenant_id = 1;
+  string project_id = 2;
+  string region = 3;
+  bool hipaa_enabled = 4;
+}
+
+message Money {
+  // Amount in micro-units of `currency` (e.g. 1_000_000 = 1.000000 USD).
+  int64 micros = 1;
+  string currency = 2;
+}
+
+message Pagination {
+  int32 limit = 1;
+  string cursor = 2;
+}
+
+message PageInfo {
+  string next_cursor = 1;
+  bool has_more = 2;
+}
+
+message Timestamps {
+  google.protobuf.Timestamp created_at = 1;
+  google.protobuf.Timestamp updated_at = 2;
+}

@@ -1,0 +1,113 @@
+// Tenant = top-level customer org. Every other entity descends from a Tenant.
+// Multi-tenancy is enforced at the row level by `tenantId` + RLS policies
+// applied during migration via raw SQL (see prisma/migrations/_rls.sql).
+
+enum TenantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum DataResidency {
+  US
+  EU
+  IN
+  AP
+}
+
+enum ComplianceTier {
+  STANDARD
+  HIPAA
+  PCI
+  FEDRAMP
+}
+
+model Tenant {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug            String          @unique
+  name            String
+  status          TenantStatus    @default(PENDING)
+  region          String          @default("us-east-1")     // home region
+  dataResidency   DataResidency   @default(US)
+  complianceTiers ComplianceTier[] @default([STANDARD])
+  brandingJson    Json?                                       // logo, colors, custom domain
+  metadataJson    Json?                                       // free-form annotations
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
+  deletedAt       DateTime?       @db.Timestamptz(6)
+
+  members         TenantMember[]
+  projects        Project[]
+  apiKeys         ApiKey[]
+  subscriptions   Subscription[]
+  auditEvents     AuditEvent[]
+  webhooks        Webhook[]
+  contacts        Contact[]
+  conversations   Conversation[]
+  messages        Message[]
+  templates       MessageTemplate[]
+  agents          AIAgent[]
+  knowledgeBases  KnowledgeBase[]
+  ssoConfigs      SsoConfig[]
+
+  @@index([status])
+  @@index([region])
+  @@map("tenants")
+}
+
+enum MemberRole {
+  SUPERADMIN      // full control
+  ADMIN           // manage tenant + members + billing
+  DEVELOPER       // read/write API + projects
+  OPERATOR        // send messages + manage templates
+  VIEWER          // read-only
+  BILLING         // billing-only access
+}
+
+model TenantMember {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String     @db.Uuid
+  userId      String     @db.Uuid
+  role        MemberRole @default(VIEWER)
+  invitedBy   String?    @db.Uuid
+  acceptedAt  DateTime?  @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(6)
+
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("tenant_members")
+}
+
+// SSO config per tenant — SAML/OIDC/LDAP. Reuses meet-admin's pattern.
+enum SsoKind {
+  SAML
+  OIDC
+  GOOGLE
+  MICROSOFT
+  KEYCLOAK
+  AUTH0
+  LDAP
+}
+
+model SsoConfig {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String   @db.Uuid
+  kind         SsoKind
+  enabled      Boolean  @default(false)
+  configJson   Json                          // strategy-specific (issuer, certs, attribute map)
+  domainHints  String[]                      // auto-route email domains to this provider
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, kind])
+  @@index([tenantId])
+  @@map("sso_configs")
+}

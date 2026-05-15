@@ -1,0 +1,45 @@
+// Audit log — immutable, append-only, hash-chained for SOC 2 + HIPAA evidence.
+// Mirrored to ClickHouse and S3 (Object Lock) for long-term archival.
+
+enum AuditActorKind {
+  USER
+  API_KEY
+  SYSTEM
+  AGENT
+  SUPPORT_IMPERSONATION
+}
+
+model AuditEvent {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String          @db.Uuid
+  projectId       String?         @db.Uuid
+  // Who.
+  actorKind       AuditActorKind
+  actorId         String?         @db.Uuid                                            // user id, api key id, or agent id
+  actorEmail      String?
+  actorIp         String?         @db.Inet
+  actorUa         String?
+  // What.
+  action          String                                                              // e.g. "project.create", "message.send"
+  resourceType    String                                                              // e.g. "Project", "Message", "ApiKey"
+  resourceId      String?
+  // Outcome.
+  outcome         String          @default("SUCCESS")                                  // SUCCESS | FAILURE | DENIED
+  reason          String?
+  // Request metadata.
+  requestId       String?
+  // Diff or arbitrary structured detail.
+  diffJson        Json?
+  metadataJson    Json?
+  // Hash chain — each row links to the previous via prevHash for tamper-evidence.
+  prevHash        String?
+  rowHash         String                                                              // sha256(prevHash || canonical(this))
+  occurredAt      DateTime        @default(now()) @db.Timestamptz(6)
+
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, occurredAt(sort: Desc)])
+  @@index([resourceType, resourceId])
+  @@index([action])
+  @@map("audit_events")
+}

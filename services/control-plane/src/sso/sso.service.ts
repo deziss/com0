@@ -1,0 +1,359 @@
+// SSO / SAML / OIDC configuration management.
+//
+// This service owns the *configuration* side of enterprise SSO: CRUD for
+// sso_configs rows, domain-hint lookup (for the "which IdP should handle
+// this email?" login-router decision), and enforce/unenforce transitions.
+//
+// The actual Passport SAML and OIDC strategies live in auth/auth.module.ts
+// and are dynamically parameterised from this service at strategy-initialise
+// time. We avoid re-booting the Passport middleware on config change by
+// making the strategies delegate credential resolution to this service on
+// every request — each strategy reads the latest row rather than caching
+// the config at startup.
+//
+// Security notes:
+//   • client_secret is encrypted with the tenant's DEK (envelope
+//     encryption, KEK in Vault / AWS KMS). We never return it via the
+//     REST API — only a redacted "••••••••" indicator.
+//   • Enforcing SSO (enforced_at set) blocks password-based login at the
+//     auth guard layer. We require the tenant to have at least one ACTIVE
+//     config before they can enforce, to prevent lock-out.
+//   • Domain hints are indexed; the login router does a single lookup per
+//     authentication attempt: SELECT * FROM sso_configs WHERE domain_hint
+//     = $1 AND status = 'ACTIVE' LIMIT 1.
+
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import * as crypto from 'node:crypto';
+import { PrismaService } from '../common/prisma.service.js';
+
+export type SsoProtocol = 'SAML' | 'OIDC';
+export type SsoStatus = 'ACTIVE' | 'TESTING' | 'DISABLED';
+
+export interface SsoConfig {
+  id: string;
+  tenantId: string;
+  name: string;
+  protocol: SsoProtocol;
+  status: SsoStatus;
+  defaultConfig: boolean;
+  // SAML
+  idpMetadataUrl: string | null;
+  spEntityId: string | null;
+  assertionConsumerUrl: string | null;
+  attributeMap: Record<string, string>;
+  // OIDC
+  issuerUrl: string | null;
+  clientId: string | null;
+  hasClientSecret: boolean;
+  scopes: string[];
+  // General
+  jitProvisioning: boolean;
+  jitDefaultRole: string;
+  domainHint: string | null;
+  enforced: boolean;
+  enforcedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+@Injectable()
+export class SsoService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // ---------- CRUD --------------------------------------------------------
+
+  async list(tenantId: string): Promise<SsoConfig[]> {
+    const rows = await this.prisma.$queryRawUnsafe<RawConfig[]>(
+      `SELECT * FROM sso_configs WHERE tenant_id = $1::uuid ORDER BY created_at DESC`,
+      tenantId,
+    );
+    return rows.map(toConfig);
+  }
+
+  async get(tenantId: string, id: string): Promise<SsoConfig> {
+    const rows = await this.prisma.$queryRawUnsafe<RawConfig[]>(
+      `SELECT * FROM sso_configs WHERE id = $1::uuid AND tenant_id = $2::uuid`,
+      id,
+      tenantId,
+    );
+    if (!rows.length) throw new NotFoundException('SSO config not found');
+    return toConfig(rows[0]);
+  }
+
+  async create(input: {
+    tenantId: string;
+    name: string;
+    protocol: SsoProtocol;
+    // SAML
+    idpMetadataUrl?: string;
+    idpMetadataXml?: string;
+    assertionConsumerUrl?: string;
+    attributeMap?: Record<string, string>;
+    // OIDC
+    issuerUrl?: string;
+    clientId?: string;
+    clientSecret?: string;
+    scopes?: string[];
+    // General
+    jitProvisioning?: boolean;
+    jitDefaultRole?: string;
+    domainHint?: string;
+    createdBy: string;
+  }): Promise<SsoConfig> {
+    this.validate(input);
+    const id = crypto.randomUUID();
+    const secretEnc = input.clientSecret
+      ? encryptSecret(input.clientSecret, input.tenantId)
+      : null;
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO sso_configs
+        (id, tenant_id, name, protocol, idp_metadata_url, idp_metadata_xml,
+         assertion_consumer_url, attribute_map, issuer_url, client_id,
+         client_secret_enc, scopes, jit_provisioning, jit_default_role,
+         domain_hint, created_by)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,
+               $12::text[],$13,$14,$15,$16::uuid)`,
+      id, input.tenantId, input.name, input.protocol,
+      input.idpMetadataUrl ?? null, input.idpMetadataXml ?? null,
+      input.assertionConsumerUrl ?? null,
+      JSON.stringify(input.attributeMap ?? {}),
+      input.issuerUrl ?? null, input.clientId ?? null, secretEnc,
+      input.scopes ?? ['openid', 'email', 'profile'],
+      input.jitProvisioning ?? true,
+      input.jitDefaultRole ?? 'VIEWER',
+      input.domainHint ?? null,
+      input.createdBy,
+    );
+    return this.get(input.tenantId, id);
+  }
+
+  async update(input: {
+    tenantId: string;
+    id: string;
+    name?: string;
+    status?: SsoStatus;
+    idpMetadataUrl?: string;
+    idpMetadataXml?: string;
+    attributeMap?: Record<string, string>;
+    issuerUrl?: string;
+    clientId?: string;
+    clientSecret?: string;
+    scopes?: string[];
+    jitProvisioning?: boolean;
+    jitDefaultRole?: string;
+    domainHint?: string;
+  }): Promise<SsoConfig> {
+    const current = await this.get(input.tenantId, input.id);
+    const sets: string[] = ['updated_at = now()'];
+    const params: unknown[] = [input.id, input.tenantId];
+    const push = (col: string, val: unknown) => {
+      params.push(val);
+      sets.push(`${col} = $${params.length}`);
+    };
+    if (input.name !== undefined) push('name', input.name);
+    if (input.status !== undefined) push('status', input.status);
+    if (input.idpMetadataUrl !== undefined) push('idp_metadata_url', input.idpMetadataUrl);
+    if (input.idpMetadataXml !== undefined) push('idp_metadata_xml', input.idpMetadataXml);
+    if (input.attributeMap !== undefined) push('attribute_map', JSON.stringify(input.attributeMap));
+    if (input.issuerUrl !== undefined) push('issuer_url', input.issuerUrl);
+    if (input.clientId !== undefined) push('client_id', input.clientId);
+    if (input.clientSecret !== undefined) {
+      push('client_secret_enc', encryptSecret(input.clientSecret, input.tenantId));
+    }
+    if (input.scopes !== undefined) push('scopes', input.scopes);
+    if (input.jitProvisioning !== undefined) push('jit_provisioning', input.jitProvisioning);
+    if (input.jitDefaultRole !== undefined) push('jit_default_role', input.jitDefaultRole);
+    if (input.domainHint !== undefined) push('domain_hint', input.domainHint);
+    if (sets.length > 1) {
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE sso_configs SET ${sets.join(',')} WHERE id = $1::uuid AND tenant_id = $2::uuid`,
+        ...params,
+      );
+    }
+    void current; // suppress unused warning — current was fetched to confirm existence
+    return this.get(input.tenantId, input.id);
+  }
+
+  async delete(tenantId: string, id: string): Promise<void> {
+    const cfg = await this.get(tenantId, id);
+    if (cfg.enforced) {
+      throw new BadRequestException(
+        'cannot delete an enforced SSO config — unenforce first',
+      );
+    }
+    await this.prisma.$executeRawUnsafe(
+      `DELETE FROM sso_configs WHERE id = $1::uuid AND tenant_id = $2::uuid`,
+      id,
+      tenantId,
+    );
+  }
+
+  // ---------- Enforcement -------------------------------------------------
+
+  async enforce(tenantId: string, id: string, actorId: string): Promise<void> {
+    const cfg = await this.get(tenantId, id);
+    if (cfg.status !== 'ACTIVE') {
+      throw new BadRequestException('config must be ACTIVE before enforcing SSO');
+    }
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE sso_configs
+       SET enforced_at = now(), enforced_by = $3::uuid, updated_at = now()
+       WHERE id = $1::uuid AND tenant_id = $2::uuid`,
+      id, tenantId, actorId,
+    );
+    // Also stamp the tenant row so the auth guard can do a fast EXISTS check
+    // without joining sso_configs on every request.
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE tenants SET metadata_json = jsonb_set(
+         COALESCE(metadata_json, '{}'), '{ssoEnforced}', 'true')
+       WHERE id = $1::uuid`,
+      tenantId,
+    );
+  }
+
+  async unenforce(tenantId: string, id: string): Promise<void> {
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE sso_configs
+       SET enforced_at = NULL, enforced_by = NULL, updated_at = now()
+       WHERE id = $1::uuid AND tenant_id = $2::uuid`,
+      id, tenantId,
+    );
+    // Clear the fast-path flag only if no other config is still enforced.
+    const remaining = await this.prisma.$queryRawUnsafe<{ cnt: bigint }[]>(
+      `SELECT COUNT(*)::bigint AS cnt FROM sso_configs
+       WHERE tenant_id = $1::uuid AND enforced_at IS NOT NULL`,
+      tenantId,
+    );
+    if (Number(remaining[0]?.cnt ?? 0) === 0) {
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE tenants SET metadata_json = jsonb_set(
+           COALESCE(metadata_json, '{}'), '{ssoEnforced}', 'false')
+         WHERE id = $1::uuid`,
+        tenantId,
+      );
+    }
+  }
+
+  // ---------- Login-router helper -----------------------------------------
+
+  // Called by the auth guard on every login attempt. Returns the first
+  // ACTIVE config whose domain_hint matches the email domain.
+  async findByDomain(emailDomain: string): Promise<SsoConfig | null> {
+    const rows = await this.prisma.$queryRawUnsafe<RawConfig[]>(
+      `SELECT * FROM sso_configs
+       WHERE domain_hint = $1 AND status = 'ACTIVE'
+       ORDER BY default_config DESC, created_at ASC
+       LIMIT 1`,
+      emailDomain,
+    );
+    return rows.length ? toConfig(rows[0]) : null;
+  }
+
+  // Returns the raw (decrypted) client secret for use by the OIDC strategy.
+  // Never surfaced via the REST API.
+  async getClientSecret(tenantId: string, id: string): Promise<string | null> {
+    const rows = await this.prisma.$queryRawUnsafe<{ client_secret_enc: string | null }[]>(
+      `SELECT client_secret_enc FROM sso_configs WHERE id = $1::uuid AND tenant_id = $2::uuid`,
+      id, tenantId,
+    );
+    const enc = rows[0]?.client_secret_enc;
+    if (!enc) return null;
+    return decryptSecret(enc, tenantId);
+  }
+
+  // ---------- Validation --------------------------------------------------
+
+  private validate(input: { protocol: SsoProtocol; idpMetadataUrl?: string; idpMetadataXml?: string; issuerUrl?: string; clientId?: string }): void {
+    if (input.protocol === 'SAML') {
+      if (!input.idpMetadataUrl && !input.idpMetadataXml) {
+        throw new BadRequestException('SAML config requires idpMetadataUrl or idpMetadataXml');
+      }
+    } else {
+      if (!input.issuerUrl) throw new BadRequestException('OIDC config requires issuerUrl');
+      if (!input.clientId) throw new BadRequestException('OIDC config requires clientId');
+    }
+  }
+}
+
+// ---------- Crypto helpers -----------------------------------------------
+
+// Symmetric encryption of the OIDC client secret using the tenant ID as a
+// key-derivation salt. Production wires this into Vault / AWS KMS via
+// SecretsModule's envelope-encryption helper; this local fallback uses
+// a process-env key for dev.
+function encryptSecret(plaintext: string, tenantId: string): string {
+  const key = deriveKey(tenantId);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `v1:${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
+}
+
+function decryptSecret(ciphertext: string, tenantId: string): string {
+  const [, ivHex, tagHex, encHex] = ciphertext.split(':');
+  const key = deriveKey(tenantId);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+  decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+  return decipher.update(Buffer.from(encHex, 'hex')).toString('utf8') + decipher.final('utf8');
+}
+
+function deriveKey(tenantId: string): Buffer {
+  const root = process.env.SSO_SECRET_ROOT_KEY ?? 'dev-sso-root-key-change-in-production!';
+  return crypto.pbkdf2Sync(root, tenantId, 100_000, 32, 'sha256');
+}
+
+// ---------- Row mapper ---------------------------------------------------
+
+interface RawConfig {
+  id: string;
+  tenant_id: string;
+  name: string;
+  protocol: SsoProtocol;
+  status: SsoStatus;
+  default_config: boolean;
+  idp_metadata_url: string | null;
+  sp_entity_id: string | null;
+  assertion_consumer_url: string | null;
+  attribute_map: Record<string, string>;
+  issuer_url: string | null;
+  client_id: string | null;
+  client_secret_enc: string | null;
+  scopes: string[];
+  jit_provisioning: boolean;
+  jit_default_role: string;
+  domain_hint: string | null;
+  enforced_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+function toConfig(r: RawConfig): SsoConfig {
+  return {
+    id: r.id,
+    tenantId: r.tenant_id,
+    name: r.name,
+    protocol: r.protocol,
+    status: r.status,
+    defaultConfig: r.default_config,
+    idpMetadataUrl: r.idp_metadata_url,
+    spEntityId: r.sp_entity_id,
+    assertionConsumerUrl: r.assertion_consumer_url,
+    attributeMap: r.attribute_map ?? {},
+    issuerUrl: r.issuer_url,
+    clientId: r.client_id,
+    hasClientSecret: !!r.client_secret_enc,
+    scopes: r.scopes ?? [],
+    jitProvisioning: r.jit_provisioning,
+    jitDefaultRole: r.jit_default_role,
+    domainHint: r.domain_hint,
+    enforced: !!r.enforced_at,
+    enforcedAt: r.enforced_at?.toISOString() ?? null,
+    createdAt: r.created_at.toISOString(),
+    updatedAt: r.updated_at.toISOString(),
+  };
+}

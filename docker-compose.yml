@@ -1,0 +1,107 @@
+name: com0
+
+services:
+  # --- Infrastructure (Condensed from deploy/docker/docker-compose.dev.yml) ---
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: com0
+      POSTGRES_PASSWORD: com0
+      POSTGRES_DB: com0
+    ports: ["5432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U com0 -d com0"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: ["com0"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: ["com0"]
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: com0
+      RABBITMQ_DEFAULT_PASS: com0
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: ["com0"]
+
+  # --- Application Services ---
+  control-plane:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: control-plane
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      CLICKHOUSE_URL: http://clickhouse:8123
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+      DATABASE_URL: postgresql://com0:com0@postgres:5432/com0
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://com0:com0@rabbitmq:5672
+      JWT_SECRET: super-secret-jwt-key-change-me-in-prod
+      ENCRYPTION_KEY: "1234567890123456789012345678901212345678901234567890123456789012"
+      NODE_ENV: development
+    ports: ["4000:4000"]
+    networks: ["com0"]
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: dashboard
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NODE_ENV: development
+    ports: ["3001:3001"]
+    networks: ["com0"]
+    restart: on-failure
+    depends_on:
+      - control-plane
+
+#  realtime-hub:
+#    build:
+#      context: .
+#      dockerfile: Dockerfile
+#      args:
+#        APP_NAME: realtime-hub
+#    environment:
+#      REDIS_URL: redis://redis:6379
+#      NODE_ENV: development
+#    ports: ["4001:4001"]
+#    depends_on:
+#      redis:
+#        condition: service_healthy
+
+networks:
+  com0:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redis-data:

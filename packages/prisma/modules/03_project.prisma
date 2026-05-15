@@ -1,0 +1,109 @@
+// Project = a logical workspace inside a tenant. Holds API keys, channels,
+// templates, contacts, budgets, and rate limits.
+
+enum ProjectEnv {
+  DEVELOPMENT
+  STAGING
+  PRODUCTION
+}
+
+model Project {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String           @db.Uuid
+  slug            String                                                            // unique within tenant
+  name            String
+  env             ProjectEnv       @default(DEVELOPMENT)
+  description     String?
+  webhookSecret   String                                                            // shared HMAC secret for outbound webhooks
+  brandingJson    Json?                                                             // logo, colors, custom domain (project-level override)
+  metadataJson    Json?
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(6)
+  deletedAt       DateTime?        @db.Timestamptz(6)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  apiKeys         ApiKey[]
+  channels        ProjectChannel[]
+  senderIdentities SenderIdentity[]
+  templates       MessageTemplate[]
+  contacts        Contact[]
+  contactLists    ContactList[]
+  segments        Segment[]
+  conversations   Conversation[]
+  messages        Message[]
+  webhooks        Webhook[]
+  rateLimits      RateLimit[]
+  budgets         Budget[]
+  usageRecords    UsageRecord[]
+  agents          AIAgent[]
+  workflows       Workflow[]
+  knowledgeBases  KnowledgeBase[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@map("projects")
+}
+
+// ---- Rate limits ----
+// Hierarchical: defined at tenant or project level, per-channel optional.
+enum RateLimitScope {
+  TENANT
+  PROJECT
+  PROJECT_CHANNEL
+}
+
+model RateLimit {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String          @db.Uuid
+  projectId       String?         @db.Uuid
+  scope           RateLimitScope
+  channel         ChannelKind?                                  // null = applies to all channels
+  limitPerSecond  Int             @default(0)                   // 0 = no limit
+  limitPerMinute  Int             @default(0)
+  limitPerDay     Int             @default(0)
+  burstSize       Int             @default(0)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
+
+  project         Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("rate_limits")
+}
+
+// ---- Budgets ----
+// Soft (alert) and hard (cutoff) thresholds.
+enum BudgetPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum BudgetAction {
+  ALERT_ONLY
+  THROTTLE
+  HARD_BLOCK
+}
+
+model Budget {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String        @db.Uuid
+  projectId     String        @db.Uuid
+  channel       ChannelKind?                                    // null = whole-project budget
+  period        BudgetPeriod
+  amountCents   BigInt                                          // budget in minor units (USD cents)
+  currency      String        @default("USD")
+  softPct       Int           @default(80)                      // alert at 80%
+  hardAction    BudgetAction  @default(THROTTLE)
+  alertEmails   String[]      @default([])
+  alertWebhook  String?
+  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(6)
+
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("budgets")
+}

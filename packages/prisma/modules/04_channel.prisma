@@ -1,0 +1,164 @@
+// Channels = which communication modalities a project uses, configured per
+// project with provider credentials. SenderIdentity = a verified phone number,
+// short code, sender ID, email-from-domain, WhatsApp WABA, social account, etc.
+
+enum ChannelKind {
+  EMAIL
+  SMS
+  WHATSAPP
+  RCS
+  VOICE
+  PUSH
+  IN_APP
+  INSTAGRAM
+  MESSENGER
+  TELEGRAM
+  LINE
+  X_DM
+  DISCORD
+  SLACK_DM
+}
+
+enum ProviderKind {
+  // Email
+  SES
+  SENDGRID
+  MAILGUN
+  POSTMARK
+  SMTP_RELAY
+  POSTFIX
+  // SMS
+  TWILIO
+  VONAGE
+  MESSAGEBIRD
+  PLIVO
+  SINCH
+  INFOBIP
+  TELNYX
+  GUPSHUP
+  MSG91
+  KALEYRA
+  ZENVIA
+  // WhatsApp
+  META_WA_CLOUD
+  WA_360DIALOG
+  TWILIO_WA
+  // RCS
+  GOOGLE_RBM
+  // Voice
+  TWILIO_VOICE
+  VONAGE_VOICE
+  TELNYX_VOICE
+  PLIVO_VOICE
+  ASTERISK
+  FREESWITCH
+  // Push
+  FCM
+  APNS
+  WEB_PUSH
+  HUAWEI_HMS
+  // Social
+  IG_GRAPH
+  FB_MESSENGER
+  TELEGRAM_BOT
+  LINE_API
+  X_API
+  DISCORD_BOT
+  SLACK_BOT
+  // Custom
+  CUSTOM
+}
+
+model ProjectChannel {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String        @db.Uuid
+  projectId       String        @db.Uuid
+  channel         ChannelKind
+  enabled         Boolean       @default(true)
+  // Ordered list of provider configs — first non-circuit-broken provider wins.
+  providers       ProjectChannelProvider[]
+  defaultSenderId String?       @db.Uuid
+  metadataJson    Json?
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, channel])
+  @@index([tenantId])
+  @@map("project_channels")
+}
+
+model ProjectChannelProvider {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectChannelId  String         @db.Uuid
+  provider          ProviderKind
+  priority          Int            @default(100)            // lower = higher priority
+  // Credentials are encrypted at the application layer with the tenant DEK.
+  credentialsCipher Bytes
+  credentialsIv     Bytes
+  credentialsKid    String                                  // KEK id used to wrap the DEK
+  configJson        Json?                                   // non-secret options (region, scopes, ...)
+  weight            Int            @default(100)            // for weighted distribution
+  enabled           Boolean        @default(true)
+  healthState       String         @default("HEALTHY")      // HEALTHY | DEGRADED | CIRCUIT_OPEN
+  lastErrorAt       DateTime?      @db.Timestamptz(6)
+  lastErrorJson     Json?
+  createdAt         DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(6)
+
+  projectChannel    ProjectChannel @relation(fields: [projectChannelId], references: [id], onDelete: Cascade)
+
+  @@index([projectChannelId, priority])
+  @@map("project_channel_providers")
+}
+
+// SenderIdentity = anything you can send AS (number, address, handle).
+enum SenderKind {
+  PHONE_LONG_CODE
+  PHONE_SHORT_CODE
+  PHONE_TOLL_FREE
+  ALPHANUMERIC_SENDER_ID
+  EMAIL_DOMAIN
+  EMAIL_ADDRESS
+  WHATSAPP_BUSINESS_NUMBER
+  RCS_AGENT
+  PUSH_BUNDLE_IOS
+  PUSH_PROJECT_ANDROID
+  SOCIAL_ACCOUNT
+}
+
+enum SenderStatus {
+  PENDING
+  VERIFYING
+  VERIFIED
+  ACTIVE
+  SUSPENDED
+  FAILED
+}
+
+model SenderIdentity {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String        @db.Uuid
+  projectId       String        @db.Uuid
+  channel         ChannelKind
+  kind            SenderKind
+  identifier      String                                       // E.164 number, domain, handle, etc.
+  displayName     String?
+  status          SenderStatus  @default(PENDING)
+  countryCode     String?                                      // ISO-3166 alpha-2 if relevant
+  // Channel-specific lifecycle: 10DLC brand/campaign refs, WABA id, DKIM/SPF state, etc.
+  lifecycleJson   Json?
+  // Throughput tier (10DLC) or per-second send cap.
+  throughputTier  String?
+  capabilities    String[]      @default([])                   // ["sms","mms","voice","fax"]
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, channel, identifier])
+  @@index([tenantId])
+  @@index([status])
+  @@map("sender_identities")
+}

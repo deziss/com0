@@ -1,0 +1,82 @@
+// Workflow = visual flow (Zapier/n8n-style). Authored as JSON DSL via React Flow
+// in the dashboard, executed by Temporal. Each Workflow has versions; a run is
+// one durable execution.
+
+enum WorkflowStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Workflow {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String            @db.Uuid
+  projectId       String            @db.Uuid
+  slug            String                                                              // unique within project
+  name            String
+  description     String?
+  status          WorkflowStatus    @default(DRAFT)
+  activeVersionId String?           @db.Uuid
+  triggersJson    Json?                                                               // event subscriptions
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(6)
+
+  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions        WorkflowVersion[]
+  runs            WorkflowRun[]
+
+  @@unique([projectId, slug])
+  @@index([tenantId])
+  @@map("workflows")
+}
+
+model WorkflowVersion {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workflowId  String   @db.Uuid
+  version     Int
+  // The full graph DSL — nodes (triggers, conditions, actions) + edges.
+  dslJson     Json
+  // Compiled form (validated, ready for the engine).
+  compiledJson Json?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, version])
+  @@map("workflow_versions")
+}
+
+enum WorkflowRunStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  TIMED_OUT
+  CANCELLED
+  AWAITING_SIGNAL
+}
+
+model WorkflowRun {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String             @db.Uuid
+  projectId       String             @db.Uuid
+  workflowId      String             @db.Uuid
+  workflowVersionId String?          @db.Uuid
+  // Temporal handle.
+  temporalWorkflowId String
+  temporalRunId   String?
+  status          WorkflowRunStatus  @default(RUNNING)
+  triggerSource   String
+  triggerJson     Json?
+  inputJson       Json?
+  outputJson      Json?
+  errorMessage    String?
+  startedAt       DateTime           @default(now()) @db.Timestamptz(6)
+  finishedAt      DateTime?          @db.Timestamptz(6)
+
+  workflow        Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([temporalWorkflowId])
+  @@index([projectId, startedAt(sort: Desc)])
+  @@map("workflow_runs")
+}

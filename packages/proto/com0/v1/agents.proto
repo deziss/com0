@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package com0.v1;
+
+import "com0/v1/common.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/com0/com0/packages/shared-go/gen/proto/com0/v1;com0v1";
+
+// AgentService is the gRPC surface the control plane uses to invoke the
+// AI plane (Python). Streaming RPCs allow token-level event streaming.
+service AgentService {
+  rpc Invoke(InvokeAgentRequest) returns (InvokeAgentResponse);
+  rpc StreamRun(StreamRunRequest) returns (stream AgentRunEvent);
+  rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+}
+
+message InvokeAgentRequest {
+  TenantContext tenant = 1;
+  string agent_id = 2;
+  string conversation_id = 3;
+  google.protobuf.Struct input = 4;
+  string trigger_source = 5;
+}
+
+message InvokeAgentResponse {
+  string run_id = 1;
+}
+
+message StreamRunRequest {
+  TenantContext tenant = 1;
+  string run_id = 2;
+}
+
+message AgentRunEvent {
+  string run_id = 1;
+  string kind = 2; // USER_INPUT | MODEL_TOKEN | TOOL_CALL | TOOL_RESULT | FINAL
+  google.protobuf.Struct payload = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+}
+
+message CancelRunRequest {
+  TenantContext tenant = 1;
+  string run_id = 2;
+}
+
+message CancelRunResponse {
+  bool cancelled = 1;
+}

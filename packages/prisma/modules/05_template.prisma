@@ -1,0 +1,81 @@
+// Templates are versioned, multi-channel, multi-locale.
+// Each TemplateVersion can have per-channel variants (subject + body for email,
+// body only for SMS, HSM payload for WhatsApp, etc.).
+
+enum TemplateStatus {
+  DRAFT
+  PENDING_APPROVAL    // some channels (WhatsApp HSM, RCS) require provider approval
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum TemplateEngine {
+  HANDLEBARS
+  LIQUID
+  MJML                // for email
+}
+
+model MessageTemplate {
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String              @db.Uuid
+  projectId       String              @db.Uuid
+  slug            String                                                                  // unique within project
+  name            String
+  description     String?
+  status          TemplateStatus      @default(DRAFT)
+  category        String?                                                                  // marketing | utility | auth (esp. for WhatsApp)
+  tags            String[]            @default([])
+  channel         String?
+  locale          String?             @default("en")
+  // The currently active version (for sending). Editing creates new versions.
+  activeVersionId String?             @db.Uuid
+  metadataJson    Json?               @default("{}")
+  createdAt       DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime            @updatedAt @db.Timestamptz(6)
+  deletedAt       DateTime?           @db.Timestamptz(6)
+
+  project         Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  versions        TemplateVersion[]
+
+  @@unique([projectId, slug])
+  @@index([tenantId])
+  @@index([status])
+  @@map("message_templates")
+}
+
+model TemplateVersion {
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  templateId      String              @db.Uuid
+  version         Int
+  // Variants keyed by channel (and optionally locale within the variant payload).
+  // Body is JSON because each channel has different shape:
+  //   email:    { subject, html, text, mjml, attachments }
+  //   sms:      { body }
+  //   whatsapp: { name, language, components: [...] }
+  //   push:     { title, body, data, image, actions }
+  //   voice:    { ssml, twiml, ivrFlowId }
+  variantsJson    Json
+  bodyHtml        String?
+  bodyText        String?
+  subject         String?
+  pushTitle       String?
+  pushBody        String?
+  engine          TemplateEngine      @default(HANDLEBARS)
+  variableSchema  Json?                                                                    // JSON Schema describing allowed merge vars
+  // AI generation provenance — was this draft authored by an agent?
+  aiGenerated     Boolean             @default(false)
+  aiPromptId      String?             @db.Uuid
+  createdById     String?             @db.Uuid
+  locale          String?
+  status          TemplateStatus?
+  metadataJson    Json?
+  createdAt       DateTime            @default(now()) @db.Timestamptz(6)
+
+  template        MessageTemplate     @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, version])
+  @@index([templateId])
+  @@map("template_versions")
+}

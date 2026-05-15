@@ -1,0 +1,24 @@
+{
+  "name": "@com0/cli",
+  "version": "0.1.0",
+  "description": "Com0 command-line. Send test messages, list resources, tail logs, manage templates from your terminal.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "com0": "./dist/bin.js"
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@com0/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.0",
+    "tsup": "8.3.5",
+    "typescript": "5.7.2"
+  }
+}

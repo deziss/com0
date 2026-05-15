@@ -1,0 +1,70 @@
+// Customer-facing webhooks (Com0 → customer's HTTPS endpoint).
+// Reusable for events from any source. Delivery is durable (DLQ + retry).
+
+enum WebhookFormat {
+  JSON
+  CLOUDEVENTS
+}
+
+model Webhook {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String              @db.Uuid
+  projectId         String              @db.Uuid
+  name              String
+  url               String
+  // Topics the customer subscribed to: e.g. "message.delivered", "agent.run.complete".
+  topics            String[]
+  signingSecret     String                                                            // shared HMAC for X-Com0-Signature
+  format            WebhookFormat       @default(JSON)
+  // Delivery behavior.
+  enabled           Boolean             @default(true)
+  retryPolicyJson   Json?                                                             // { maxAttempts, backoffMs, jitter }
+  // Optional: per-webhook header overrides + auth.
+  headersJson       Json?
+  // Optional: customer can supply a Lua/JSON-Logic transform applied before delivery.
+  transformDsl      String?
+  // Health.
+  consecutiveFails  Int                 @default(0)
+  circuitOpenUntil  DateTime?           @db.Timestamptz(6)
+  lastDeliveryAt    DateTime?           @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @db.Timestamptz(6)
+
+  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project           Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deliveries        WebhookDelivery[]
+
+  @@index([projectId, enabled])
+  @@map("webhooks")
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  IN_FLIGHT
+  SUCCESS
+  FAILED
+  DEAD_LETTER
+}
+
+model WebhookDelivery {
+  id              String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  webhookId       String                  @db.Uuid
+  topic           String
+  payloadJson     Json
+  status          WebhookDeliveryStatus   @default(PENDING)
+  attempts        Int                     @default(0)
+  // Last attempt's response.
+  lastStatusCode  Int?
+  lastResponseMs  Int?
+  lastResponseBody String?
+  nextAttemptAt   DateTime?               @db.Timestamptz(6)
+  succeededAt     DateTime?               @db.Timestamptz(6)
+  createdAt       DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime                @updatedAt @db.Timestamptz(6)
+
+  webhook         Webhook                 @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId, status])
+  @@index([status, nextAttemptAt])
+  @@map("webhook_deliveries")
+}

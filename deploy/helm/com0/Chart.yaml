@@ -1,0 +1,45 @@
+apiVersion: v2
+name: com0
+description: Com0 — Universal Enterprise Communication Platform (self-host)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+icon: https://com0.dev/icon.png
+home: https://com0.dev
+sources:
+  - https://github.com/com0/com0
+maintainers:
+  - name: Com0 Engineering
+    email: engineering@com0.dev
+
+# Optional dependencies — toggle on/off via values.yaml. The "small" profile
+# keeps Postgres + RabbitMQ + Redis only; "large" enables everything.
+dependencies:
+  - name: postgresql
+    version: "16.x.x"
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: postgresql.enabled
+  - name: redis
+    version: "20.x.x"
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: redis.enabled
+  - name: rabbitmq
+    version: "15.x.x"
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: rabbitmq.enabled
+  - name: kafka
+    version: "31.x.x"
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: kafka.enabled
+  - name: pulsar
+    version: "3.x.x"
+    repository: https://pulsar.apache.org/charts
+    condition: pulsar.enabled
+  - name: clickhouse
+    version: "8.x.x"
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: clickhouse.enabled
+  - name: opensearch
+    version: "2.x.x"
+    repository: https://opensearch-project.github.io/helm-charts
+    condition: opensearch.enabled

@@ -1,0 +1,10 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: control-plane
+    url: http://control-plane:4000
+    routes:
+      - name: cp-route
+        paths:
+          - /v1

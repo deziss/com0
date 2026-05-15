@@ -1,0 +1,20 @@
+node_modules
+.next
+dist
+.turbo
+build
+out
+.env
+.env.*
+!.env.example
+*.log
+.git
+.github
+.vscode
+.idea
+*.md
+LICENSE
+.gitignore
+# biome.json
+# turbo.json
+# tsconfig.base.json

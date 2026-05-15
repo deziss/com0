@@ -1,0 +1,6 @@
+packages:
+  - 'apps/*'
+  - 'services/control-plane'
+  - 'packages/*'
+  - 'sdks/*'
+  - 'tools/*'

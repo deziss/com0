@@ -1,0 +1,192 @@
+# =============================================================================
+# Com0 — Helm values
+# Default profile is "small" (single-node, ~3 vCPU / 8 GB RAM). Override via
+# `helm install ... -f profiles/<medium|large>.yaml`.
+# =============================================================================
+
+global:
+  imageRegistry: ghcr.io/com0
+  imagePullSecrets: []
+  region: us-east-1
+  deployMode: self-host          # saas | self-host
+  domain: com0.local
+  tlsSecretName: com0-tls
+  storageClass: ""
+
+# ----- Application services -----
+controlPlane:
+  enabled: true
+  image: { repository: ghcr.io/com0/control-plane, tag: 0.1.0, pullPolicy: IfNotPresent }
+  replicas: 2
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits:   { cpu: "2",  memory: 2Gi }
+  env: {}
+  service: { type: ClusterIP, port: 3000 }
+  ingress:
+    enabled: true
+    className: nginx
+    hosts:
+      - host: api.com0.local
+        paths: [{ path: /, pathType: Prefix }]
+    tls:
+      - secretName: com0-tls
+        hosts: [api.com0.local]
+
+dashboard:
+  enabled: true
+  image: { repository: ghcr.io/com0/dashboard, tag: 0.1.0, pullPolicy: IfNotPresent }
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 500m, memory: 1Gi }
+
+aiAgents:
+  enabled: true
+  image: { repository: ghcr.io/com0/ai-agents, tag: 0.1.0, pullPolicy: IfNotPresent }
+  replicas: 2
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits:   { cpu: "2",  memory: 4Gi }
+
+realtimeHub:
+  enabled: true
+  image: { repository: ghcr.io/com0/realtime-hub, tag: 0.1.0, pullPolicy: IfNotPresent }
+  replicas: 3
+  resources:
+    requests: { cpu: 200m, memory: 256Mi }
+    limits:   { cpu: "1",  memory: 1Gi }
+
+# ----- Dispatchers (one Deployment per channel) -----
+dispatchers:
+  email:    { enabled: true, replicas: 2, image: { repository: ghcr.io/com0/dispatcher-email,    tag: 0.1.0 } }
+  sms:      { enabled: true, replicas: 2, image: { repository: ghcr.io/com0/dispatcher-sms,      tag: 0.1.0 } }
+  whatsapp: { enabled: true, replicas: 2, image: { repository: ghcr.io/com0/dispatcher-whatsapp, tag: 0.1.0 } }
+  voice:    { enabled: true, replicas: 1, image: { repository: ghcr.io/com0/dispatcher-voice,    tag: 0.1.0 } }
+  push:     { enabled: true, replicas: 2, image: { repository: ghcr.io/com0/dispatcher-push,     tag: 0.1.0 } }
+  social:   { enabled: true, replicas: 1, image: { repository: ghcr.io/com0/dispatcher-social,   tag: 0.1.0 } }
+
+inboundReceiver:
+  enabled: true
+  image: { repository: ghcr.io/com0/inbound-receiver, tag: 0.1.0 }
+  replicas: 2
+
+webhookPump:
+  enabled: true
+  image: { repository: ghcr.io/com0/webhook-pump, tag: 0.1.0 }
+  replicas: 2
+
+# Closes the inbound loop: drains com0.inbound.*.v1 from Kafka, correlates
+# delivery receipts back to outbound Messages, creates Conversations on
+# inbound, re-emits normalized events for webhook-pump.
+inboundEventConsumer:
+  enabled: true
+  image: { repository: ghcr.io/com0/inbound-event-consumer, tag: 0.1.0 }
+  replicas: 2
+
+# Daily roll-up of UsageRecord rows into Stripe metered usage + Invoice rows.
+# Idempotent — running multiple replicas is safe (claim windows + deterministic
+# action ids prevent double-billing) but one is usually enough.
+billingAggregator:
+  enabled: true
+  image: { repository: ghcr.io/com0/billing-aggregator, tag: 0.1.0 }
+  replicas: 1
+  env:
+    AGGREGATE_EVERY_SECONDS: "60"
+    INVOICE_EVERY_SECONDS:   "3600"
+
+# Temporal worker that drives Workflow runs (data-driven DSL graph executor).
+# Scale with workflow throughput — each replica handles ~50 concurrent runs
+# before Temporal session-timeout pressure builds.
+workflowRuntime:
+  enabled: false   # opt-in; needs a Temporal cluster reachable
+  image: { repository: ghcr.io/com0/workflow-runtime, tag: 0.1.0 }
+  replicas: 2
+  env:
+    TEMPORAL_ADDR:        "temporal-frontend:7233"
+    TEMPORAL_NAMESPACE:   "default"
+    TEMPORAL_TASK_QUEUE:  "com0-workflows"
+
+# ----- Backing stores (subcharts) -----
+postgresql:
+  enabled: true
+  auth: { username: com0, database: com0, existingSecret: com0-postgresql-secret }
+  primary:
+    extendedConfiguration: |
+      wal_level = logical
+      max_wal_senders = 10
+      max_replication_slots = 10
+    persistence: { enabled: true, size: 50Gi }
+
+redis:
+  enabled: true
+  architecture: standalone
+  master: { persistence: { enabled: true, size: 8Gi } }
+
+rabbitmq:
+  enabled: true
+  auth: { username: com0, existingPasswordSecret: com0-rabbitmq-secret }
+  persistence: { enabled: true, size: 8Gi }
+
+# Heavy services — disabled in "small" profile.
+kafka:
+  enabled: false
+  controller: { replicaCount: 3 }
+  broker: { replicaCount: 0 }   # KRaft combined mode
+pulsar:
+  enabled: false
+clickhouse:
+  enabled: false
+opensearch:
+  enabled: false
+
+# ----- Realtime DB sync (Supabase Realtime) -----
+supabaseRealtime:
+  enabled: false
+  image: { repository: supabase/realtime, tag: 2.30.18 }
+
+# ----- WebRTC -----
+coturn:
+  enabled: false
+  image: { repository: coturn/coturn, tag: 4.6.3-alpine }
+  service: { type: NodePort }
+
+mediasoup:
+  enabled: false
+  replicas: 1
+
+# ----- Workflow engine -----
+temporal:
+  enabled: false
+
+# ----- Observability — bring your own; chart only ships scrape configs -----
+observability:
+  prometheus: { scrapeAnnotations: true }
+  otelEndpoint: ""
+
+# ----- Compliance toggles — propagated as env vars to control plane -----
+compliance:
+  hipaaMode: false
+  pciScrub: true
+  fedrampReady: false
+  dataResidency: us            # us | eu | in | ap
+
+# =============================================================================
+# Security hardening
+# =============================================================================
+# `security.hardened: true` flips on the strict pod + container security
+# context (nonRoot, read-only rootFS, no caps, seccomp RuntimeDefault).
+# Dev profile leaves it off; production profile turns it on.
+# NetworkPolicies are off by default because vanilla kind/minikube doesn't
+# run a controller — the production profile flips them on.
+security:
+  hardened: false
+  podDisruptionBudgets:
+    enabled: false
+    policy: minAvailable          # minAvailable | maxUnavailable
+    minAvailable: 1
+    maxUnavailable: 1
+  topologySpread:
+    enabled: false
+  networkPolicies:
+    enabled: false

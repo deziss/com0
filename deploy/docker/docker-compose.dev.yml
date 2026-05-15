@@ -1,0 +1,377 @@
+# =============================================================================
+# Com0 — Local development infrastructure
+# Brings up every backing service the platform depends on.
+# Application services (control-plane, dispatchers, dashboard) run on the host
+# via `pnpm dev` so you can hot-reload them; only the heavy backing stores run
+# in containers here.
+# =============================================================================
+
+name: com0-dev
+
+networks:
+  com0:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redis-data:
+  rabbitmq-data:
+  kafka-data:
+  zookeeper-data:
+  pulsar-data:
+  pulsar-conf:
+  clickhouse-data:
+  minio-data:
+  opensearch-data:
+  qdrant-data:
+
+services:
+  # ---------------------------------------------------------------------------
+  # PRIMARY DATA STORES
+  # ---------------------------------------------------------------------------
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: com0-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: com0
+      POSTGRES_PASSWORD: com0
+      POSTGRES_DB: com0
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    command:
+      - postgres
+      - -c
+      - max_connections=300
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - wal_level=logical          # required by Supabase Realtime + Debezium CDC
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+    ports: ["5432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U com0 -d com0"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [com0]
+
+  redis:
+    image: redis:7-alpine
+    container_name: com0-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["6379:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [com0]
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.10
+    container_name: com0-clickhouse
+    restart: unless-stopped
+    ulimits: { nofile: { soft: 262144, hard: 262144 } }
+    environment:
+      CLICKHOUSE_DB: com0
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ports:
+      - "8123:8123"     # HTTP
+      - "9005:9000"     # native
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./init/clickhouse:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [com0]
+
+  opensearch:
+    image: opensearchproject/opensearch:2.18.0
+    container_name: com0-opensearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+      bootstrap.memory_lock: "true"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile:  { soft: 65536, hard: 65536 }
+    ports: ["9200:9200", "9600:9600"]
+    volumes: [opensearch-data:/usr/share/opensearch/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [com0]
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: com0-qdrant
+    restart: unless-stopped
+    ports: ["6333:6333", "6334:6334"]
+    volumes: [qdrant-data:/qdrant/storage]
+    networks: [com0]
+
+  minio:
+    image: minio/minio:RELEASE.2024-12-13T22-19-12Z
+    container_name: com0-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: com0minio
+      MINIO_ROOT_PASSWORD: com0minio
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio-data:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [com0]
+
+  minio-init:
+    image: minio/mc:RELEASE.2024-11-21T17-21-54Z
+    container_name: com0-minio-init
+    depends_on: { minio: { condition: service_healthy } }
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 com0minio com0minio &&
+      mc mb -p local/com0-media local/com0-recordings local/com0-archive &&
+      mc anonymous set download local/com0-media || true
+      "
+    networks: [com0]
+
+  # ---------------------------------------------------------------------------
+  # MESSAGE BUS + EVENT STREAMING
+  # ---------------------------------------------------------------------------
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: com0-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: com0
+      RABBITMQ_DEFAULT_PASS: com0
+      RABBITMQ_DEFAULT_VHOST: /
+    ports: ["5672:5672", "15672:15672"]
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [com0]
+
+  # Kafka in KRaft mode — no Zookeeper required.
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: com0-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_CLUSTER_ID: "qt697p8hSgulvWfCH6f5Sg"
+    # External listener inside the container is on 9094, advertised as
+    # localhost:9094. Map host:container 1:1 so dev clients can reach it.
+    ports: ["9094:9094"]
+    # The official `apache/kafka` image stores log segments under
+    # /var/lib/kafka/data; previously this was bound to /bitnami/kafka
+    # (Bitnami's path) which silently dropped data on every restart.
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    networks: [com0]
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.7.1
+    container_name: com0-schema-registry
+    restart: unless-stopped
+    depends_on: { kafka: { condition: service_healthy } }
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: PLAINTEXT://kafka:9092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    ports: ["8081:8081"]
+    networks: [com0]
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: com0-kafka-ui
+    restart: unless-stopped
+    depends_on: { kafka: { condition: service_healthy } }
+    environment:
+      KAFKA_CLUSTERS_0_NAME: com0-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+    ports: ["8090:8080"]
+    networks: [com0]
+
+  # Pulsar standalone — single binary running broker + bookkeeper + zookeeper.
+  pulsar:
+    image: apachepulsar/pulsar:3.3.2
+    container_name: com0-pulsar
+    restart: unless-stopped
+    command:
+      - bin/pulsar
+      - standalone
+      - --no-functions-worker
+      - --no-stream-storage
+    environment:
+      PULSAR_MEM: "-Xms512m -Xmx768m -XX:MaxDirectMemorySize=256m"
+    ports:
+      - "6650:6650"     # binary protocol
+      - "8080:8080"     # admin REST
+    volumes:
+      - pulsar-data:/pulsar/data
+      - pulsar-conf:/pulsar/conf
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/admin/v2/clusters"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+    networks: [com0]
+
+  nats:
+    image: nats:2.10-alpine
+    container_name: com0-nats
+    restart: unless-stopped
+    command: ["-js", "-m", "8222"]
+    ports: ["4222:4222", "8222:8222"]
+    networks: [com0]
+
+  # ---------------------------------------------------------------------------
+  # OBSERVABILITY
+  # ---------------------------------------------------------------------------
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    container_name: com0-jaeger
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"   # UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+    networks: [com0]
+
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    container_name: com0-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports: ["9090:9090"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks: [com0]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: com0-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["3500:3000"]
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks: [com0]
+
+  # ---------------------------------------------------------------------------
+  # AI INFRA
+  # ---------------------------------------------------------------------------
+
+  langfuse:
+    image: langfuse/langfuse:2
+    container_name: com0-langfuse
+    restart: unless-stopped
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgresql://com0:com0@postgres:5432/langfuse
+      NEXTAUTH_SECRET: dev-only-langfuse-secret-replace-in-prod
+      NEXTAUTH_URL: http://localhost:3030
+      SALT: dev-only-langfuse-salt
+      TELEMETRY_ENABLED: "false"
+    ports: ["3030:3000"]
+    networks: [com0]
+
+  # ---------------------------------------------------------------------------
+  # CHANNEL DEV TOOLS
+  # ---------------------------------------------------------------------------
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: com0-mailhog
+    restart: unless-stopped
+    ports: ["1025:1025", "8025:8025"]
+    networks: [com0]
+
+  # WebRTC TURN/STUN — required for any cross-NAT WebRTC test.
+  coturn:
+    image: coturn/coturn:4.6.3-alpine
+    container_name: com0-coturn
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --listening-port=3478
+      - --tls-listening-port=5349
+      - --realm=com0.local
+      - --user=com0:com0
+      - --lt-cred-mech
+      - --no-cli
+      - --log-file=stdout
+      - --min-port=49152
+      - --max-port=49200
+
+  # ---------------------------------------------------------------------------
+  # API GATEWAY
+  # ---------------------------------------------------------------------------
+
+  kong:
+    image: kong:3.8-ubuntu
+    container_name: com0-kong
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+    ports:
+      - "8000:8000"     # proxy
+      - "8001:8001"     # admin
+    volumes:
+      - ./gateway/kong.yml:/etc/kong/kong.yml:ro
+    networks: [com0]

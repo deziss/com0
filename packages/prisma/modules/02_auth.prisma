@@ -1,0 +1,108 @@
+// Users live globally and join tenants via TenantMember.
+// Auth surface mirrors meet-admin: local password + SSO + social + TOTP.
+
+model User {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String        @unique @db.Citext
+  emailVerified   Boolean       @default(false)
+  passwordHash    String?                                   // null when SSO-only
+  fullName        String?
+  firstName       String?
+  lastName        String?
+  avatarUrl       String?
+  totpSecret      String?                                   // AES-encrypted at app layer
+  totpEnabled     Boolean       @default(false)
+  lastLoginAt     DateTime?     @db.Timestamptz(6)
+  lastLoginIp     String?       @db.Inet
+  locale          String        @default("en")
+  timezone        String        @default("UTC")
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+  deletedAt       DateTime?     @db.Timestamptz(6)
+
+  memberships     TenantMember[]
+  refreshTokens   RefreshToken[]
+  socialAccounts  SocialAccount[]
+  apiKeys         ApiKey[]      @relation("ApiKeyCreator")
+
+  @@index([email])
+  @@map("users")
+}
+
+model RefreshToken {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String    @db.Uuid
+  tokenHash     String    @unique                          // SHA-256 of opaque token
+  ipAddress     String?   @db.Inet
+  userAgent     String?
+  expiresAt     DateTime  @db.Timestamptz(6)
+  revokedAt     DateTime? @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+enum SocialProvider {
+  GOOGLE
+  MICROSOFT
+  GITHUB
+  META
+  X
+  APPLE
+  CUSTOM_OIDC
+}
+
+model SocialAccount {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String          @db.Uuid
+  provider      SocialProvider
+  providerId    String                                       // sub claim / external user id
+  email         String?         @db.Citext
+  rawProfile    Json?
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerId])
+  @@index([userId])
+  @@map("social_accounts")
+}
+
+// API keys are scoped to a Project (preferred) or a Tenant (admin keys only).
+// Display: prefix is shown in UI; secret is shown once at creation.
+enum ApiKeyScope {
+  TENANT
+  PROJECT
+}
+
+model ApiKey {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String        @db.Uuid
+  projectId       String?       @db.Uuid
+  scope           ApiKeyScope
+  name            String
+  prefix          String        @unique                     // e.g. "com0_live_abcd"
+  secretHash      String                                    // bcrypt of secret
+  permissions     String[]      @default([])                // e.g. ["messages:write","contacts:read"]
+  ipAllowlist     String[]      @default([])
+  lastUsedAt      DateTime?     @db.Timestamptz(6)
+  lastUsedIp      String?       @db.Inet
+  expiresAt       DateTime?     @db.Timestamptz(6)
+  revokedAt       DateTime?     @db.Timestamptz(6)
+  createdById     String?       @db.Uuid
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project         Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy       User?         @relation("ApiKeyCreator", fields: [createdById], references: [id])
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([prefix])
+  @@map("api_keys")
+}

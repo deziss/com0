@@ -1,0 +1,22 @@
+{
+  "name": "@com0/prisma",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./generated/index.js",
+  "types": "./generated/index.d.ts",
+  "scripts": {
+    "build": "node scripts/build-schema.mjs",
+    "generate": "pnpm build && prisma generate",
+    "migrate:dev": "pnpm build && prisma migrate dev",
+    "migrate:deploy": "pnpm build && prisma migrate deploy",
+    "studio": "pnpm build && prisma studio",
+    "format": "pnpm build && prisma format"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0"
+  },
+  "devDependencies": {
+    "prisma": "5.22.0",
+    "typescript": "5.7.2"
+  }
+}

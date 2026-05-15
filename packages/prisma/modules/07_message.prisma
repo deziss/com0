@@ -1,0 +1,143 @@
+// Message = the canonical record of every send (inbound or outbound) across
+// all channels. Polymorphic via channel + payloadJson. Status flows through
+// dispatcher → provider → delivery receipt.
+
+enum MessageDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum MessageStatus {
+  // outbound flow
+  QUEUED
+  SCHEDULED
+  DISPATCHING
+  SENT_TO_PROVIDER
+  DELIVERED
+  READ
+  CLICKED
+  FAILED
+  EXPIRED
+  CANCELLED
+  // inbound flow
+  RECEIVED
+  PROCESSED
+}
+
+model Message {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String           @db.Uuid
+  projectId         String           @db.Uuid
+  conversationId    String?          @db.Uuid
+  channel           ChannelKind
+  direction         MessageDirection
+  status            MessageStatus    @default(QUEUED)
+  // Idempotency: client-supplied key (24h Redis cache + DB unique).
+  idempotencyKey    String?
+  // Linked entities.
+  contactId         String?          @db.Uuid
+  templateVersionId String?          @db.Uuid
+  senderIdentityId  String?          @db.Uuid
+  // Provider that ultimately sent this (if outbound, post-routing).
+  providerKind      ProviderKind?
+  providerMessageId String?
+  // Channel-specific payload — full request body, redacted PII per HIPAA flag.
+  payloadJson       Json
+  // Render output, if templated.
+  renderedJson      Json?
+  // Send metadata.
+  toIdentifier      String?                                                      // E.164, email, social handle
+  fromIdentifier    String?
+  subject           String?                                                      // email subject, push title
+  scheduledFor      DateTime?        @db.Timestamptz(6)
+  sentAt            DateTime?        @db.Timestamptz(6)
+  deliveredAt       DateTime?        @db.Timestamptz(6)
+  readAt            DateTime?        @db.Timestamptz(6)
+  failedAt          DateTime?        @db.Timestamptz(6)
+  failureCode       String?
+  failureMessage    String?
+  // Cost in micro-USD (provider + Com0 margin); finalised after delivery webhook.
+  costMicrosUsd     BigInt?
+  // Retry counters.
+  attemptCount      Int              @default(0)
+  // For HIPAA tenants the body itself is moved to encrypted storage and only
+  // a content hash + length is kept in this row.
+  bodyDigest        String?
+  bodyLength        Int?
+  bodyEncryptedRef  String?                                                      // S3 key when offloaded
+
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+
+  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project           Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  conversation      Conversation?    @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  events            MessageEvent[]
+
+  @@unique([projectId, idempotencyKey])
+  @@index([tenantId, channel, status])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([conversationId])
+  @@index([providerMessageId])
+  @@index([contactId])
+  // Outbox-friendly index for the dispatcher to pick up queued/scheduled work.
+  @@index([status, scheduledFor])
+  @@map("messages")
+}
+
+// Append-only event log for a message — used by analytics + UI timeline.
+// Mirrored to Kafka `com0.events.message.v1` and ClickHouse for analytics.
+enum MessageEventKind {
+  CREATED
+  ENQUEUED
+  DISPATCH_STARTED
+  PROVIDER_ACCEPTED
+  PROVIDER_REJECTED
+  DELIVERY_RECEIPT
+  READ
+  CLICKED
+  BOUNCED
+  COMPLAINT
+  FAILED
+  RETRY_SCHEDULED
+  CANCELLED
+  EXPIRED
+}
+
+model MessageEvent {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  messageId   String            @db.Uuid
+  kind        MessageEventKind
+  occurredAt  DateTime          @default(now()) @db.Timestamptz(6)
+  source      String                                                             // "dispatcher" | "provider" | "user"
+  detailsJson Json?
+
+  message     Message           @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, occurredAt])
+  @@map("message_events")
+}
+
+// The Outbox pattern — control-plane writes here in the same transaction as
+// the Message row; an outbox-publisher worker drains to RabbitMQ + Kafka.
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+model OutboxRecord {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  aggregate     String                                                           // "message" | "webhook" | ...
+  aggregateId   String        @db.Uuid
+  topic         String                                                           // queue name / kafka topic
+  payloadJson   Json
+  status        OutboxStatus  @default(PENDING)
+  attempts      Int           @default(0)
+  lastError     String?
+  publishedAt   DateTime?     @db.Timestamptz(6)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("outbox_records")
+}

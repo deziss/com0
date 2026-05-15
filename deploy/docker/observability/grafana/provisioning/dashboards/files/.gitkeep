@@ -1,0 +1,2 @@
+# Empty placeholder so the folder ships even with no dashboards yet.
+# Drop *.json dashboard exports here; Grafana picks them up within 30s.

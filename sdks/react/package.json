@@ -1,0 +1,31 @@
+{
+  "name": "@com0/react",
+  "version": "0.1.0",
+  "description": "React bindings for the Com0 chat widget — drop-in component that wraps @com0/web.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "dependencies": {
+    "@com0/web": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.1",
+    "@types/react-dom": "19.0.2",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "tsup": "8.3.5",
+    "typescript": "5.7.2"
+  }
+}

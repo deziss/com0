@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Com0 chat widget — example</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 760px; margin: 64px auto; padding: 0 24px; color: #1a1a1a; }
+      h1 { margin-top: 0; }
+      pre { background: #f4f4f5; padding: 16px; border-radius: 8px; overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>Customer support page</h1>
+    <p>
+      The widget mounts itself in the bottom-right corner. To embed it in your own product,
+      paste this into the page:
+    </p>
+    <pre><code>&lt;script src="https://cdn.com0.dev/widget.js" defer
+        data-widget-id="wgt_yourwidget"
+        data-user-token="&lt;JWT minted by your server&gt;"&gt;&lt;/script&gt;</code></pre>
+
+    <!--
+      The token below is a placeholder — your backend mints one per session
+      with `sub = <your-user-id>` and a short TTL (15 minutes is plenty;
+      the widget refreshes via your backend on socket reconnect).
+    -->
+    <script
+      src="../dist/widget.js"
+      defer
+      data-widget-id="wgt_demo"
+      data-user-token="DEV_TOKEN"
+      data-realtime-url="ws://localhost:4000"
+      data-api-base="http://localhost:3000"
+      data-greeting="Hi! Ask us anything."
+    ></script>
+  </body>
+</html>

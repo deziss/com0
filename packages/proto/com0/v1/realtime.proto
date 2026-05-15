@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package com0.v1;
+
+import "com0/v1/common.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/com0/com0/packages/shared-go/gen/proto/com0/v1;com0v1";
+
+// RealtimeService — internal RPCs the realtime hub uses to fan out events to
+// connected WebSocket / Socket.IO clients.
+service RealtimeService {
+  rpc Broadcast(BroadcastRequest) returns (BroadcastResponse);
+  rpc Presence(PresenceRequest) returns (PresenceResponse);
+}
+
+message BroadcastRequest {
+  TenantContext tenant = 1;
+  // One of: tenant, project, conversation, user. Empty fields are ignored.
+  string conversation_id = 2;
+  string user_id = 3;
+  string topic = 4; // e.g. "message.delivered", "agent.run.token"
+  google.protobuf.Struct payload = 5;
+  google.protobuf.Timestamp emitted_at = 6;
+}
+
+message BroadcastResponse {
+  int32 delivered_to = 1;
+}
+
+message PresenceRequest {
+  TenantContext tenant = 1;
+  string conversation_id = 2;
+}
+
+message PresenceResponse {
+  repeated string user_ids = 1;
+}

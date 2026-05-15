@@ -1,0 +1,28 @@
+# Com0 security disclosure policy.
+# RFC 9116 — https://www.rfc-editor.org/rfc/rfc9116
+#
+# We treat every security report as P1 until triaged. Most reports get a
+# first response within four business hours; full remediation timelines
+# depend on severity but no critical issue waits more than 7 days.
+
+Contact: mailto:security@com0.dev
+Contact: https://hackerone.com/com0
+Expires: 2027-01-01T00:00:00Z
+Encryption: https://com0.dev/.well-known/pgp-key.asc
+Acknowledgments: https://com0.dev/security/hall-of-fame
+Preferred-Languages: en
+Canonical: https://com0.dev/.well-known/security.txt
+Policy: https://com0.dev/security/policy
+
+# Out-of-scope:
+#   • Self-XSS reports (e.g. clickjacking your own dashboard)
+#   • Reports from automated scanners with no proof of impact
+#   • Vulnerabilities in unmaintained dependency lockfiles in /deploy/
+#   • DoS via volumetric traffic against rate-limited endpoints
+#
+# In-scope (rewarded):
+#   • All app.com0.dev + api.com0.dev surfaces
+#   • The chat widget + embedded preference center
+#   • The official SDKs (Node, Python, Go, iOS, Android, Java, .NET, PHP, Ruby)
+#   • The Helm chart's default profile when deployed per the docs
+#   • Compromise of a tenant from another tenant (cross-tenant) at any tier

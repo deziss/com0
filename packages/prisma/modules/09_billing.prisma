@@ -1,0 +1,187 @@
+// Billing — Plans, Subscriptions, UsageRecords, Invoices.
+// Two providers supported: Stripe (global) + Razorpay (India, reusing
+// meet-admin's integration). Invoice PDF is rendered in-app from a template.
+
+enum BillingProvider {
+  STRIPE
+  RAZORPAY
+  MANUAL                // invoice-only / NET-30 enterprise
+}
+
+enum PlanTier {
+  FREE
+  STARTER
+  GROWTH
+  BUSINESS
+  ENTERPRISE
+  CUSTOM
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+}
+
+model Plan {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                String           @unique
+  name                String
+  tier                PlanTier
+  description         String?
+  // Pricing in micro-USD per interval (1_000_000 = $1).
+  priceMicrosUsd      BigInt
+  interval            BillingInterval  @default(MONTHLY)
+  // Provider product/price ids.
+  stripeProductId     String?
+  stripePriceId       String?
+  razorpayPlanId      String?
+  // Feature gating + included quotas (jsonb so it's flexible).
+  featuresJson        Json
+  includedQuotasJson  Json                                                          // { sms: 5000, email: 50000, voiceMin: 100, ... }
+  // Overage pricing (per-unit, in micro-USD).
+  overagePricingJson  Json?
+  active              Boolean          @default(true)
+  createdAt           DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime         @updatedAt @db.Timestamptz(6)
+
+  subscriptions       Subscription[]
+
+  @@index([active])
+  @@map("plans")
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+model Subscription {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String              @db.Uuid
+  planId            String              @db.Uuid
+  status            SubscriptionStatus
+  provider          BillingProvider
+  // Provider refs.
+  stripeSubscriptionId String?
+  stripeCustomerId  String?
+  razorpaySubscriptionId String?
+  razorpayCustomerId String?
+  // Period.
+  currentPeriodStart DateTime           @db.Timestamptz(6)
+  currentPeriodEnd  DateTime            @db.Timestamptz(6)
+  trialEndsAt       DateTime?           @db.Timestamptz(6)
+  cancelAt          DateTime?           @db.Timestamptz(6)
+  cancelledAt       DateTime?           @db.Timestamptz(6)
+  // Overrides per-tenant for enterprise (custom quotas, MoR, currency, tax).
+  overridesJson     Json?
+  currency          String              @default("USD")
+  // Active addons (dedicated IPs, BYOK seat, premium support, etc.).
+  addonsJson        Json?
+  createdAt         DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @db.Timestamptz(6)
+
+  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan              Plan                @relation(fields: [planId], references: [id])
+  invoices          Invoice[]
+
+  @@index([tenantId, status])
+  @@map("subscriptions")
+}
+
+// Every billable event lands here. Aggregator runs daily → Stripe metered usage.
+enum UsageMetric {
+  EMAIL_SENT
+  SMS_SENT
+  SMS_INBOUND
+  WHATSAPP_CONVERSATION
+  WHATSAPP_MESSAGE
+  RCS_SENT
+  VOICE_MINUTES_OUT
+  VOICE_MINUTES_IN
+  PUSH_SENT
+  IN_APP_MESSAGE
+  SOCIAL_MESSAGE
+  AI_TOKENS_INPUT
+  AI_TOKENS_OUTPUT
+  AI_AGENT_RUN
+  STORAGE_GB_HOUR
+  WEBHOOK_DELIVERY
+  PHONE_NUMBER_RENTAL
+  DEDICATED_IP_RENTAL
+}
+
+model UsageRecord {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String       @db.Uuid
+  projectId     String       @db.Uuid
+  metric        UsageMetric
+  // Quantity in the metric's natural unit (count, minutes, tokens, bytes).
+  quantity      BigInt
+  // Optional channel + provider breakdown for cost analytics.
+  channel       ChannelKind?
+  providerKind  ProviderKind?
+  // Provider-quoted cost in micro-USD (what we paid the upstream).
+  providerCostMicrosUsd BigInt?
+  // What we charge the customer in micro-USD.
+  chargedMicrosUsd       BigInt?
+  currency      String       @default("USD")
+  // Source message reference for traceability (when applicable).
+  messageId     String?      @db.Uuid
+  // Provider-supplied identifier so we don't double-count.
+  externalId    String?
+  occurredAt    DateTime     @db.Timestamptz(6)
+  // Aggregation window this record was rolled up into (set by aggregator).
+  aggregatedAt  DateTime?    @db.Timestamptz(6)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId, metric, occurredAt])
+  @@index([projectId, occurredAt])
+  @@map("usage_records")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  UNCOLLECTIBLE
+}
+
+model Invoice {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String         @db.Uuid
+  subscriptionId    String?        @db.Uuid
+  number            String         @unique                                       // human-friendly invoice number
+  status            InvoiceStatus  @default(DRAFT)
+  // Provider refs.
+  stripeInvoiceId   String?
+  razorpayInvoiceId String?
+  // Period covered.
+  periodStart       DateTime       @db.Timestamptz(6)
+  periodEnd         DateTime       @db.Timestamptz(6)
+  issuedAt          DateTime?      @db.Timestamptz(6)
+  dueAt             DateTime?      @db.Timestamptz(6)
+  paidAt            DateTime?      @db.Timestamptz(6)
+  // Money in micro-USD (taxes computed separately).
+  subtotalMicrosUsd BigInt
+  taxMicrosUsd      BigInt
+  totalMicrosUsd    BigInt
+  currency          String         @default("USD")
+  // Line items + tax breakdown.
+  linesJson         Json
+  taxesJson         Json?
+  pdfUrl            String?
+  createdAt         DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(6)
+
+  subscription      Subscription?  @relation(fields: [subscriptionId], references: [id])
+
+  @@index([tenantId, status])
+  @@map("invoices")
+}

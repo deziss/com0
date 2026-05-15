@@ -1,0 +1,32 @@
+{
+  "name": "@com0/angular",
+  "version": "0.1.0",
+  "description": "Angular bindings for the Com0 chat widget — a directive, a service, and a typed module that wrap @com0/web.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@angular/common": ">=17",
+    "@angular/core": ">=17",
+    "rxjs": ">=7"
+  },
+  "dependencies": {
+    "@com0/web": "workspace:*"
+  },
+  "devDependencies": {
+    "@angular/common": "17.3.0",
+    "@angular/core": "17.3.0",
+    "rxjs": "7.8.1",
+    "tsup": "8.3.5",
+    "typescript": "5.7.2",
+    "zone.js": "0.14.4"
+  }
+}

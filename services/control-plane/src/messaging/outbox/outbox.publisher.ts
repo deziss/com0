@@ -1,0 +1,100 @@
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Inject, Optional } from '@nestjs/common';
+import type { PubSub } from 'graphql-subscriptions';
+import { PrismaService } from '../../common/prisma.service.js';
+import { RabbitProducer } from '../producer/rabbit.producer.js';
+import { KafkaProducer } from '../producer/kafka.producer.js';
+import { PUB_SUB } from '../../graphql/message.resolver.js';
+
+/**
+ * Drains `outbox_records` rows in PENDING state, publishing each to its
+ * destination work queue (RabbitMQ) AND the matching Kafka event topic.
+ *
+ * Polling-based for simplicity in dev. Production replaces this with
+ * Debezium → Kafka, where the same Outbox table is the CDC source — the
+ * publisher then becomes a Kafka Streams job that fans out to RabbitMQ.
+ */
+@Injectable()
+export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(OutboxPublisher.name);
+  private interval?: NodeJS.Timeout;
+  private running = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rabbit: RabbitProducer,
+    private readonly kafka: KafkaProducer,
+    @Optional() @Inject(PUB_SUB) private readonly pubsub?: PubSub,
+  ) {}
+
+  onModuleInit() {
+    if (process.env.COM0_OUTBOX_DISABLED === 'true') {
+      this.logger.log('outbox publisher disabled via COM0_OUTBOX_DISABLED');
+      return;
+    }
+    this.interval = setInterval(() => void this.tick(), 500);
+  }
+
+  onModuleDestroy() {
+    if (this.interval) clearInterval(this.interval);
+  }
+
+  private async tick() {
+    if (this.running) return;
+    this.running = true;
+    try {
+      const batch = await this.prisma.outboxRecord.findMany({
+        where: { status: 'PENDING' },
+        orderBy: { createdAt: 'asc' },
+        take: 100,
+      });
+      if (batch.length === 0) return;
+      for (const row of batch) {
+        try {
+          // Routing key: dispatcher queues live under com0.dispatch.* — strip
+          // the prefix and use the channel name as the routing key.
+          const key = row.topic.startsWith('com0.dispatch.')
+            ? row.topic.slice('com0.dispatch.'.length)
+            : row.topic;
+          // eslint-disable-next-line no-await-in-loop
+          await this.rabbit.publish(key, row.payloadJson as object);
+          // Mirror to Kafka event log.
+          // eslint-disable-next-line no-await-in-loop
+          await this.kafka.publish(`com0.events.${row.aggregate}.v1`, row.aggregateId, {
+            ...(row.payloadJson as object),
+            outboxId: row.id,
+            emittedAt: new Date().toISOString(),
+          });
+          // eslint-disable-next-line no-await-in-loop
+          await this.prisma.outboxRecord.update({
+            where: { id: row.id },
+            data: { status: 'PUBLISHED', publishedAt: new Date(), attempts: row.attempts + 1 },
+          });
+          // GraphQL subscription fan-out so the dashboard updates instantly.
+          // Skipped silently when the GraphQL module isn't wired (e.g. CLI).
+          if (this.pubsub && row.aggregate === 'message') {
+            // eslint-disable-next-line no-await-in-loop
+            const message = await this.prisma.message.findUnique({ where: { id: row.aggregateId } });
+            if (message) {
+              await this.pubsub.publish('message.updated', { projectId: message.projectId, message });
+            }
+          }
+        } catch (err) {
+          this.logger.warn(`outbox row ${row.id} publish failed: ${(err as Error).message}`);
+          // eslint-disable-next-line no-await-in-loop
+          await this.prisma.outboxRecord.update({
+            where: { id: row.id },
+            data: {
+              attempts: row.attempts + 1,
+              lastError: (err as Error).message,
+              // 8 attempts then dead-letter. Production should expose a UI
+              // to inspect + manually retry.
+              status: row.attempts >= 7 ? 'FAILED' : 'PENDING',
+            },
+          });
+        }
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+}

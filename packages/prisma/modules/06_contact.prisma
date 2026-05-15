@@ -1,0 +1,191 @@
+// Contact = unified recipient identity across channels.
+// A single contact can have multiple identifiers (email + E.164 phone +
+// social handles + push device tokens). ContactList groups them; Segment
+// is a saved query (SQL or NL) that resolves to a dynamic set.
+
+model Contact {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String          @db.Uuid
+  projectId       String          @db.Uuid
+  externalId      String?                                       // customer's own ID
+  email           String?         @db.Citext
+  phoneE164       String?
+  whatsappE164    String?
+  firstName       String?
+  lastName        String?
+  locale          String?
+  timezone        String?
+  // Free-form attributes for segmentation (jsonb).
+  attributesJson  Json?
+  consentEmail    Boolean         @default(false)
+  consentSms      Boolean         @default(false)
+  consentWhatsapp Boolean         @default(false)
+  consentPush     Boolean         @default(false)
+  consentVoice    Boolean         @default(false)
+  // Latest opt-out reason if any.
+  optOutReason    String?
+  optOutAt        DateTime?       @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
+  deletedAt       DateTime?       @db.Timestamptz(6)
+
+  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  identifiers     ContactIdentifier[]
+  devices         ContactDevice[]
+  socialHandles   ContactSocialHandle[]
+  listMemberships ContactListMember[]
+  conversations   Conversation[]
+
+  @@unique([projectId, externalId])
+  @@index([projectId, email])
+  @@index([projectId, phoneE164])
+  @@index([tenantId])
+  @@map("contacts")
+}
+
+// Generic identifier table for arbitrary channel addresses.
+enum IdentifierKind {
+  EMAIL
+  PHONE_SMS
+  PHONE_VOICE
+  WHATSAPP
+  TELEGRAM_CHAT_ID
+  LINE_USER_ID
+  X_USER_ID
+  DISCORD_USER_ID
+  SLACK_USER_ID
+  CUSTOM
+}
+
+model ContactIdentifier {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contactId     String         @db.Uuid
+  kind          IdentifierKind
+  value         String
+  verified      Boolean        @default(false)
+  metadataJson  Json?
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+
+  contact       Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, kind, value])
+  @@index([kind, value])
+  @@map("contact_identifiers")
+}
+
+// Push device tokens.
+enum DevicePlatform {
+  IOS
+  ANDROID
+  WEB
+  HUAWEI
+}
+
+model ContactDevice {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contactId     String          @db.Uuid
+  platform      DevicePlatform
+  token         String                                         // FCM / APNs / VAPID token
+  appBundleId   String?
+  deviceModel   String?
+  osVersion     String?
+  locale        String?
+  lastSeenAt    DateTime?       @db.Timestamptz(6)
+  invalidAt     DateTime?       @db.Timestamptz(6)              // marked invalid after permanent failure
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @db.Timestamptz(6)
+
+  contact       Contact         @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([platform, token])
+  @@index([contactId])
+  @@map("contact_devices")
+}
+
+model ContactSocialHandle {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contactId     String          @db.Uuid
+  channel       ChannelKind                                    // INSTAGRAM | MESSENGER | ...
+  externalId    String                                         // platform-specific user id
+  username      String?
+  metadataJson  Json?
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+
+  contact       Contact         @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([channel, externalId])
+  @@index([contactId])
+  @@map("contact_social_handles")
+}
+
+model ContactList {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String              @db.Uuid
+  projectId     String              @db.Uuid
+  name          String
+  description   String?
+  createdAt     DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
+
+  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  members       ContactListMember[]
+
+  @@index([projectId])
+  @@map("contact_lists")
+}
+
+model ContactListMember {
+  contactListId String       @db.Uuid
+  contactId     String       @db.Uuid
+  addedAt       DateTime     @default(now()) @db.Timestamptz(6)
+
+  list          ContactList  @relation(fields: [contactListId], references: [id], onDelete: Cascade)
+  contact       Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([contactListId, contactId])
+  @@map("contact_list_members")
+}
+
+// Segments are saved queries that resolve dynamically.
+enum SegmentKind {
+  SQL                  // SQL expression evaluated against contacts + attributesJson
+  NL                   // natural-language description compiled to SQL by AI
+  STATIC               // materialized snapshot
+}
+
+model Segment {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String       @db.Uuid
+  projectId       String       @db.Uuid
+  name            String
+  kind            SegmentKind
+  query           String                                       // SQL or NL prompt
+  compiledSql     String?                                      // for NL — last compiled output, audited
+  estimatedCount  Int?
+  lastRefreshedAt DateTime?    @db.Timestamptz(6)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("segments")
+}
+
+// Project-level suppression list — DNC, bounced, opted-out.
+model SuppressionEntry {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String          @db.Uuid
+  projectId     String          @db.Uuid
+  channel       ChannelKind
+  identifier    String                                         // email, phone, etc.
+  reason        String                                         // BOUNCE | COMPLAINT | OPT_OUT | MANUAL
+  metadataJson  Json?
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+  expiresAt     DateTime?       @db.Timestamptz(6)             // null = forever
+
+  @@unique([projectId, channel, identifier])
+  @@index([identifier])
+  @@map("suppression_entries")
+}
