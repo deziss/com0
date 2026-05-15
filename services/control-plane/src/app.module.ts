@@ -106,6 +106,36 @@ import { WhatsAppTemplatesModule } from './whatsapp-templates/whatsapp-templates
 import { EmailSenderAuthModule } from './email-sender-auth/email-sender-auth.module.js';
 import { WebhookTransformsModule } from './webhook-transforms/webhook-transforms.module.js';
 import { CarrierOutagesModule } from './carrier-outages/carrier-outages.module.js';
+import { IndiaDltModule } from './india-dlt/india-dlt.module.js';
+import { NumberMaskingModule } from './number-masking/number-masking.module.js';
+import { EmailReputationModule } from './email-reputation/email-reputation.module.js';
+import { DncRegistryModule } from './dnc-registry/dnc-registry.module.js';
+import { ProviderErrorCodesModule } from './provider-error-codes/provider-error-codes.module.js';
+import { AbExperimentsModule } from './ab-experiments/ab-experiments.module.js';
+import { ContactDedupModule } from './contact-dedup/contact-dedup.module.js';
+import { ShortLinksModule } from './short-links/short-links.module.js';
+import { InboundRoutingModule } from './inbound-routing/inbound-routing.module.js';
+import { DataExportsModule } from './data-exports/data-exports.module.js';
+import { CampaignsModule } from './campaigns/campaigns.module.js';
+import { SenderIdentitiesModule } from './sender-identities/sender-identities.module.js';
+import { MessageRetryModule } from './message-retry/message-retry.module.js';
+import { OptinFormsModule } from './optin-forms/optin-forms.module.js';
+import { ConversationSlaModule } from './conversation-sla/conversation-sla.module.js';
+import { RcsModule } from './rcs/rcs.module.js';
+import { StirShakenModule } from './stir-shaken/stir-shaken.module.js';
+import { PushTokensModule } from './push-tokens/push-tokens.module.js';
+import { SocialDmModule } from './social-dm/social-dm.module.js';
+import { NotificationCascadeModule } from './notification-cascade/notification-cascade.module.js';
+import { VoiceSessionsModule } from './voice-sessions/voice-sessions.module.js';
+import { EmailDomainAuthModule } from './email-domain-auth/email-domain-auth.module.js';
+import { ContactTimelineModule } from './contact-timeline/contact-timeline.module.js';
+import { ScheduledMessagesModule } from './scheduled-messages/scheduled-messages.module.js';
+import { AgentAvailabilityModule } from './agent-availability/agent-availability.module.js';
+import { BounceHandlerModule } from './bounce-handler/bounce-handler.module.js';
+import { ConsentModule } from './consent/consent.module.js';
+import { ProviderFailoverModule } from './provider-failover/provider-failover.module.js';
+import { WebhookDeliveriesModule } from './webhook-deliveries/webhook-deliveries.module.js';
+import { ContactImportsModule } from './contact-imports/contact-imports.module.js';
 
 @Module({
   imports: [
@@ -226,6 +256,36 @@ import { CarrierOutagesModule } from './carrier-outages/carrier-outages.module.j
     EmailSenderAuthModule,
     WebhookTransformsModule,
     CarrierOutagesModule,
+    IndiaDltModule,
+    NumberMaskingModule,
+    EmailReputationModule,
+    DncRegistryModule,
+    ProviderErrorCodesModule,
+    AbExperimentsModule,
+    ContactDedupModule,
+    ShortLinksModule,
+    InboundRoutingModule,
+    DataExportsModule,
+    CampaignsModule,
+    SenderIdentitiesModule,
+    MessageRetryModule,
+    OptinFormsModule,
+    ConversationSlaModule,
+    RcsModule,
+    StirShakenModule,
+    PushTokensModule,
+    SocialDmModule,
+    NotificationCascadeModule,
+    VoiceSessionsModule,
+    EmailDomainAuthModule,
+    ContactTimelineModule,
+    ScheduledMessagesModule,
+    AgentAvailabilityModule,
+    BounceHandlerModule,
+    ConsentModule,
+    ProviderFailoverModule,
+    WebhookDeliveriesModule,
+    ContactImportsModule,
     Com0GraphQLModule,
   ],
   controllers: [HealthController],

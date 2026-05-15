@@ -1,1 +1,5 @@
 /home/anshukushwaha/Desktop/learn/com0
+export OLLAMA_BASE_URL=https://infer.nuvoai.io
+export GRAPHIFY_BACKEND=ollama
+export OLLAMA_API_KEY=sk-gateway-Qnp2AoFz6vH3Cu4fnDuaXinilPEyouNXEvuzKHzLLTk
+export GRAPHIFY_MODEL=qwen3.6:35b
