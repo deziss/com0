@@ -42,11 +42,12 @@ export class AttachmentsService {
     projectId: string,
     messageId: string,
   ): Promise<AttachmentMeta[]> {
-    const message = await this.prisma.message.findFirst({
-      where: { id: messageId, tenantId, projectId },
-      select: { id: true },
-    });
-    if (!message) throw new NotFoundException('message not found');
+    const messageRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM messages
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      messageId, tenantId, projectId,
+    );
+    if (!messageRows[0]) throw new NotFoundException('message not found');
 
     type Row = {
       id: string;

@@ -94,23 +94,27 @@ export class SenderHealthService {
 
   // Compute health for one sender (used on the channel detail page).
   async forSender(tenantId: string, senderId: string, windowDays = 7): Promise<SenderHealth> {
-    const sender = await this.prisma.senderIdentity.findFirst({
-      where: { id: senderId, tenantId },
-      select: { id: true, identifier: true, channel: true },
-    });
+    type Row = { id: string; address: string; kind: string };
+    const [sender] = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT id, address, kind FROM sender_identities
+       WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1`,
+      senderId, tenantId,
+    );
     if (!sender) throw new NotFoundException('sender not found');
-    return this.computeFor(sender.id, sender.identifier, sender.channel, windowDays);
+    return this.computeFor(sender.id, sender.address, channelFromKind(sender.kind), windowDays);
   }
 
   // Bulk compute (used on the project's channels overview).
   async forProject(tenantId: string, projectId: string, windowDays = 7): Promise<SenderHealth[]> {
-    const senders = await this.prisma.senderIdentity.findMany({
-      where: { tenantId, projectId },
-      select: { id: true, identifier: true, channel: true },
-    });
+    type Row = { id: string; address: string; kind: string };
+    const senders = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT id, address, kind FROM sender_identities
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid`,
+      tenantId, projectId,
+    );
     const out: SenderHealth[] = [];
     for (const s of senders) {
-      out.push(await this.computeFor(s.id, s.identifier, s.channel, windowDays));
+      out.push(await this.computeFor(s.id, s.address, channelFromKind(s.kind), windowDays));
     }
     return out;
   }
@@ -209,4 +213,11 @@ function worst(...verdicts: Verdict[]): Verdict {
   if (verdicts.includes('CRITICAL')) return 'CRITICAL';
   if (verdicts.includes('WARNING')) return 'WARNING';
   return 'HEALTHY';
+}
+
+// `sender_identities.kind` encodes both channel + specific type
+// (EMAIL_DOMAIN, SMS_LONG_CODE, etc.); strip the suffix to get the
+// channel name health rules use.
+function channelFromKind(kind: string): string {
+  return kind.split('_')[0]!;
 }

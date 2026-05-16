@@ -113,84 +113,102 @@ export class StreamsService {
     const cursor = opts.cursor ? this.decodeCursor(opts.cursor) : null;
 
     if (opts.topic === 'messages') {
-      const rows = await this.prisma.messageEvent.findMany({
-        where: {
-          message: { tenantId, projectId },
-          ...(cursor
-            ? {
-                OR: [
-                  { occurredAt: { lt: cursor.t } },
-                  { occurredAt: cursor.t, id: { lt: cursor.id } },
-                ],
-              }
-            : {}),
-          ...(opts.types?.length
-            ? { kind: { in: opts.types as never } }
-            : {}),
-        },
-        include: {
-          message: {
-            select: {
-              id: true,
-              channel: true,
-              direction: true,
-              status: true,
-              providerKind: true,
-              providerMessageId: true,
-              toIdentifier: true,
-              fromIdentifier: true,
-              templateVersionId: true,
-            },
-          },
-        },
-        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-        take: limit + 1,
-      });
+      type MeRow = {
+        id: string; kind: string; message_id: string; source: string | null;
+        details_json: unknown; occurred_at: Date;
+        msg_id: string; channel: string; direction: string; status: string;
+        provider: string | null; provider_message_id: string | null;
+        to_identifier: string | null; from_identifier: string | null;
+        template_version_id: string | null;
+      };
+      const params: unknown[] = [tenantId, projectId, limit + 1];
+      const where: string[] = [`m.tenant_id = $1::uuid`, `m.project_id = $2::uuid`];
+      if (cursor) {
+        params.push(cursor.t, cursor.id);
+        where.push(`(me.occurred_at < $${params.length - 1}::timestamptz
+                     OR (me.occurred_at = $${params.length - 1}::timestamptz
+                         AND me.id < $${params.length}::uuid))`);
+      }
+      if (opts.types?.length) {
+        params.push(opts.types);
+        where.push(`me.kind = ANY($${params.length}::text[])`);
+      }
+      const rows = await this.prisma.$queryRawUnsafe<MeRow[]>(
+        `SELECT me.id, me.kind, me.message_id, me.source, me.details_json, me.occurred_at,
+                m.id AS msg_id, m.channel, m.direction, m.status, m.provider,
+                m.provider_message_id, m.to_identifier, m.from_identifier, m.template_version_id
+         FROM message_events me
+         JOIN messages m ON m.id = me.message_id
+         WHERE ${where.join(' AND ')}
+         ORDER BY me.occurred_at DESC, me.id DESC
+         LIMIT $3`,
+        ...params,
+      );
       return this.toPage(rows.slice(0, limit), rows.length > limit, (e) => ({
         id: e.id,
         type: `messages.${String(e.kind).toLowerCase()}`,
         topic: 'messages',
-        createdAt: e.occurredAt.toISOString(),
+        createdAt: e.occurred_at.toISOString(),
         data: {
-          messageId: e.messageId,
+          messageId: e.message_id,
           source: e.source,
-          details: e.detailsJson ?? null,
-          message: e.message,
+          details: e.details_json ?? null,
+          message: {
+            id: e.msg_id,
+            channel: e.channel,
+            direction: e.direction,
+            status: e.status,
+            providerKind: e.provider,
+            providerMessageId: e.provider_message_id,
+            toIdentifier: e.to_identifier,
+            fromIdentifier: e.from_identifier,
+            templateVersionId: e.template_version_id,
+          },
         },
-      }), (e) => ({ t: e.occurredAt, id: e.id }));
+      }), (e) => ({ t: e.occurred_at, id: e.id }));
     }
 
     if (opts.topic === 'audit') {
-      const rows = await this.prisma.auditEvent.findMany({
-        where: {
-          tenantId,
-          ...(cursor
-            ? {
-                OR: [
-                  { occurredAt: { lt: cursor.t } },
-                  { occurredAt: cursor.t, id: { lt: cursor.id } },
-                ],
-              }
-            : {}),
-          ...(opts.types?.length ? { action: { in: opts.types } } : {}),
-        },
-        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-        take: limit + 1,
-      });
+      type AeRow = {
+        id: string; action: string; resource_type: string; resource_id: string | null;
+        actor_id: string | null; actor_kind: string;
+        metadata_json: unknown; row_hash: string; occurred_at: Date;
+      };
+      const params: unknown[] = [tenantId, limit + 1];
+      const where: string[] = [`tenant_id = $1::uuid`];
+      if (cursor) {
+        params.push(cursor.t, cursor.id);
+        where.push(`(occurred_at < $${params.length - 1}::timestamptz
+                     OR (occurred_at = $${params.length - 1}::timestamptz
+                         AND id < $${params.length}::uuid))`);
+      }
+      if (opts.types?.length) {
+        params.push(opts.types);
+        where.push(`action = ANY($${params.length}::text[])`);
+      }
+      const rows = await this.prisma.$queryRawUnsafe<AeRow[]>(
+        `SELECT id, action, resource_type, resource_id, actor_id, actor_kind,
+                metadata_json, row_hash, occurred_at
+         FROM audit_events
+         WHERE ${where.join(' AND ')}
+         ORDER BY occurred_at DESC, id DESC
+         LIMIT $2`,
+        ...params,
+      );
       return this.toPage(rows.slice(0, limit), rows.length > limit, (e) => ({
         id: e.id,
         type: `audit.${e.action}`,
         topic: 'audit',
-        createdAt: e.occurredAt.toISOString(),
+        createdAt: e.occurred_at.toISOString(),
         data: {
-          actorId: e.actorId,
-          actorKind: e.actorKind,
-          resourceType: e.resourceType,
-          resourceId: e.resourceId,
-          metadata: e.metadataJson ?? null,
-          hash: e.rowHash,
+          actorId: e.actor_id,
+          actorKind: e.actor_kind,
+          resourceType: e.resource_type,
+          resourceId: e.resource_id,
+          metadata: e.metadata_json ?? null,
+          hash: e.row_hash,
         },
-      }), (e) => ({ t: e.occurredAt, id: e.id }));
+      }), (e) => ({ t: e.occurred_at, id: e.id }));
     }
 
     if (opts.topic === 'agent-runs') {

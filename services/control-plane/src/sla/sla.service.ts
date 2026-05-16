@@ -150,34 +150,44 @@ export class SlaService {
     projectId: string,
     conversationId: string,
   ): Promise<ConversationSlaStatus> {
-    const conv = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, tenantId, projectId },
-      select: {
-        id: true,
-        primaryChannel: true,
-        contactId: true,
-        firstResponseAt: true,
-        resolvedAt: true,
-        createdAt: true,
-      },
-    });
+    type ConvRow = {
+      id: string;
+      channel: string;
+      contact_id: string | null;
+      resolved_at: Date | null;
+      created_at: Date;
+      metadata_json: unknown;
+    };
+    const [conv] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
+      `SELECT id, channel, contact_id, resolved_at, created_at, metadata_json
+       FROM conversations
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      conversationId, tenantId, projectId,
+    );
     if (!conv) throw new NotFoundException('conversation not found');
+
+    // First-response timestamp isn't a column; it lives in metadata_json
+    // when the agent inbox stamps it on the first outbound reply.
+    const convMeta = (conv.metadata_json ?? {}) as Record<string, unknown>;
+    const firstResponseAt = typeof convMeta.firstResponseAt === 'string'
+      ? new Date(convMeta.firstResponseAt)
+      : null;
 
     const policies = await this.listPolicies(tenantId, projectId);
     const policy = pickPolicy(policies, {
-      channel: conv.primaryChannel,
+      channel: conv.channel,
       priorityLevel: 'MEDIUM',           // populated by routing rules later
-      contactId: conv.contactId,
+      contactId: conv.contact_id,
     });
 
     const now = Date.now();
-    const startMs = conv.createdAt.getTime();
+    const startMs = conv.created_at.getTime();
 
-    const firstResponseElapsed = conv.firstResponseAt
-      ? Math.floor((conv.firstResponseAt.getTime() - startMs) / 60_000)
+    const firstResponseElapsed = firstResponseAt
+      ? Math.floor((firstResponseAt.getTime() - startMs) / 60_000)
       : Math.floor((now - startMs) / 60_000);
-    const resolutionElapsed = conv.resolvedAt
-      ? Math.floor((conv.resolvedAt.getTime() - startMs) / 60_000)
+    const resolutionElapsed = conv.resolved_at
+      ? Math.floor((conv.resolved_at.getTime() - startMs) / 60_000)
       : Math.floor((now - startMs) / 60_000);
 
     return {
@@ -186,22 +196,18 @@ export class SlaService {
       firstResponse: {
         targetMinutes: policy?.firstResponseMinutes ?? null,
         elapsedMinutes: firstResponseElapsed,
-        metAt: conv.firstResponseAt?.toISOString() ?? null,
+        metAt: firstResponseAt?.toISOString() ?? null,
         breached:
           policy?.firstResponseMinutes != null &&
-          (conv.firstResponseAt
-            ? firstResponseElapsed > policy.firstResponseMinutes
-            : firstResponseElapsed > policy.firstResponseMinutes),
+          firstResponseElapsed > policy.firstResponseMinutes,
       },
       resolution: {
         targetMinutes: policy?.resolutionMinutes ?? null,
         elapsedMinutes: resolutionElapsed,
-        metAt: conv.resolvedAt?.toISOString() ?? null,
+        metAt: conv.resolved_at?.toISOString() ?? null,
         breached:
           policy?.resolutionMinutes != null &&
-          (conv.resolvedAt
-            ? resolutionElapsed > policy.resolutionMinutes
-            : resolutionElapsed > policy.resolutionMinutes),
+          resolutionElapsed > policy.resolutionMinutes,
       },
     };
   }

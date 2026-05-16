@@ -45,37 +45,46 @@ export class WebhookDlqController {
     const limit = Math.min(Math.max(Number(limitRaw ?? 50), 1), 200);
     const cursorAt = cursor ? new Date(cursor) : null;
 
-    const rows = await this.prisma.webhookDelivery.findMany({
-      where: {
-        webhook: { tenantId },
-        ...(status ? { status: status as never } : {}),
-        ...(topic ? { topic } : {}),
-        ...(webhookId ? { webhookId } : {}),
-        ...(cursorAt ? { createdAt: { lt: cursorAt } } : {}),
-      },
-      include: { webhook: { select: { name: true, url: true } } },
-      orderBy: { createdAt: 'desc' },
-      take: limit + 1,
-    });
+    type Row = {
+      id: string; webhook_id: string; topic: string; status: string;
+      attempts: number; last_status_code: number | null; last_response_ms: number | null;
+      last_response_body: string | null; next_attempt_at: Date | null; created_at: Date;
+      webhook_name: string; webhook_url: string;
+    };
+    const params: unknown[] = [tenantId, limit + 1];
+    const where: string[] = ['w.tenant_id = $1::uuid'];
+    if (status)    { params.push(status);    where.push(`d.status = $${params.length}`); }
+    if (topic)     { params.push(topic);     where.push(`d.topic = $${params.length}`); }
+    if (webhookId) { params.push(webhookId); where.push(`d.webhook_id = $${params.length}::uuid`); }
+    if (cursorAt)  { params.push(cursorAt);  where.push(`d.created_at < $${params.length}::timestamptz`); }
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT d.*, w.name AS webhook_name, w.url AS webhook_url
+       FROM webhook_deliveries d
+       JOIN webhooks w ON w.id = d.webhook_id
+       WHERE ${where.join(' AND ')}
+       ORDER BY d.created_at DESC
+       LIMIT $2`,
+      ...params,
+    );
 
     const hasMore = rows.length > limit;
     const page = rows.slice(0, limit);
     return {
       deliveries: page.map((d) => ({
         id: d.id,
-        webhookId: d.webhookId,
-        webhookName: d.webhook.name,
-        webhookUrl: d.webhook.url,
+        webhookId: d.webhook_id,
+        webhookName: d.webhook_name,
+        webhookUrl: d.webhook_url,
         topic: d.topic,
         status: d.status,
         attempts: d.attempts,
-        lastStatusCode: d.lastStatusCode,
-        lastResponseMs: d.lastResponseMs,
-        lastResponseBody: d.lastResponseBody?.slice(0, 500) ?? null,
-        nextAttemptAt: d.nextAttemptAt?.toISOString() ?? null,
-        createdAt: d.createdAt.toISOString(),
+        lastStatusCode: d.last_status_code,
+        lastResponseMs: d.last_response_ms,
+        lastResponseBody: d.last_response_body?.slice(0, 500) ?? null,
+        nextAttemptAt: d.next_attempt_at?.toISOString() ?? null,
+        createdAt: d.created_at.toISOString(),
       })),
-      nextCursor: hasMore ? page[page.length - 1].createdAt.toISOString() : null,
+      nextCursor: hasMore ? page[page.length - 1]!.created_at.toISOString() : null,
       hasMore,
     };
   }
@@ -83,12 +92,15 @@ export class WebhookDlqController {
   @Get(':id')
   @ApiOperation({ summary: 'Fetch a single delivery, including the full payload.' })
   async get(@Param('tenantId') tenantId: string, @Param('id') id: string) {
-    const d = await this.prisma.webhookDelivery.findFirst({
-      where: { id, webhook: { tenantId } },
-      include: { webhook: { select: { name: true, url: true } } },
-    });
-    if (!d) throw new Error('delivery not found');
-    return d;
+    const rows = await this.prisma.$queryRawUnsafe<Record<string, unknown>[]>(
+      `SELECT d.*, jsonb_build_object('name', w.name, 'url', w.url) AS webhook
+       FROM webhook_deliveries d
+       JOIN webhooks w ON w.id = d.webhook_id
+       WHERE d.id = $1::uuid AND w.tenant_id = $2::uuid LIMIT 1`,
+      id, tenantId,
+    );
+    if (!rows[0]) throw new Error('delivery not found');
+    return rows[0];
   }
 
   @Post('replay')
@@ -105,24 +117,23 @@ export class WebhookDlqController {
   ): Promise<{ requeued: number }> {
     // Tenant-scope guard: look up which of the requested ids actually
     // belong to this tenant before resetting them.
-    const valid = await this.prisma.webhookDelivery.findMany({
-      where: { id: { in: dto.ids }, webhook: { tenantId } },
-      select: { id: true },
-    });
+    const valid = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT d.id FROM webhook_deliveries d
+       JOIN webhooks w ON w.id = d.webhook_id
+       WHERE w.tenant_id = $1::uuid AND d.id = ANY($2::uuid[])`,
+      tenantId, dto.ids,
+    );
     const ids = valid.map((v) => v.id);
     if (ids.length === 0) return { requeued: 0 };
-    const requeued = await this.prisma.webhookDelivery.updateMany({
-      where: { id: { in: ids } },
-      data: {
-        status: 'PENDING' as never,
-        attempts: 0,
-        nextAttemptAt: new Date(),
-        lastStatusCode: null,
-        lastResponseMs: null,
-        lastResponseBody: null,
-      },
-    });
-    return { requeued: requeued.count };
+    const requeued = await this.prisma.$executeRawUnsafe(
+      `UPDATE webhook_deliveries
+       SET status = 'PENDING', attempts = 0, next_attempt_at = now(),
+           last_status_code = NULL, last_response_ms = NULL, last_response_body = NULL,
+           updated_at = now()
+       WHERE id = ANY($1::uuid[])`,
+      ids,
+    );
+    return { requeued: Number(requeued) };
   }
 
   @Post('replay-topic')
@@ -137,23 +148,20 @@ export class WebhookDlqController {
     @Param('tenantId') tenantId: string,
     @Body() dto: ReplayTopicDto,
   ): Promise<{ requeued: number }> {
-    const requeued = await this.prisma.webhookDelivery.updateMany({
-      where: {
-        webhook: { tenantId },
-        status: 'DEAD' as never,
-        ...(dto.topic ? { topic: dto.topic } : {}),
-        ...(dto.webhookId ? { webhookId: dto.webhookId } : {}),
-      },
-      data: {
-        status: 'PENDING' as never,
-        attempts: 0,
-        nextAttemptAt: new Date(),
-        lastStatusCode: null,
-        lastResponseMs: null,
-        lastResponseBody: null,
-      },
-    });
-    return { requeued: requeued.count };
+    const params: unknown[] = [tenantId];
+    const where: string[] = [`w.tenant_id = $1::uuid`, `d.status = 'DEAD'`];
+    if (dto.topic)     { params.push(dto.topic);     where.push(`d.topic = $${params.length}`); }
+    if (dto.webhookId) { params.push(dto.webhookId); where.push(`d.webhook_id = $${params.length}::uuid`); }
+    const requeued = await this.prisma.$executeRawUnsafe(
+      `UPDATE webhook_deliveries d
+       SET status = 'PENDING', attempts = 0, next_attempt_at = now(),
+           last_status_code = NULL, last_response_ms = NULL, last_response_body = NULL,
+           updated_at = now()
+       FROM webhooks w
+       WHERE d.webhook_id = w.id AND ${where.join(' AND ')}`,
+      ...params,
+    );
+    return { requeued: Number(requeued) };
   }
 
   @Get('summary/by-webhook')

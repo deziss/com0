@@ -12,6 +12,9 @@
 //
 // On send, the dispatcher validates the supplied data against the
 // schema and refuses to dispatch if a required variable is missing.
+//
+// Schema is stored in `template_versions.variables_json` on the latest
+// version — JSONB array of VariableSpec objects.
 
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
@@ -25,43 +28,47 @@ export interface VariableSpec {
   description?: string;
   example?: string;
   defaultValue?: string;
-  format?: string;            // regex; ignored for non-string types
-  enumValues?: string[];      // optional whitelist
+  format?: string;
+  enumValues?: string[];
 }
 
 export interface TemplateVariableSchema {
   templateId: string;
   variables: VariableSpec[];
-  unresolved: string[];       // names that appear in the body but have no spec
-  unused: string[];           // names that have a spec but appear nowhere
+  unresolved: string[];
+  unused: string[];
+}
+
+interface VersionRow {
+  version_id: string | null;
+  variables_json: unknown;
+  variants_json: unknown;
 }
 
 @Injectable()
 export class TemplateVariablesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // Pulls the latest version of the template, extracts variables from
-  // the body, and merges with the saved schema. Returns the union so
-  // the editor can flag unresolved + unused names.
   async getSchema(tenantId: string, templateId: string): Promise<TemplateVariableSchema> {
-    const template = await this.prisma.messageTemplate.findFirst({
-      where: { id: templateId, tenantId },
-      include: {
-        versions: { orderBy: { createdAt: 'desc' }, take: 1 },
-      },
-    });
-    if (!template) throw new NotFoundException('template not found');
+    const [row] = await this.prisma.$queryRawUnsafe<VersionRow[]>(
+      `SELECT tv.id AS version_id, tv.variables_json, tv.variants_json
+       FROM message_templates mt
+       LEFT JOIN template_versions tv ON tv.template_id = mt.id
+       WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.deleted_at IS NULL
+       ORDER BY tv.version DESC NULLS LAST
+       LIMIT 1`,
+      templateId,
+      tenantId,
+    );
+    if (!row) throw new NotFoundException('template not found');
 
-    const meta = (template.metadataJson ?? {}) as Record<string, unknown>;
-    const stored = (meta.variableSchema ?? []) as VariableSpec[];
-
-    const latest = template.versions[0];
-    const namesInBody = latest ? extractVariables(latest) : [];
+    const stored = (row.variables_json ?? []) as VariableSpec[];
+    const namesInBody = extractVariablesFromJson(row.variants_json);
     const knownNames = new Set(stored.map((v) => v.name));
     const inBodyNames = new Set(namesInBody);
 
     return {
-      templateId: template.id,
+      templateId,
       variables: stored,
       unresolved: namesInBody.filter((n) => !knownNames.has(n)),
       unused: stored.map((v) => v.name).filter((n) => !inBodyNames.has(n)),
@@ -74,39 +81,50 @@ export class TemplateVariablesService {
     variables: VariableSpec[],
   ): Promise<TemplateVariableSchema> {
     this.validate(variables);
-    const template = await this.prisma.messageTemplate.findFirst({
-      where: { id: templateId, tenantId },
-      select: { id: true, metadataJson: true },
-    });
-    if (!template) throw new NotFoundException('template not found');
-    const meta = (template.metadataJson ?? {}) as Record<string, unknown>;
-    await this.prisma.messageTemplate.update({
-      where: { id: templateId },
-      data: { metadataJson: { ...meta, variableSchema: variables } as any },
-    });
+
+    const [row] = await this.prisma.$queryRawUnsafe<{ version_id: string | null }[]>(
+      `SELECT tv.id AS version_id
+       FROM message_templates mt
+       LEFT JOIN template_versions tv ON tv.template_id = mt.id
+       WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.deleted_at IS NULL
+       ORDER BY tv.version DESC NULLS LAST
+       LIMIT 1`,
+      templateId,
+      tenantId,
+    );
+    if (!row) throw new NotFoundException('template not found');
+    if (!row.version_id) {
+      throw new BadRequestException('template has no versions; publish a version first');
+    }
+
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE template_versions SET variables_json = $2::jsonb WHERE id = $1`,
+      row.version_id,
+      JSON.stringify(variables),
+    );
     return this.getSchema(tenantId, templateId);
   }
 
-  // ---------- Auto-extract candidates ------------------------------------
-
-  // Used by the editor's "infer schema" button. Walks the template body,
-  // pulls every {{ ... }} expression, dedupes, and proposes a default
-  // spec (string + required). The operator clicks through to refine.
   async inferCandidates(
     tenantId: string,
     templateId: string,
   ): Promise<{ candidates: VariableSpec[]; existing: Set<string> }> {
-    const template = await this.prisma.messageTemplate.findFirst({
-      where: { id: templateId, tenantId },
-      include: { versions: { orderBy: { createdAt: 'desc' }, take: 1 } },
-    });
-    if (!template) throw new NotFoundException('template not found');
-    const meta = (template.metadataJson ?? {}) as Record<string, unknown>;
-    const stored = (meta.variableSchema ?? []) as VariableSpec[];
-    const known = new Set(stored.map((v) => v.name));
+    const [row] = await this.prisma.$queryRawUnsafe<VersionRow[]>(
+      `SELECT tv.id AS version_id, tv.variables_json, tv.variants_json
+       FROM message_templates mt
+       LEFT JOIN template_versions tv ON tv.template_id = mt.id
+       WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.deleted_at IS NULL
+       ORDER BY tv.version DESC NULLS LAST
+       LIMIT 1`,
+      templateId,
+      tenantId,
+    );
+    if (!row) throw new NotFoundException('template not found');
 
-    const latest = template.versions[0];
-    const inBody = latest ? extractVariables(latest) : [];
+    const stored = (row.variables_json ?? []) as VariableSpec[];
+    const known = new Set(stored.map((v) => v.name));
+    const inBody = extractVariablesFromJson(row.variants_json);
+
     const candidates = inBody
       .filter((n) => !known.has(n))
       .map<VariableSpec>((name) => ({
@@ -118,11 +136,6 @@ export class TemplateVariablesService {
       }));
     return { candidates, existing: known };
   }
-
-  // ---------- Validate a payload before dispatch -------------------------
-  //
-  // Called by the message service on every send. Returns the cleaned
-  // values (defaults applied) or throws with a precise reason.
 
   validatePayload(
     schema: VariableSpec[],
@@ -218,21 +231,14 @@ export class TemplateVariablesService {
 
 // ---------- Helpers --------------------------------------------------------
 
-// Walks a template version's renderable bodies (HTML, text, push title,
-// subject, etc) and extracts {{ identifier }} occurrences. Handles dot
-// paths so `{{order.total}}` is captured as a single variable.
-function extractVariables(version: { bodyHtml?: string | null; bodyText?: string | null; subject?: string | null; pushTitle?: string | null }): string[] {
-  const fields = [version.bodyHtml, version.bodyText, version.subject, version.pushTitle].filter(
-    (f): f is string => typeof f === 'string' && f.length > 0,
-  );
+// Extract {{variable}} names from the serialized variants_json blob.
+// Handles dot paths like {{order.total}} as a single variable name.
+function extractVariablesFromJson(variantsJson: unknown): string[] {
+  const str = JSON.stringify(variantsJson ?? {});
   const re = /\{\{\s*([a-zA-Z_][a-zA-Z0-9_.]*)\s*\}\}/g;
   const out = new Set<string>();
-  for (const f of fields) {
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(f)) !== null) {
-      out.add(m[1]);
-    }
-  }
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(str)) !== null) out.add(m[1]!);
   return Array.from(out).sort();
 }
 

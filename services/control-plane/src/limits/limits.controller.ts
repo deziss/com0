@@ -89,10 +89,12 @@ export class LimitsController {
     @Param('tenantId') tenantId: string,
     @Param('projectId') projectId: string,
   ) {
-    return this.prisma.rateLimit.findMany({
-      where: { tenantId, projectId },
-      orderBy: [{ scope: 'asc' }, { channel: 'asc' }],
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM rate_limits
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+       ORDER BY scope ASC, channel ASC`,
+      tenantId, projectId,
+    );
   }
 
   @Post('rate-limits')
@@ -105,18 +107,16 @@ export class LimitsController {
     if (dto.scope === 'PROJECT_CHANNEL' && !dto.channel) {
       throw new BadRequestException('channel required for PROJECT_CHANNEL scope');
     }
-    return this.prisma.rateLimit.create({
-      data: {
-        tenantId,
-        projectId,
-        scope: dto.scope,
-        channel: dto.channel ?? null,
-        limitPerSecond: dto.limitPerSecond,
-        limitPerMinute: dto.limitPerMinute,
-        limitPerDay: dto.limitPerDay,
-        burstSize: dto.burstSize ?? 0,
-      },
-    });
+    const rows = await this.prisma.$queryRawUnsafe(
+      `INSERT INTO rate_limits
+         (tenant_id, project_id, scope, channel,
+          limit_per_second, limit_per_minute, limit_per_day, burst_size)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      tenantId, projectId, dto.scope, dto.channel ?? null,
+      dto.limitPerSecond, dto.limitPerMinute, dto.limitPerDay, dto.burstSize ?? 0,
+    );
+    return (rows as unknown[])[0];
   }
 
   @Delete('rate-limits/:id')
@@ -127,11 +127,16 @@ export class LimitsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const found = await this.prisma.rateLimit.findFirst({
-      where: { id, tenantId, projectId },
-    });
-    if (!found) throw new BadRequestException('rate limit not found');
-    await this.prisma.rateLimit.delete({ where: { id } });
+    const foundRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM rate_limits
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!foundRows[0]) throw new BadRequestException('rate limit not found');
+    await this.prisma.$executeRawUnsafe(
+      `DELETE FROM rate_limits WHERE id = $1::uuid`,
+      id,
+    );
   }
 
   // ---------------- Budgets ----------------
@@ -141,10 +146,12 @@ export class LimitsController {
     @Param('tenantId') tenantId: string,
     @Param('projectId') projectId: string,
   ) {
-    return this.prisma.budget.findMany({
-      where: { tenantId, projectId },
-      orderBy: [{ period: 'asc' }, { channel: 'asc' }],
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM budgets
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+       ORDER BY period ASC, channel ASC`,
+      tenantId, projectId,
+    );
   }
 
   @Post('budgets')
@@ -154,20 +161,19 @@ export class LimitsController {
     @Param('projectId') projectId: string,
     @Body() dto: CreateBudgetDto,
   ) {
-    return this.prisma.budget.create({
-      data: {
-        tenantId,
-        projectId,
-        channel: dto.channel ?? null,
-        period: dto.period,
-        amountCents: BigInt(dto.amountCents),
-        currency: dto.currency ?? 'USD',
-        softPct: dto.softPct ?? 80,
-        hardAction: dto.hardAction ?? 'THROTTLE',
-        alertEmails: dto.alertEmails ?? [],
-        alertWebhook: dto.alertWebhook ?? null,
-      },
-    });
+    const rows = await this.prisma.$queryRawUnsafe(
+      `INSERT INTO budgets
+         (tenant_id, project_id, channel, period, amount_cents, currency,
+          soft_pct, hard_action, alert_emails, alert_webhook)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9::text[], $10)
+       RETURNING *`,
+      tenantId, projectId,
+      dto.channel ?? null, dto.period,
+      String(dto.amountCents), dto.currency ?? 'USD',
+      dto.softPct ?? 80, dto.hardAction ?? 'THROTTLE',
+      dto.alertEmails ?? [], dto.alertWebhook ?? null,
+    );
+    return (rows as unknown[])[0];
   }
 
   @Delete('budgets/:id')
@@ -178,10 +184,15 @@ export class LimitsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const found = await this.prisma.budget.findFirst({
-      where: { id, tenantId, projectId },
-    });
-    if (!found) throw new BadRequestException('budget not found');
-    await this.prisma.budget.delete({ where: { id } });
+    const foundRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM budgets
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!foundRows[0]) throw new BadRequestException('budget not found');
+    await this.prisma.$executeRawUnsafe(
+      `DELETE FROM budgets WHERE id = $1::uuid`,
+      id,
+    );
   }
 }

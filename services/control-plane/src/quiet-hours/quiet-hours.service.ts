@@ -235,12 +235,12 @@ export class QuietHoursService {
     channel: Channel,
   ): Promise<boolean> {
     void projectId;
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { metadataJson: true },
-    });
-    if (!tenant) return false;
-    const meta = (tenant.metadataJson ?? {}) as Record<string, unknown>;
+    const rows = await this.prisma.$queryRawUnsafe<{ metadata_json: unknown }[]>(
+      `SELECT metadata_json FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      tenantId,
+    );
+    if (!rows[0]) return false;
+    const meta = (rows[0].metadata_json ?? {}) as Record<string, unknown>;
     const compliance = (meta.compliance ?? {}) as Record<string, unknown>;
     const exemptions = (compliance.quietHoursExemptions ?? {}) as Record<string, string[]>;
     const list = exemptions[ruleKey] ?? [];
@@ -254,11 +254,11 @@ export class QuietHoursService {
     recipientIdentifier: string,
   ): Promise<{ tz: string; source: QuietHoursDecision['timezoneSource'] }> {
     if (contactId) {
-      const contact = await this.prisma.contact.findUnique({
-        where: { id: contactId },
-        select: { timezone: true },
-      });
-      if (contact?.timezone) return { tz: contact.timezone, source: 'contact' };
+      const rows = await this.prisma.$queryRawUnsafe<{ timezone: string | null }[]>(
+        `SELECT timezone FROM contacts WHERE id = $1::uuid LIMIT 1`,
+        contactId,
+      );
+      if (rows[0]?.timezone) return { tz: rows[0].timezone, source: 'contact' };
     }
     const country = pickCountry(recipientIdentifier);
     const tz = countryDefaultTz(country);

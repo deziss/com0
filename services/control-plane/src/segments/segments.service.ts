@@ -3,7 +3,8 @@
 // "Send to users who churned in the last 30 days and prefer SMS" is the
 // motivating example from the plan. We translate the NL phrase into a
 // constrained intermediate JSON ("filter DSL") that we then compile to
-// a Prisma query. We deliberately do NOT let the LLM emit raw SQL:
+// a parameterised SQL WHERE fragment. We deliberately do NOT let the LLM
+// emit raw SQL:
 //
 //   • Prompt-injection turns into a tenant breach if it does.
 //   • Audit + replay are useless if the SQL changes shape per call.
@@ -21,8 +22,9 @@
 //                 within: { days: 30 } } }
 //   { activity_negate: same shape }    // "did NOT do X"
 //
-// The compiler walks the DSL and produces a Prisma `where` clause + a
-// sub-query for the activity predicates (joining message_events).
+// The compiler walks the DSL and builds a parameterised SQL string + params
+// array. $1 and $2 are always tenant_id and project_id; additional params
+// are pushed as the DSL compiles.
 
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
@@ -58,7 +60,7 @@ export type Clause =
 
 export interface CompiledSegment {
   filterDsl: Clause;
-  preview: string;        // human-readable form
+  preview: string;
   count: number | null;
   sampleContactIds: string[];
 }
@@ -75,6 +77,14 @@ const ATTRIBUTE_ALLOWLIST = new Set([
   'lifecycleStage',
   'source',
 ]);
+
+const DIRECT_COL: Record<string, string> = {
+  firstName: 'first_name',
+  lastName: 'last_name',
+  email: 'email',
+  phoneE164: 'phone_e164',
+  locale: 'locale',
+};
 
 @Injectable()
 export class SegmentsService {
@@ -99,122 +109,151 @@ export class SegmentsService {
     dsl: Clause;
   }): Promise<CompiledSegment> {
     this.validate(input.dsl);
-    const where = await this.toPrismaWhere(input.tenantId, input.projectId, input.dsl);
-    const [count, samples] = await Promise.all([
-      this.prisma.contact.count({ where }),
-      this.prisma.contact.findMany({
-        where,
-        select: { id: true },
-        take: 25,
-      }),
+
+    // params[0] = tenantId ($1), params[1] = projectId ($2).
+    // compileDslToSql pushes further params starting at $3.
+    const params: unknown[] = [input.tenantId, input.projectId];
+    const whereSql = await this.compileDslToSql(input.tenantId, input.projectId, input.dsl, params);
+
+    const [countRows, samples] = await Promise.all([
+      this.prisma.$queryRawUnsafe<[{ count: string }]>(
+        `SELECT COUNT(*) AS count FROM contacts
+         WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL
+           AND ${whereSql}`,
+        ...params,
+      ),
+      this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM contacts
+         WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL
+           AND ${whereSql}
+         LIMIT 25`,
+        ...params,
+      ),
     ]);
+
     return {
       filterDsl: input.dsl,
       preview: humanize(input.dsl),
-      count,
+      count: Number(countRows[0].count),
       sampleContactIds: samples.map((c) => c.id),
     };
   }
 
-  // ---------- Compile the DSL into a Prisma `where` ----------------------
+  // ---------- DSL → SQL WHERE fragment -----------------------------------
+  // Sequential iteration (no Promise.all) to keep param indices deterministic.
 
-  private async toPrismaWhere(
+  private async compileDslToSql(
     tenantId: string,
     projectId: string,
     clause: Clause,
-  ): Promise<Record<string, unknown>> {
-    const inner = await this.compileClause(tenantId, projectId, clause);
-    return { tenantId, projectId, ...inner };
-  }
-
-  private async compileClause(
-    tenantId: string,
-    projectId: string,
-    clause: Clause,
-  ): Promise<Record<string, unknown>> {
+    params: unknown[],
+  ): Promise<string> {
     if ('all' in clause) {
-      return { AND: await Promise.all(clause.all.map((c) => this.compileClause(tenantId, projectId, c))) };
+      if (clause.all.length === 0) return 'TRUE';
+      const parts: string[] = [];
+      for (const c of clause.all) {
+        parts.push(await this.compileDslToSql(tenantId, projectId, c, params));
+      }
+      return `(${parts.join(' AND ')})`;
     }
     if ('any' in clause) {
-      return { OR: await Promise.all(clause.any.map((c) => this.compileClause(tenantId, projectId, c))) };
+      if (clause.any.length === 0) return 'FALSE';
+      const parts: string[] = [];
+      for (const c of clause.any) {
+        parts.push(await this.compileDslToSql(tenantId, projectId, c, params));
+      }
+      return `(${parts.join(' OR ')})`;
     }
     if ('not' in clause) {
-      return { NOT: await this.compileClause(tenantId, projectId, clause.not) };
+      return `NOT (${await this.compileDslToSql(tenantId, projectId, clause.not, params)})`;
     }
     if ('attribute' in clause) {
       const a = clause.attribute;
       if (!ATTRIBUTE_ALLOWLIST.has(a.name)) {
         throw new BadRequestException(`unknown attribute: ${a.name}`);
       }
-      const opMap: Record<typeof a.op, string> = {
-        eq: 'equals',
-        neq: 'not',
-        in: 'in',
-        gt: 'gt',
-        lt: 'lt',
-        gte: 'gte',
-        lte: 'lte',
-        contains: 'contains',
-      };
-      // Top-level fields go on Contact directly; arbitrary attributes
-      // live on attributesJson.
-      const isJsonAttr = !['firstName', 'lastName', 'email', 'phoneE164', 'locale'].includes(a.name);
-      if (isJsonAttr) {
-        return { attributesJson: { path: [a.name], [opMap[a.op]]: a.value } };
+      const col = DIRECT_COL[a.name];
+      if (col) {
+        params.push(a.value);
+        const pN = `$${params.length}`;
+        if (a.op === 'in') return `${col} = ANY(${pN})`;
+        if (a.op === 'contains') return `${col} ILIKE ${pN}`;
+        const ops: Record<string, string> = { eq: '=', neq: '!=', gt: '>', lt: '<', gte: '>=', lte: '<=' };
+        return `${col} ${ops[a.op] ?? '='} ${pN}`;
       }
-      return { [a.name]: { [opMap[a.op]]: a.value } };
+      // JSONB attribute
+      if (a.op === 'eq') {
+        params.push(String(a.value));
+        return `attributes->>'${a.name}' = $${params.length}`;
+      }
+      if (a.op === 'neq') {
+        params.push(String(a.value));
+        return `attributes->>'${a.name}' != $${params.length}`;
+      }
+      if (a.op === 'contains') {
+        params.push(String(a.value));
+        return `attributes->>'${a.name}' ILIKE $${params.length}`;
+      }
+      if (a.op === 'in') {
+        params.push(a.value);
+        return `attributes->>'${a.name}' = ANY($${params.length})`;
+      }
+      // numeric: gt, lt, gte, lte
+      params.push(Number(a.value));
+      const ops: Record<string, string> = { gt: '>', lt: '<', gte: '>=', lte: '<=' };
+      return `(attributes->>'${a.name}')::numeric ${ops[a.op] ?? '>'} $${params.length}`;
     }
     if ('consent' in clause) {
-      const field =
-        clause.consent.channel === 'EMAIL'
-          ? 'consentEmail'
-          : clause.consent.channel === 'SMS'
-            ? 'consentSms'
-            : clause.consent.channel === 'WHATSAPP'
-              ? 'consentWhatsapp'
-              : clause.consent.channel === 'PUSH'
-                ? 'consentPush'
-                : 'consentVoice';
-      return { [field]: clause.consent.granted };
+      const sign = clause.consent.granted ? '' : 'NOT ';
+      params.push(clause.consent.channel);
+      const pN = `$${params.length}`;
+      return (
+        `${sign}EXISTS (` +
+        `SELECT 1 FROM consent_state cs ` +
+        `JOIN consent_definitions cd ON cd.id = cs.definition_id ` +
+        `WHERE cs.contact_id = contacts.id AND cd.project_id = $2 ` +
+        `AND cd.channel = ${pN} AND cd.is_current = TRUE ` +
+        `AND cs.consent_given = TRUE)`
+      );
     }
     if ('activity' in clause) {
-      const ids = await this.contactIdsWithActivity(tenantId, projectId, clause.activity, true);
-      return { id: { in: ids } };
+      const ids = await this.contactIdsWithActivity(tenantId, projectId, clause.activity);
+      if (ids.length === 0) return 'FALSE';
+      params.push(ids);
+      return `id = ANY($${params.length})`;
     }
     if ('activity_negate' in clause) {
-      const ids = await this.contactIdsWithActivity(tenantId, projectId, clause.activity_negate, true);
-      return { id: { notIn: ids } };
+      const ids = await this.contactIdsWithActivity(tenantId, projectId, clause.activity_negate);
+      if (ids.length === 0) return 'TRUE';
+      params.push(ids);
+      return `id != ALL($${params.length})`;
     }
     throw new BadRequestException('unsupported clause shape');
   }
 
-  // For activity predicates we resolve to a contact-id set up front and
-  // use { id: { in } } rather than a relational sub-query — Prisma's
-  // generator can't compose against `messages -> message_events` in a
-  // single nested where, and the set is small enough to materialise.
   private async contactIdsWithActivity(
     tenantId: string,
     projectId: string,
     spec: { kind: string; channel?: string; within: { days: number } },
-    _positive: boolean,
   ): Promise<string[]> {
     const days = Math.min(Math.max(spec.within.days, 1), 365);
-    type Row = { contact_id: string };
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT DISTINCT m."contactId" AS contact_id
+    const qParams: unknown[] = [tenantId, projectId, spec.kind, days];
+    let channelFilter = '';
+    if (spec.channel) {
+      qParams.push(spec.channel);
+      channelFilter = `AND m.channel = $${qParams.length}`;
+    }
+    const rows = await this.prisma.$queryRawUnsafe<{ contact_id: string }[]>(
+      `SELECT DISTINCT m.contact_id
        FROM message_events e
-       JOIN messages m ON m.id = e."messageId"
-       WHERE m."tenantId" = $1::uuid
-         AND m."projectId" = $2::uuid
+       JOIN messages m ON m.id = e.message_id
+       WHERE m.tenant_id = $1
+         AND m.project_id = $2
          AND e.kind = $3
-         AND e."occurredAt" > now() - ($4 || ' days')::interval
-         ${spec.channel ? `AND m.channel = $5` : ''}
-         AND m."contactId" IS NOT NULL`,
-      tenantId,
-      projectId,
-      mapActivityKind(spec.kind),
-      days,
-      ...(spec.channel ? [spec.channel] : []),
+         AND e.occurred_at > now() - ($4::int * interval '1 day')
+         ${channelFilter}
+         AND m.contact_id IS NOT NULL`,
+      ...qParams,
     );
     return rows.map((r) => r.contact_id);
   }
@@ -223,28 +262,15 @@ export class SegmentsService {
 
   private validate(clause: Clause, depth = 0): void {
     if (depth > 8) throw new BadRequestException('segment expression too deep');
-    if ('all' in clause) {
-      for (const c of clause.all) this.validate(c, depth + 1);
-      return;
-    }
-    if ('any' in clause) {
-      for (const c of clause.any) this.validate(c, depth + 1);
-      return;
-    }
-    if ('not' in clause) {
-      this.validate(clause.not, depth + 1);
-      return;
-    }
-    // Leaf clauses: nothing further required at this layer (compiler
-    // checks attribute allowlist on emit).
+    if ('all' in clause) { for (const c of clause.all) this.validate(c, depth + 1); return; }
+    if ('any' in clause) { for (const c of clause.any) this.validate(c, depth + 1); return; }
+    if ('not' in clause) { this.validate(clause.not, depth + 1); }
   }
 
   // ---------- AI plane bridge ---------------------------------------------
 
   private async translate(phrase: string): Promise<Clause> {
-    if (!phrase.trim()) {
-      throw new BadRequestException('phrase is required');
-    }
+    if (!phrase.trim()) throw new BadRequestException('phrase is required');
     try {
       const url = `${process.env.AI_PLANE_URL ?? 'http://ai-agents:8080'}/segments/translate`;
       const res = await fetch(url, {
@@ -256,9 +282,6 @@ export class SegmentsService {
       const out = (await res.json()) as { dsl: Clause };
       return out.dsl;
     } catch {
-      // Fallback: a tiny pattern matcher that handles "consent X off"
-      // and "opened in last N days" so the dashboard works without the
-      // AI plane. Anything fancier needs the LLM.
       return heuristicTranslate(phrase);
     }
   }
@@ -266,30 +289,10 @@ export class SegmentsService {
 
 // ---------- Helpers --------------------------------------------------------
 
-function mapActivityKind(kind: string): string {
-  // Translate our DSL kind to MessageEventKind from the schema.
-  return (
-    {
-      DELIVERED: 'DELIVERY_RECEIPT',
-      OPENED: 'READ',
-      CLICKED: 'CLICKED',
-      FAILED: 'FAILED',
-      BOUNCED: 'BOUNCED',
-      COMPLAINED: 'COMPLAINT',
-    } as Record<string, string>
-  )[kind] ?? kind;
-}
-
 function humanize(clause: Clause, depth = 0): string {
-  if ('all' in clause) {
-    return clause.all.map((c) => humanize(c, depth + 1)).join(' AND ');
-  }
-  if ('any' in clause) {
-    return '(' + clause.any.map((c) => humanize(c, depth + 1)).join(' OR ') + ')';
-  }
-  if ('not' in clause) {
-    return 'NOT (' + humanize(clause.not, depth + 1) + ')';
-  }
+  if ('all' in clause) return clause.all.map((c) => humanize(c, depth + 1)).join(' AND ');
+  if ('any' in clause) return '(' + clause.any.map((c) => humanize(c, depth + 1)).join(' OR ') + ')';
+  if ('not' in clause) return 'NOT (' + humanize(clause.not, depth + 1) + ')';
   if ('attribute' in clause) {
     const a = clause.attribute;
     return `${a.name} ${a.op} ${JSON.stringify(a.value)}`;
@@ -309,9 +312,6 @@ function humanize(clause: Clause, depth = 0): string {
 }
 
 function heuristicTranslate(phrase: string): Clause {
-  // Tiny offline fallback. We support a few common patterns + bail to
-  // an empty AND for everything else (which matches no-one). Surfaces
-  // a clear "AI plane unavailable" message via the empty preview.
   const lower = phrase.toLowerCase();
   const clauses: Clause[] = [];
   const channelMatch = /\b(sms|email|whatsapp|push|voice)\b/.exec(lower);
@@ -319,15 +319,11 @@ function heuristicTranslate(phrase: string): Clause {
 
   if (/\bopen(ed)?\b/.test(lower)) {
     const m = /(\d+)\s*day/.exec(lower);
-    clauses.push({
-      activity: { kind: 'OPENED', channel, within: { days: m ? Number(m[1]) : 30 } },
-    });
+    clauses.push({ activity: { kind: 'OPENED', channel, within: { days: m ? Number(m[1]) : 30 } } });
   }
   if (/\bclicked?\b/.test(lower)) {
     const m = /(\d+)\s*day/.exec(lower);
-    clauses.push({
-      activity: { kind: 'CLICKED', channel, within: { days: m ? Number(m[1]) : 30 } },
-    });
+    clauses.push({ activity: { kind: 'CLICKED', channel, within: { days: m ? Number(m[1]) : 30 } } });
   }
   if (/\b(unsubscribe|opt[- ]out|opt out)\b/.test(lower) && channel) {
     clauses.push({ consent: { channel, granted: false } });

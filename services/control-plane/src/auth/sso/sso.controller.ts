@@ -256,54 +256,46 @@ export class SsoController {
     if (!p.email) throw new BadRequestException('provider returned no email');
 
     return this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.upsert({
-        where: { email: p.email },
-        create: {
-          email: p.email,
-          fullName: p.fullName,
-          avatarUrl: p.avatarUrl,
-          emailVerified: p.emailVerified,
-        },
-        update: {
-          fullName: p.fullName ?? undefined,
-          avatarUrl: p.avatarUrl ?? undefined,
-          emailVerified: p.emailVerified || undefined,
-          lastLoginAt: new Date(),
-        },
-      });
+      const idpProvider = provider === 'google' ? 'GOOGLE' : 'MICROSOFT';
+      const [userRow] = await tx.$queryRawUnsafe<{ id: string; email: string }[]>(
+        `INSERT INTO users (email, full_name, avatar_url, email_verified, last_login_at)
+         VALUES ($1, $2, $3, $4, now())
+         ON CONFLICT (email) DO UPDATE SET
+           full_name = COALESCE(EXCLUDED.full_name, users.full_name),
+           avatar_url = COALESCE(EXCLUDED.avatar_url, users.avatar_url),
+           email_verified = users.email_verified OR EXCLUDED.email_verified,
+           last_login_at = now(),
+           updated_at = now()
+         RETURNING id, email`,
+        p.email,
+        p.fullName ?? null,
+        p.avatarUrl ?? null,
+        p.emailVerified,
+      );
+      const user = userRow!;
 
       // Track the social account so a returning user gets the same row
       // regardless of which IdP they choose, AND so we can audit the link.
-      await tx.socialAccount.upsert({
-        where: {
-          provider_providerId: {
-            provider: provider === 'google' ? 'GOOGLE' : 'MICROSOFT',
-            providerId: p.externalId,
-          },
-        },
-        create: {
-          userId: user.id,
-          provider: provider === 'google' ? 'GOOGLE' : 'MICROSOFT',
-          providerId: p.externalId,
-          email: p.email,
-          rawProfile: { ...p } as object,
-        },
-        update: {
-          rawProfile: { ...p } as object,
-        },
-      });
+      await tx.$executeRawUnsafe(
+        `INSERT INTO social_accounts
+           (user_id, provider, provider_id, email, raw_profile)
+         VALUES ($1::uuid, $2, $3, $4, $5::jsonb)
+         ON CONFLICT (provider, provider_id) DO UPDATE SET
+           raw_profile = EXCLUDED.raw_profile,
+           updated_at = now()`,
+        user.id, idpProvider, p.externalId, p.email,
+        JSON.stringify({ ...p }),
+      );
 
       const accessToken = await this.jwt.signAsync({ sub: user.id, email: user.email });
       const refreshRaw = randomBytes(48).toString('base64url');
       const refreshHash = createHash('sha256').update(refreshRaw).digest('hex');
       const ttl = Number(this.cfg.get<number>('JWT_REFRESH_TTL') ?? 2_592_000);
-      await tx.refreshToken.create({
-        data: {
-          userId: user.id,
-          tokenHash: refreshHash,
-          expiresAt: new Date(Date.now() + ttl * 1000),
-        },
-      });
+      await tx.$executeRawUnsafe(
+        `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
+         VALUES ($1::uuid, $2, $3::timestamptz)`,
+        user.id, refreshHash, new Date(Date.now() + ttl * 1000),
+      );
       return { user, refreshToken: refreshRaw, accessToken };
     });
   }

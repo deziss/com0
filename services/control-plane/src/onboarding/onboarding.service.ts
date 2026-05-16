@@ -48,32 +48,37 @@ export class OnboardingService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getChecklist(tenantId: string): Promise<ChecklistState> {
+    type CountRow = { n: bigint };
+    type SubRow = { name: string; tier: string };
+    const countQuery = (sql: string) =>
+      this.prisma.$queryRawUnsafe<CountRow[]>(sql, tenantId)
+        .then((rows) => Number(rows[0]?.n ?? 0))
+        .catch(() => 0);
+
     const [
       senderCount,
       messageCount,
       webhookCount,
       memberCount,
-      subscription,
+      subscriptionRows,
       agentCount,
       savedReplyCount,
     ] = await Promise.all([
-      this.prisma.senderIdentity.count({ where: { tenantId } }),
-      this.prisma.message.count({ where: { tenantId, direction: 'OUTBOUND' } }),
-      this.prisma.webhook.count({ where: { tenantId, enabled: true } }),
-      this.prisma.tenantMember.count({ where: { tenantId, acceptedAt: { not: null } } }),
-      this.prisma.subscription.findFirst({
-        where: { tenantId, status: { in: ['ACTIVE', 'TRIALING'] } as never },
-        include: { plan: { select: { name: true, tier: true } } },
-      }).catch(() => null),
-      this.prisma.aIAgent.count({ where: { tenantId } }).catch(() => 0),
-      this.prisma
-        .$queryRawUnsafe<{ count: bigint }[]>(
-          `SELECT COUNT(*)::bigint AS count FROM saved_replies WHERE tenant_id = $1::uuid`,
-          tenantId,
-        )
-        .then((rows) => Number(rows[0]?.count ?? 0))
-        .catch(() => 0),
+      countQuery(`SELECT COUNT(*)::bigint AS n FROM sender_identities WHERE tenant_id = $1::uuid`),
+      countQuery(`SELECT COUNT(*)::bigint AS n FROM messages WHERE tenant_id = $1::uuid AND direction = 'OUTBOUND'`),
+      countQuery(`SELECT COUNT(*)::bigint AS n FROM webhooks WHERE tenant_id = $1::uuid AND enabled = true`),
+      countQuery(`SELECT COUNT(*)::bigint AS n FROM tenant_members WHERE tenant_id = $1::uuid AND accepted_at IS NOT NULL`),
+      this.prisma.$queryRawUnsafe<SubRow[]>(
+        `SELECT p.name, p.tier FROM subscriptions s
+         JOIN plans p ON p.id = s.plan_id
+         WHERE s.tenant_id = $1::uuid AND s.status IN ('ACTIVE','TRIALING')
+         LIMIT 1`,
+        tenantId,
+      ).catch(() => [] as SubRow[]),
+      countQuery(`SELECT COUNT(*)::bigint AS n FROM ai_agents WHERE tenant_id = $1::uuid AND deleted_at IS NULL`),
+      countQuery(`SELECT COUNT(*)::bigint AS n FROM saved_replies WHERE tenant_id = $1::uuid`),
     ]);
+    const subscription = subscriptionRows[0] ?? null;
 
     const steps: ChecklistStep[] = [
       {
@@ -128,7 +133,7 @@ export class OnboardingService {
           'Enterprise unlocks BYOK + dedicated infrastructure.',
         required: true,
         done: Boolean(subscription),
-        evidence: subscription ? `On ${subscription.plan?.name ?? 'a plan'}` : undefined,
+        evidence: subscription ? `On ${subscription.name ?? 'a plan'}` : undefined,
         cta: { label: 'Choose a plan', href: '/billing' },
       },
       {
@@ -176,19 +181,18 @@ export class OnboardingService {
   }
 
   private async markOnboardedOnce(tenantId: string): Promise<void> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { metadataJson: true },
-    });
-    if (!tenant) return;
-    const meta = (tenant.metadataJson ?? {}) as Record<string, unknown>;
+    const rows = await this.prisma.$queryRawUnsafe<{ metadata_json: unknown }[]>(
+      `SELECT metadata_json FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      tenantId,
+    );
+    if (!rows[0]) return;
+    const meta = (rows[0].metadata_json ?? {}) as Record<string, unknown>;
     if (meta.onboardedAt) return;     // already celebrated
-    await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data: {
-        metadataJson: { ...meta, onboardedAt: new Date().toISOString() },
-      },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE tenants SET metadata_json = $2::jsonb, updated_at = now() WHERE id = $1::uuid`,
+      tenantId,
+      JSON.stringify({ ...meta, onboardedAt: new Date().toISOString() }),
+    );
     // Production wires this into the Slack bridge for the internal
     // "growth" channel. For now we just persist the timestamp; the
     // bridge worker reads it on its periodic sweep.

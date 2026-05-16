@@ -1,109 +1,167 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
-import type {
-  ChannelKind as PrismaChannelKind,
-  SenderKind as PrismaSenderKind,
-  SenderStatus as PrismaSenderStatus,
-} from '@com0/prisma';
+import { Audit } from '../audit/audit.interceptor.js';
+
+export type SenderKind =
+  | 'SMS_LONG_CODE' | 'SMS_SHORT_CODE' | 'SMS_TOLL_FREE' | 'SMS_SENDER_ID'
+  | 'EMAIL_ADDRESS' | 'EMAIL_DOMAIN'
+  | 'WHATSAPP_NUMBER' | 'RCS_AGENT'
+  | 'PUSH_FCM' | 'PUSH_APNS'
+  | 'SOCIAL_INSTAGRAM' | 'SOCIAL_TELEGRAM';
+
+export type SenderStatus = 'PENDING' | 'VERIFYING' | 'ACTIVE' | 'SUSPENDED' | 'RETIRED' | 'REJECTED';
 
 export interface CreateSenderInput {
   tenantId: string;
   projectId: string;
-  channel: PrismaChannelKind;
-  kind: PrismaSenderKind;
-  identifier: string;
-  displayName?: string;
+  kind: SenderKind;
+  address: string;
+  displayName: string;
+  provider?: string;
   countryCode?: string;
   capabilities?: string[];
-  throughputTier?: string;
-  lifecycle?: Record<string, unknown>;
+  config?: Record<string, unknown>;
+}
+
+interface SenderRow {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  kind: string;
+  display_name: string;
+  address: string;
+  provider: string | null;
+  status: string;
+  capabilities: string[];
+  country_code: string | null;
+  is_default: boolean;
+  config_json: unknown;
+  verified_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
 }
 
 @Injectable()
 export class SenderIdentityService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(input: CreateSenderInput) {
-    const initialStatus: PrismaSenderStatus =
+  @Audit('sender_identity.create', { resourceType: 'SenderIdentity' })
+  async create(input: CreateSenderInput): Promise<SenderRow> {
+    const initialStatus: SenderStatus =
       input.kind === 'EMAIL_DOMAIN' ? 'VERIFYING' : 'PENDING';
-    const lifecycle =
-      input.kind === 'EMAIL_DOMAIN'
-        ? {
-            ...input.lifecycle,
-            // Generate DKIM/verify tokens up-front. Customer sees them in
-            // the dashboard and adds the corresponding DNS records.
-            dkimSelector: `com0-${randomBytes(4).toString('hex')}`,
-            verificationToken: randomBytes(24).toString('hex'),
-          }
-        : input.lifecycle;
 
-    return this.prisma.senderIdentity.create({
-      data: {
-        tenantId: input.tenantId,
-        projectId: input.projectId,
-        channel: input.channel,
-        kind: input.kind,
-        identifier: input.identifier,
-        displayName: input.displayName ?? null,
-        countryCode: input.countryCode ?? null,
-        capabilities: input.capabilities ?? [],
-        throughputTier: input.throughputTier ?? null,
-        status: initialStatus,
-        lifecycleJson: (lifecycle ?? undefined) as any,
-      },
-    });
+    const config = input.kind === 'EMAIL_DOMAIN'
+      ? {
+          ...input.config,
+          dkimSelector: `com0-${randomBytes(4).toString('hex')}`,
+          verificationToken: randomBytes(24).toString('hex'),
+        }
+      : (input.config ?? {});
+
+    const [row] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
+      `INSERT INTO sender_identities
+         (tenant_id, project_id, kind, display_name, address,
+          provider, country_code, capabilities, status, config_json)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text[],$9,$10::jsonb)
+       RETURNING *`,
+      input.tenantId,
+      input.projectId,
+      input.kind,
+      input.displayName,
+      input.address,
+      input.provider ?? null,
+      input.countryCode ?? null,
+      input.capabilities ?? [],
+      initialStatus,
+      JSON.stringify(config),
+    );
+    return row;
   }
 
-  async list(tenantId: string, projectId: string, channel?: PrismaChannelKind) {
-    return this.prisma.senderIdentity.findMany({
-      where: { tenantId, projectId, ...(channel ? { channel } : {}) },
-      orderBy: [{ channel: 'asc' }, { createdAt: 'desc' }],
-    });
+  async list(tenantId: string, projectId: string, kindPrefix?: string): Promise<SenderRow[]> {
+    const params: unknown[] = [tenantId, projectId];
+    let kindFilter = '';
+    if (kindPrefix) {
+      params.push(`${kindPrefix.toUpperCase()}%`);
+      kindFilter = `AND kind LIKE $${params.length}`;
+    }
+    return this.prisma.$queryRawUnsafe<SenderRow[]>(
+      `SELECT * FROM sender_identities
+       WHERE tenant_id = $1 AND project_id = $2
+         ${kindFilter}
+       ORDER BY kind ASC, created_at DESC`,
+      ...params,
+    );
   }
 
-  async get(tenantId: string, projectId: string, id: string) {
-    const found = await this.prisma.senderIdentity.findFirst({
-      where: { id, tenantId, projectId },
-    });
-    if (!found) throw new NotFoundException('sender identity not found');
-    return found;
+  async get(tenantId: string, projectId: string, id: string): Promise<SenderRow> {
+    const [row] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
+      `SELECT * FROM sender_identities
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+      id, tenantId, projectId,
+    );
+    if (!row) throw new NotFoundException('sender identity not found');
+    return row;
   }
 
+  @Audit('sender_identity.update', { resourceType: 'SenderIdentity' })
   async update(
     tenantId: string,
     projectId: string,
     id: string,
-    patch: { displayName?: string | null; capabilities?: string[]; throughputTier?: string | null; status?: PrismaSenderStatus },
-  ) {
+    patch: {
+      displayName?: string | null;
+      capabilities?: string[];
+      provider?: string | null;
+      status?: SenderStatus;
+      config?: Record<string, unknown>;
+    },
+  ): Promise<SenderRow> {
     await this.get(tenantId, projectId, id);
-    return this.prisma.senderIdentity.update({
-      where: { id },
-      data: {
-        displayName: patch.displayName,
-        capabilities: patch.capabilities,
-        throughputTier: patch.throughputTier,
-        status: patch.status,
-      },
-    });
+    const [row] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
+      `UPDATE sender_identities
+       SET display_name  = COALESCE($4, display_name),
+           capabilities  = COALESCE($5::text[], capabilities),
+           provider      = COALESCE($6, provider),
+           status        = COALESCE($7, status),
+           config_json   = COALESCE($8::jsonb, config_json),
+           updated_at    = now()
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       RETURNING *`,
+      id,
+      tenantId,
+      projectId,
+      patch.displayName ?? null,
+      patch.capabilities ?? null,
+      patch.provider ?? null,
+      patch.status ?? null,
+      patch.config ? JSON.stringify(patch.config) : null,
+    );
+    return row;
   }
 
-  /**
-   * Marks a PENDING/VERIFYING sender as VERIFIED. Real DKIM/SPF/10DLC checks
-   * run async in workers; this endpoint exists so dashboards (and automated
-   * integration tests) can flip the bit once the upstream verification
-   * completes. Production replaces with a per-channel verification flow.
-   */
-  async markVerified(tenantId: string, projectId: string, id: string) {
+  @Audit('sender_identity.verify', { resourceType: 'SenderIdentity' })
+  async markVerified(tenantId: string, projectId: string, id: string): Promise<SenderRow> {
     await this.get(tenantId, projectId, id);
-    return this.prisma.senderIdentity.update({
-      where: { id },
-      data: { status: 'VERIFIED' },
-    });
+    const [row] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
+      `UPDATE sender_identities
+       SET status = 'ACTIVE', verified_at = now(), updated_at = now()
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       RETURNING *`,
+      id, tenantId, projectId,
+    );
+    return row;
   }
 
-  async delete(tenantId: string, projectId: string, id: string) {
+  @Audit('sender_identity.delete', { resourceType: 'SenderIdentity' })
+  async delete(tenantId: string, projectId: string, id: string): Promise<void> {
     await this.get(tenantId, projectId, id);
-    await this.prisma.senderIdentity.delete({ where: { id } });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE sender_identities
+       SET status = 'RETIRED', retired_at = now(), updated_at = now()
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+      id, tenantId, projectId,
+    );
   }
 }

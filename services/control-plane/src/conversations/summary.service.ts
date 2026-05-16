@@ -9,14 +9,10 @@
 //   • What's been tried: enumerated steps already taken.
 //   • Sentiment: 0..100 and a short trend marker (warming / cooling).
 //
-// The summary is regenerated on demand (the dashboard's "Refresh"
-// button) and asynchronously after every Nth inbound message. We cache
-// in `Conversation.aiSummary` + `aiSummaryAt` so the inbox renders
-// instantly; a stale summary is fine for the UI hint.
-//
-// We delegate to the Python AI plane for the actual LLM call. The
-// service here is the orchestrator — it gathers the messages, builds
-// the prompt, persists the result.
+// AI state (summary text, sentiment, labels) lives in
+// `conversations.metadata_json` — there are no dedicated columns. Reads
+// extract from the JSONB; writes merge with `||` so unrelated keys are
+// preserved.
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
@@ -35,6 +31,22 @@ export interface ConversationSummary {
 
 const STALE_AFTER_MS = 5 * 60 * 1000;
 
+interface ConvRow {
+  id: string;
+  metadata_json: unknown;
+}
+
+interface MsgRow {
+  direction: 'INBOUND' | 'OUTBOUND';
+  channel: string;
+  to_identifier: string | null;
+  from_identifier: string | null;
+  subject: string | null;
+  body_preview: string | null;
+  metadata_json: unknown;
+  created_at: Date;
+}
+
 @Injectable()
 export class ConversationSummaryService {
   constructor(private readonly prisma: PrismaService) {}
@@ -45,33 +57,33 @@ export class ConversationSummaryService {
     conversationId: string,
     opts: { force?: boolean } = {},
   ): Promise<ConversationSummary> {
-    const conv = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, tenantId, projectId },
-      select: {
-        id: true,
-        aiSummary: true,
-        aiSummaryAt: true,
-        sentimentScore: true,
-        intentLabels: true,
-        topicLabels: true,
-      },
-    });
+    const [conv] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
+      `SELECT id, metadata_json FROM conversations
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      conversationId, tenantId, projectId,
+    );
     if (!conv) throw new NotFoundException('conversation not found');
 
-    const isStale =
-      !conv.aiSummary ||
-      !conv.aiSummaryAt ||
-      Date.now() - conv.aiSummaryAt.getTime() > STALE_AFTER_MS;
+    const meta = (conv.metadata_json ?? {}) as Record<string, unknown>;
+    const aiSummary = meta.aiSummary as string | undefined;
+    const aiSummaryAtRaw = meta.aiSummaryAt as string | undefined;
+    const aiSummaryAt = aiSummaryAtRaw ? new Date(aiSummaryAtRaw) : null;
+    const sentimentScore = (meta.sentimentScore as number | null | undefined) ?? null;
+    const intentLabels = ((meta.intentLabels ?? []) as string[]);
+    const topicLabels = ((meta.topicLabels ?? []) as string[]);
 
-    if (!opts.force && !isStale && conv.aiSummary) {
+    const isStale =
+      !aiSummary || !aiSummaryAt || Date.now() - aiSummaryAt.getTime() > STALE_AFTER_MS;
+
+    if (!opts.force && !isStale && aiSummary) {
       return {
         conversationId,
-        bullets: parseBullets(conv.aiSummary),
-        sentimentScore: conv.sentimentScore,
+        bullets: parseBullets(aiSummary),
+        sentimentScore,
         sentimentTrend: null,
-        intentLabels: conv.intentLabels,
-        topicLabels: conv.topicLabels,
-        generatedAt: conv.aiSummaryAt!.toISOString(),
+        intentLabels,
+        topicLabels,
+        generatedAt: aiSummaryAt!.toISOString(),
         modelKey: 'cached',
         cached: true,
       };
@@ -85,23 +97,16 @@ export class ConversationSummaryService {
     projectId: string,
     conversationId: string,
   ): Promise<ConversationSummary> {
-    // Pull last 200 messages — enough for context, bounded enough that
-    // we don't blow a token budget on a 5,000-msg thread.
-    const messages = await this.prisma.message.findMany({
-      where: { conversationId },
-      orderBy: { createdAt: 'asc' },
-      take: 200,
-      select: {
-        direction: true,
-        channel: true,
-        toIdentifier: true,
-        fromIdentifier: true,
-        subject: true,
-        renderedJson: true,
-        payloadJson: true,
-        createdAt: true,
-      },
-    });
+    const messages = await this.prisma.$queryRawUnsafe<MsgRow[]>(
+      `SELECT m.direction, m.channel, m.to_identifier, m.from_identifier,
+              m.subject, m.body_preview, m.metadata_json, m.created_at
+       FROM conversation_messages cm
+       JOIN messages m ON m.id = cm.message_id
+       WHERE cm.conversation_id = $1::uuid
+       ORDER BY m.created_at ASC
+       LIMIT 200`,
+      conversationId,
+    );
 
     if (messages.length === 0) {
       return this.persist(conversationId, {
@@ -117,7 +122,7 @@ export class ConversationSummaryService {
     const transcript = messages
       .map(
         (m) =>
-          `[${m.direction === 'INBOUND' ? '<' : '>'}${m.channel}] ${extractText(m.renderedJson, m.payloadJson, m.subject)}`,
+          `[${m.direction === 'INBOUND' ? '<' : '>'}${m.channel}] ${extractText(m.metadata_json, m.body_preview, m.subject)}`,
       )
       .join('\n');
 
@@ -126,12 +131,7 @@ export class ConversationSummaryService {
       projectId,
       conversationId,
       transcript,
-    }).catch((err) => {
-      // Fallback summary so the UI never shows blank — synthesize a
-      // crude heuristic summary from the last few messages. Production
-      // alarms on aiPlaneFailures > 0.
-      return fallbackSummary(messages, err);
-    });
+    }).catch((err) => fallbackSummary(messages, err));
 
     return this.persist(conversationId, llmResponse);
   }
@@ -148,16 +148,21 @@ export class ConversationSummaryService {
     },
   ): Promise<ConversationSummary> {
     const aiSummary = out.bullets.map((b) => '• ' + b).join('\n');
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
+    const now = new Date();
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE conversations
+       SET metadata_json = COALESCE(metadata_json, '{}'::jsonb) || $2::jsonb,
+           updated_at = now()
+       WHERE id = $1::uuid`,
+      conversationId,
+      JSON.stringify({
         aiSummary,
-        aiSummaryAt: new Date(),
+        aiSummaryAt: now.toISOString(),
         sentimentScore: out.sentimentScore,
         intentLabels: out.intentLabels,
         topicLabels: out.topicLabels,
-      },
-    });
+      }),
+    );
     return {
       conversationId,
       bullets: out.bullets,
@@ -165,7 +170,7 @@ export class ConversationSummaryService {
       sentimentTrend: out.sentimentTrend,
       intentLabels: out.intentLabels,
       topicLabels: out.topicLabels,
-      generatedAt: new Date().toISOString(),
+      generatedAt: now.toISOString(),
       modelKey: out.modelKey,
       cached: false,
     };
@@ -201,14 +206,11 @@ async function callAiPlane(input: {
   return (await res.json()) as SummaryResponse;
 }
 
-function fallbackSummary(
-  messages: { direction: string; channel: string; renderedJson: unknown; payloadJson: unknown; subject: string | null }[],
-  reason: Error,
-): SummaryResponse {
+function fallbackSummary(messages: MsgRow[], reason: Error): SummaryResponse {
   const inboundCount = messages.filter((m) => m.direction === 'INBOUND').length;
   const outboundCount = messages.filter((m) => m.direction === 'OUTBOUND').length;
-  const last = messages[messages.length - 1];
-  const lastText = extractText(last.renderedJson, last.payloadJson, last.subject).slice(0, 140);
+  const last = messages[messages.length - 1]!;
+  const lastText = extractText(last.metadata_json, last.body_preview, last.subject).slice(0, 140);
   return {
     bullets: [
       `Thread spans ${messages.length} messages (${inboundCount} in, ${outboundCount} out).`,
@@ -223,18 +225,14 @@ function fallbackSummary(
   };
 }
 
-function extractText(rendered: unknown, payload: unknown, subject: string | null): string {
-  // Prefer rendered.text (already templated). Fall back to payload.text /
-  // payload.body. Email subjects show up in scanline form too.
-  for (const blob of [rendered, payload]) {
-    if (blob && typeof blob === 'object') {
-      const obj = blob as Record<string, unknown>;
-      if (typeof obj.text === 'string') return obj.text;
-      if (typeof obj.body === 'string') return obj.body;
-      if (typeof obj.html === 'string') return stripHtml(obj.html);
-    }
+function extractText(metadata: unknown, bodyPreview: string | null, subject: string | null): string {
+  if (metadata && typeof metadata === 'object') {
+    const obj = metadata as Record<string, unknown>;
+    if (typeof obj.text === 'string') return obj.text;
+    if (typeof obj.body === 'string') return obj.body;
+    if (typeof obj.html === 'string') return stripHtml(obj.html);
   }
-  return subject ?? '';
+  return bodyPreview ?? subject ?? '';
 }
 
 function stripHtml(html: string): string {

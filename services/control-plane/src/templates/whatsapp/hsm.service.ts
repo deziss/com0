@@ -6,16 +6,11 @@
 //   APPROVED   — usable for outbound HSM sends
 //   REJECTED   — Meta declined; review reason then resubmit a new version
 //
-// We mirror those onto our TemplateStatus enum:
-//
-//   submit() ⇒ status = PENDING_APPROVAL
-//   poll()   ⇒ APPROVED | REJECTED based on Meta response
-//
-// Storage shape: the per-version `lifecycleJson` carries Meta's template
-// id + the rejection reason. We deliberately don't index per-Meta-account
-// state because the same template variant can be submitted under multiple
-// WABAs (e.g. EU + US accounts); the dashboard surfaces the *latest*
-// known state and a per-WABA breakdown is added when needed.
+// Storage: submission state is tracked in the `whatsapp_templates` table,
+// which is the authoritative record for (waba_id, name, language) tuples.
+// `message_templates` is the operator-facing template record; `whatsapp_templates`
+// is the Meta-facing approval record. The two are linked by the WA variant
+// name stored inside `variants_json.WHATSAPP.template.name`.
 
 import {
   BadRequestException,
@@ -53,6 +48,20 @@ interface MetaStatusResp {
   rejected_reason?: string;
 }
 
+interface TplRow {
+  id: string;
+  category: string | null;
+  active_version_id: string | null;
+  version_id: string | null;
+  variants_json: unknown;
+}
+
+interface WaTplRow {
+  id: string;
+  meta_template_id: string | null;
+  status: string;
+}
+
 @Injectable()
 export class WhatsAppHSMService {
   private readonly log = new Logger(WhatsAppHSMService.name);
@@ -62,33 +71,24 @@ export class WhatsAppHSMService {
     private readonly cfg: ConfigService,
   ) {}
 
-  /**
-   * Submit a template version for Meta approval. The template's active
-   * version is what gets submitted — versioning means a re-submission
-   * after rejection is just `editVersion + submit` again, with no
-   * downtime on previously-approved versions.
-   */
   async submit(tenantId: string, projectId: string, templateId: string) {
-    const tpl = await this.prisma.messageTemplate.findFirst({
-      where: { id: templateId, tenantId, projectId, deletedAt: null },
-      include: {
-        versions: { orderBy: { version: 'desc' }, take: 1 },
-      },
-    });
-    if (!tpl) throw new NotFoundException('template not found');
-    if (!tpl.activeVersionId) throw new BadRequestException('template has no active version');
-    const version = tpl.versions[0];
-    if (!version) throw new BadRequestException('template has no version to submit');
+    const [row] = await this.prisma.$queryRawUnsafe<TplRow[]>(
+      `SELECT mt.id, mt.category, mt.active_version_id,
+              tv.id AS version_id, tv.variants_json
+       FROM message_templates mt
+       LEFT JOIN template_versions tv ON tv.template_id = mt.id
+       WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.project_id = $3 AND mt.deleted_at IS NULL
+       ORDER BY tv.version DESC NULLS LAST
+       LIMIT 1`,
+      templateId, tenantId, projectId,
+    );
+    if (!row) throw new NotFoundException('template not found');
+    if (!row.active_version_id) throw new BadRequestException('template has no active version');
+    if (!row.version_id) throw new BadRequestException('template has no version to submit');
 
-    const variants = version.variantsJson as Record<string, unknown>;
+    const variants = (row.variants_json ?? {}) as Record<string, unknown>;
     const wa = variants.WHATSAPP as
-      | {
-          template?: {
-            name?: string;
-            language?: string;
-            components?: MetaTemplateComponent[];
-          };
-        }
+      | { template?: { name?: string; language?: string; components?: MetaTemplateComponent[] } }
       | undefined;
     if (!wa?.template?.name) {
       throw new BadRequestException(
@@ -99,20 +99,17 @@ export class WhatsAppHSMService {
     const body: MetaSubmitBody = {
       name: wa.template.name,
       language: wa.template.language ?? 'en_US',
-      category: this.categoryFor(tpl.category),
+      category: this.categoryFor(row.category),
       components: wa.template.components ?? [],
     };
 
     const wabaID = this.cfg.get<string>('META_WABA_ID');
     const accessToken = this.cfg.get<string>('META_WHATSAPP_ACCESS_TOKEN');
     const apiVersion = this.cfg.get<string>('META_WHATSAPP_API_VERSION') ?? 'v21.0';
+
     if (!wabaID || !accessToken) {
-      // Local dev: skip Meta and mark PENDING_APPROVAL straight away. The
-      // poll() path tolerates a missing meta_template_id by returning
-      // PENDING — useful when the dashboard wants to walk the lifecycle
-      // without a real WABA connected.
-      this.log.warn('Meta credentials not configured; submission stays in PENDING_APPROVAL locally');
-      await this.markPending(version.id, tpl.id, null);
+      this.log.warn('Meta credentials not configured; submission stays in PENDING locally');
+      await this.upsertWaTemplate(tenantId, projectId, 'local', wa.template, row.category, 'PENDING', null);
       return { status: 'PENDING_APPROVAL' as const, metaTemplateId: null };
     }
 
@@ -131,44 +128,49 @@ export class WhatsAppHSMService {
     }
     const parsed = (await res.json()) as MetaSubmitResp;
 
-    await this.markPending(version.id, tpl.id, parsed.id);
+    await this.upsertWaTemplate(tenantId, projectId, wabaID, wa.template, row.category, 'PENDING', parsed.id);
     return { status: 'PENDING_APPROVAL' as const, metaTemplateId: parsed.id };
   }
 
-  /**
-   * Poll Meta for the latest approval status. Idempotent + safe to call
-   * from the dashboard (manual refresh) or from a background poller.
-   */
   async poll(tenantId: string, projectId: string, templateId: string) {
-    const tpl = await this.prisma.messageTemplate.findFirst({
-      where: { id: templateId, tenantId, projectId, deletedAt: null },
-      include: {
-        versions: { orderBy: { version: 'desc' }, take: 1 },
-      },
-    });
-    if (!tpl) throw new NotFoundException('template not found');
-    const version = tpl.versions[0];
-    if (!version) throw new NotFoundException('no version on template');
-
-    const lifecycle = (version as unknown as { lifecycleJson?: { metaTemplateId?: string } }).lifecycleJson ?? {};
-    // versionsJson doesn't have a lifecycle column today — we stash on
-    // template_versions via a direct update below. Reading via raw query
-    // keeps the Prisma type narrow.
-    const rows = await this.prisma.$queryRawUnsafe<Array<{ lifecycle_json: { metaTemplateId?: string } | null }>>(
-      `SELECT lifecycle_json FROM template_versions WHERE id = $1 LIMIT 1`,
-      version.id,
+    const [row] = await this.prisma.$queryRawUnsafe<TplRow[]>(
+      `SELECT mt.id, mt.category, mt.active_version_id,
+              tv.id AS version_id, tv.variants_json
+       FROM message_templates mt
+       LEFT JOIN template_versions tv ON tv.template_id = mt.id
+       WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.project_id = $3 AND mt.deleted_at IS NULL
+       ORDER BY tv.version DESC NULLS LAST
+       LIMIT 1`,
+      templateId, tenantId, projectId,
     );
-    const metaID = rows[0]?.lifecycle_json?.metaTemplateId ?? lifecycle.metaTemplateId ?? null;
-    if (!metaID) {
-      // No Meta id stamped — either local dev or never submitted.
-      return { status: tpl.status, metaTemplateId: null };
-    }
+    if (!row) throw new NotFoundException('template not found');
+    if (!row.version_id) throw new NotFoundException('no version on template');
+
+    const variants = (row.variants_json ?? {}) as Record<string, unknown>;
+    const wa = variants.WHATSAPP as
+      | { template?: { name?: string; language?: string } }
+      | undefined;
+    const wabaID = this.cfg.get<string>('META_WABA_ID') ?? 'local';
+    const waName = wa?.template?.name ?? '';
+    const waLang = wa?.template?.language ?? 'en_US';
+
+    const [waTpl] = await this.prisma.$queryRawUnsafe<WaTplRow[]>(
+      `SELECT id, meta_template_id, status
+       FROM whatsapp_templates
+       WHERE tenant_id = $1 AND project_id = $2 AND name = $3 AND waba_id = $4
+         AND language = $5
+       LIMIT 1`,
+      tenantId, projectId, waName, wabaID, waLang,
+    );
+    const metaID = waTpl?.meta_template_id ?? null;
+    const currentStatus = waTpl?.status ?? 'DRAFT';
+
+    if (!metaID) return { status: currentStatus, metaTemplateId: null };
 
     const accessToken = this.cfg.get<string>('META_WHATSAPP_ACCESS_TOKEN');
     const apiVersion = this.cfg.get<string>('META_WHATSAPP_API_VERSION') ?? 'v21.0';
-    if (!accessToken) {
-      return { status: tpl.status, metaTemplateId: metaID };
-    }
+    if (!accessToken) return { status: currentStatus, metaTemplateId: metaID };
+
     const res = await fetch(
       `https://graph.facebook.com/${apiVersion}/${metaID}?fields=name,status,rejected_reason,category`,
       { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -176,81 +178,87 @@ export class WhatsAppHSMService {
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       this.log.warn(`Meta status fetch failed: ${errText.slice(0, 200)}`);
-      return { status: tpl.status, metaTemplateId: metaID };
+      return { status: currentStatus, metaTemplateId: metaID };
     }
     const parsed = (await res.json()) as MetaStatusResp;
-    const next = mapMetaStatus(parsed.status);
+    const nextDbStatus = mapMetaStatusForDb(parsed.status);
 
-    if (next !== tpl.status) {
-      await this.prisma.messageTemplate.update({
-        where: { id: tpl.id },
-        data: { status: next },
-      });
-      // Persist the rejection reason on the version so the dashboard can
-      // surface it next to the status pill.
+    if (waTpl && nextDbStatus !== currentStatus) {
       await this.prisma.$executeRawUnsafe(
-        `UPDATE template_versions
-         SET    lifecycle_json = COALESCE(lifecycle_json, '{}'::jsonb) || $2::jsonb
-         WHERE  id = $1`,
-        version.id,
-        JSON.stringify({
-          metaTemplateId: metaID,
-          metaStatus: parsed.status,
-          rejectedReason: parsed.rejected_reason ?? null,
-          observedAt: new Date().toISOString(),
-        }),
+        `UPDATE whatsapp_templates
+         SET status = $2, rejection_reason = $3, last_polled_at = now(), updated_at = now()
+         WHERE id = $1`,
+        waTpl.id,
+        nextDbStatus,
+        parsed.rejected_reason ?? null,
       );
     }
+
     return {
-      status: next,
+      status: mapMetaStatusPublic(parsed.status),
       metaTemplateId: metaID,
       metaStatus: parsed.status,
       rejectedReason: parsed.rejected_reason,
     };
   }
 
-  private async markPending(versionId: string, templateId: string, metaTemplateId: string | null) {
-    await this.prisma.messageTemplate.update({
-      where: { id: templateId },
-      data: { status: 'PENDING_APPROVAL' },
-    });
+  private async upsertWaTemplate(
+    tenantId: string,
+    projectId: string,
+    wabaId: string,
+    template: { name: string; language?: string; components?: MetaTemplateComponent[] },
+    category: string | null,
+    status: string,
+    metaTemplateId: string | null,
+  ): Promise<void> {
     await this.prisma.$executeRawUnsafe(
-      `UPDATE template_versions
-       SET    lifecycle_json = COALESCE(lifecycle_json, '{}'::jsonb) || $2::jsonb
-       WHERE  id = $1`,
-      versionId,
-      JSON.stringify({
-        metaTemplateId,
-        metaStatus: 'PENDING',
-        submittedAt: new Date().toISOString(),
-      }),
+      `INSERT INTO whatsapp_templates
+         (tenant_id, project_id, waba_id, name, language, category, components,
+          status, meta_template_id, submitted_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, now())
+       ON CONFLICT (waba_id, name, language) DO UPDATE
+         SET status           = EXCLUDED.status,
+             meta_template_id = EXCLUDED.meta_template_id,
+             components       = EXCLUDED.components,
+             submitted_at     = now(),
+             updated_at       = now()`,
+      tenantId,
+      projectId,
+      wabaId,
+      template.name,
+      template.language ?? 'en_US',
+      this.categoryFor(category),
+      JSON.stringify(template.components ?? []),
+      status,
+      metaTemplateId,
     );
   }
 
   private categoryFor(category: string | null): MetaSubmitBody['category'] {
     switch ((category ?? '').toLowerCase()) {
-      case 'auth':
-        return 'AUTHENTICATION';
-      case 'marketing':
-        return 'MARKETING';
-      default:
-        return 'UTILITY';
+      case 'auth': return 'AUTHENTICATION';
+      case 'marketing': return 'MARKETING';
+      default: return 'UTILITY';
     }
   }
 }
 
-function mapMetaStatus(s: MetaStatusResp['status']): 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'ARCHIVED' {
+function mapMetaStatusForDb(s: MetaStatusResp['status']): string {
   switch (s) {
-    case 'APPROVED':
-      return 'APPROVED';
-    case 'REJECTED':
-      return 'REJECTED';
-    case 'PAUSED':
-    case 'DISABLED':
-      return 'ARCHIVED';
-    case 'IN_APPEAL':
-    case 'PENDING':
-    default:
-      return 'PENDING_APPROVAL';
+    case 'APPROVED': return 'APPROVED';
+    case 'REJECTED': return 'REJECTED';
+    case 'PAUSED': return 'PAUSED';
+    case 'DISABLED': return 'DISABLED';
+    case 'IN_APPEAL': return 'IN_APPEAL';
+    default: return 'PENDING';
+  }
+}
+
+function mapMetaStatusPublic(s: MetaStatusResp['status']): string {
+  switch (s) {
+    case 'APPROVED': return 'APPROVED';
+    case 'REJECTED': return 'REJECTED';
+    case 'PAUSED': case 'DISABLED': return 'ARCHIVED';
+    default: return 'PENDING_APPROVAL';
   }
 }

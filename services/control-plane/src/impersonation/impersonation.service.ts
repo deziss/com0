@@ -68,11 +68,11 @@ export class ImpersonationService {
     // Verify the tenant exists; we don't want to issue a token against
     // a non-existent tenant id (which would let a hostile operator
     // squat on slugs).
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: input.tenantId },
-      select: { id: true },
-    });
-    if (!tenant) throw new NotFoundException('tenant not found');
+    const tenantRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      input.tenantId,
+    );
+    if (!tenantRows[0]) throw new NotFoundException('tenant not found');
 
     await this.prisma.$executeRawUnsafe(
       `INSERT INTO impersonation_sessions
@@ -91,33 +91,27 @@ export class ImpersonationService {
     // Mirror the start into the tenant audit log so SUPERADMIN members
     // see it on the audit page (independent of the support team's own
     // log). This is load-bearing for trust.
-    await this.prisma.auditEvent
-      .create({
-        data: {
-          tenantId: input.tenantId,
-          actorId: input.operatorId,
-          actorKind: 'SUPPORT_IMPERSONATION',
-          action: 'impersonation.start',
-          resourceType: 'Tenant',
-          resourceId: input.tenantId,
-          metadataJson: {
-            operatorEmail: input.operatorEmail,
-            reason: input.reason,
-            ticketRef: input.ticketRef ?? null,
-            writeAccess: input.writeAccess ?? false,
-            expiresAt: expiresAt.toISOString(),
-            sessionId: id,
-          } as any,
-          rowHash: crypto
-            .createHash('sha256')
-            .update(`imp:${id}:${input.tenantId}:${expiresAt.toISOString()}`)
-            .digest('hex'),
-        },
-      })
-      .catch(() => {
-        // Audit chain helper may be disabled in dev; never block session
-        // creation on telemetry.
-      });
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO audit_events
+         (tenant_id, actor_kind, actor_id, action, resource_type, resource_id,
+          outcome, metadata_json, prev_hash, row_hash, occurred_at)
+       VALUES ($1,'SUPPORT_IMPERSONATION',$2,'impersonation.start','Tenant',$3,'SUCCESS',$4::jsonb,NULL,$5,now())`,
+      input.tenantId,
+      input.operatorId,
+      input.tenantId,
+      JSON.stringify({
+        operatorEmail: input.operatorEmail,
+        reason: input.reason,
+        ticketRef: input.ticketRef ?? null,
+        writeAccess: input.writeAccess ?? false,
+        expiresAt: expiresAt.toISOString(),
+        sessionId: id,
+      }),
+      crypto.createHash('sha256').update(`imp:${id}:${input.tenantId}:${expiresAt.toISOString()}`).digest('hex'),
+    ).catch(() => {
+      // Audit chain helper may be disabled in dev; never block session
+      // creation on telemetry.
+    });
 
     const token = signToken({ sid: id, exp: Math.floor(expiresAt.getTime() / 1000) });
     return { session: await this.get(id), token };
@@ -170,25 +164,22 @@ export class ImpersonationService {
       sessionId,
     );
     const session = await this.get(sessionId);
-    await this.prisma.auditEvent
-      .create({
-        data: {
-          tenantId: session.tenantId,
-          actorId: revokedBy,
-          actorKind: 'USER',
-          action: 'impersonation.revoke',
-          resourceType: 'Tenant',
-          resourceId: session.tenantId,
-          metadataJson: {
-            sessionId: session.id,
-            operatorEmail: session.operatorEmail,
-            requestCount: session.requestCount,
-            writeCount: session.writeCount,
-          } as any,
-          rowHash: crypto.createHash('sha256').update(`rev:${session.id}:${revokedBy}`).digest('hex'),
-        },
-      })
-      .catch(() => {});
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO audit_events
+         (tenant_id, actor_kind, actor_id, action, resource_type, resource_id,
+          outcome, metadata_json, prev_hash, row_hash, occurred_at)
+       VALUES ($1,'USER',$2,'impersonation.revoke','Tenant',$3,'SUCCESS',$4::jsonb,NULL,$5,now())`,
+      session.tenantId,
+      revokedBy,
+      session.tenantId,
+      JSON.stringify({
+        sessionId: session.id,
+        operatorEmail: session.operatorEmail,
+        requestCount: session.requestCount,
+        writeCount: session.writeCount,
+      }),
+      crypto.createHash('sha256').update(`rev:${session.id}:${revokedBy}`).digest('hex'),
+    ).catch(() => {});
     return session;
   }
 

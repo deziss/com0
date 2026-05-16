@@ -10,6 +10,11 @@ interface RenderArgs {
   locale?: string;
 }
 
+interface TemplateVersionRow {
+  id: string;
+  variants_json: unknown;
+}
+
 @Injectable()
 export class TemplateService {
   constructor(
@@ -17,16 +22,9 @@ export class TemplateService {
     private readonly renderer: TemplateRenderer,
   ) {}
 
-  /**
-   * Resolve a template (by explicit version id, or by template's `activeVersionId`)
-   * and render it for the given channel + variables.
-   *
-   * Used by the control-plane send pipeline before publishing the dispatch
-   * outbox row, so dispatchers receive a fully-rendered payload.
-   */
   async render(args: RenderArgs): Promise<Rendered> {
     const version = args.templateVersionId
-      ? await this.prisma.templateVersion.findUnique({ where: { id: args.templateVersionId } })
+      ? await this.fetchVersion(args.templateVersionId)
       : args.templateId
         ? await this.resolveActiveVersion(args.templateId)
         : null;
@@ -34,15 +32,28 @@ export class TemplateService {
 
     return this.renderer.render({
       channel: args.channel,
-      variants: version.variantsJson as Record<string, unknown>,
+      variants: version.variants_json as Record<string, unknown>,
       variables: args.variables,
       locale: args.locale,
     });
   }
 
-  private async resolveActiveVersion(templateId: string) {
-    const tpl = await this.prisma.messageTemplate.findUnique({ where: { id: templateId } });
-    if (!tpl?.activeVersionId) return null;
-    return this.prisma.templateVersion.findUnique({ where: { id: tpl.activeVersionId } });
+  private async fetchVersion(id: string): Promise<TemplateVersionRow | null> {
+    const [row] = await this.prisma.$queryRawUnsafe<TemplateVersionRow[]>(
+      `SELECT id, variants_json FROM template_versions WHERE id = $1`,
+      id,
+    );
+    return row ?? null;
+  }
+
+  private async resolveActiveVersion(templateId: string): Promise<TemplateVersionRow | null> {
+    const [row] = await this.prisma.$queryRawUnsafe<TemplateVersionRow[]>(
+      `SELECT tv.id, tv.variants_json
+       FROM message_templates mt
+       JOIN template_versions tv ON tv.id = mt.active_version_id
+       WHERE mt.id = $1 AND mt.deleted_at IS NULL`,
+      templateId,
+    );
+    return row ?? null;
   }
 }

@@ -152,20 +152,25 @@ export class ComplianceService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getPosture(tenantId: string): Promise<CompliancePosture> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: {
-        id: true,
-        name: true,
-        region: true,
-        dataResidency: true,
-        complianceTiers: true,
-        metadataJson: true,
-      },
-    });
+    type TenantRow = {
+      id: string; name: string; region: string;
+      data_residency: string; hipaa_enabled: boolean; pci_scope: boolean;
+      metadata_json: unknown;
+    };
+    const tRows = await this.prisma.$queryRawUnsafe<TenantRow[]>(
+      `SELECT id, name, region, data_residency, hipaa_enabled, pci_scope, metadata_json
+       FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      tenantId,
+    );
+    const tenant = tRows[0];
     if (!tenant) throw new NotFoundException('tenant not found');
+    const complianceTiers: ComplianceTier[] = [
+      'STANDARD',
+      ...(tenant.hipaa_enabled ? (['HIPAA'] as ComplianceTier[]) : []),
+      ...(tenant.pci_scope ? (['PCI'] as ComplianceTier[]) : []),
+    ];
 
-    const meta = (tenant.metadataJson ?? {}) as Record<string, unknown>;
+    const meta = (tenant.metadata_json ?? {}) as Record<string, unknown>;
     const compliance = (meta.compliance ?? {}) as Record<string, unknown>;
 
     const toggles = {
@@ -180,7 +185,7 @@ export class ComplianceService {
     const signals = await this.computeSignals(tenantId, toggles);
 
     const visibleDocs = DOCUMENTS.filter(
-      (d) => !d.requiresTier || tenant.complianceTiers.includes(d.requiresTier),
+      (d) => !d.requiresTier || complianceTiers.includes(d.requiresTier),
     );
 
     return {
@@ -188,8 +193,8 @@ export class ComplianceService {
         id: tenant.id,
         name: tenant.name,
         region: tenant.region,
-        dataResidency: tenant.dataResidency,
-        complianceTiers: tenant.complianceTiers,
+        dataResidency: tenant.data_residency as DataResidency,
+        complianceTiers,
       },
       signals,
       documents: visibleDocs,
@@ -202,35 +207,40 @@ export class ComplianceService {
     tenantId: string,
     patch: Partial<CompliancePosture['toggles']>,
   ): Promise<CompliancePosture> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { metadataJson: true },
-    });
-    if (!tenant) throw new NotFoundException('tenant not found');
-    const meta = (tenant.metadataJson ?? {}) as Record<string, unknown>;
+    const tRows = await this.prisma.$queryRawUnsafe<{ metadata_json: unknown }[]>(
+      `SELECT metadata_json FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      tenantId,
+    );
+    if (!tRows[0]) throw new NotFoundException('tenant not found');
+    const meta = (tRows[0].metadata_json ?? {}) as Record<string, unknown>;
     const compliance = { ...((meta.compliance ?? {}) as Record<string, unknown>), ...patch };
-    await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data: { metadataJson: { ...meta, compliance } },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE tenants SET metadata_json = $2::jsonb, updated_at = now() WHERE id = $1::uuid`,
+      tenantId,
+      JSON.stringify({ ...meta, compliance }),
+    );
     return this.getPosture(tenantId);
   }
 
   async updateResidency(tenantId: string, residency: DataResidency): Promise<CompliancePosture> {
-    await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data: { dataResidency: residency },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE tenants SET data_residency = $2, updated_at = now() WHERE id = $1::uuid`,
+      tenantId,
+      residency,
+    );
     return this.getPosture(tenantId);
   }
 
   async setComplianceTiers(tenantId: string, tiers: ComplianceTier[]): Promise<CompliancePosture> {
-    // STANDARD always present.
-    const normalized = Array.from(new Set<ComplianceTier>(['STANDARD', ...tiers]));
-    await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data: { complianceTiers: normalized },
-    });
+    // Map array of tiers to the actual boolean columns. STANDARD is implicit.
+    const hipaa = tiers.includes('HIPAA' as ComplianceTier);
+    const pci = tiers.includes('PCI' as ComplianceTier);
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE tenants SET hipaa_enabled = $2, pci_scope = $3, updated_at = now() WHERE id = $1::uuid`,
+      tenantId,
+      hipaa,
+      pci,
+    );
     return this.getPosture(tenantId);
   }
 
@@ -238,21 +248,33 @@ export class ComplianceService {
     tenantId: string,
     toggles: CompliancePosture['toggles'],
   ): Promise<ComplianceSignal[]> {
-    const [auditCount, recentAudit, ssoEnabled, dekRows] = await Promise.all([
-      this.prisma.auditEvent.count({ where: { tenantId } }),
-      this.prisma.auditEvent.findFirst({
-        where: { tenantId },
-        orderBy: { occurredAt: 'desc' },
-        select: { occurredAt: true, prevHash: true, rowHash: true },
-      }),
-      this.prisma.ssoConfig.findFirst({ where: { tenantId, enabled: true }, select: { id: true } }),
-      this.prisma
-        .$queryRawUnsafe<{ kid: string | null }[]>(
-          `SELECT dek_kid AS kid FROM tenants WHERE id = $1::uuid AND dek_cipher IS NOT NULL`,
-          tenantId,
-        )
-        .catch(() => [] as { kid: string | null }[]),
+    type AuditCountRow = { n: bigint };
+    type RecentAuditRow = { occurred_at: Date; prev_hash: string | null; row_hash: string };
+    type SsoRow = { id: string };
+    const [auditCountRows, recentAuditRows, ssoRows, dekRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<AuditCountRow[]>(
+        `SELECT COUNT(*)::bigint AS n FROM audit_events WHERE tenant_id = $1::uuid`,
+        tenantId,
+      ).catch(() => [{ n: 0n }] as AuditCountRow[]),
+      this.prisma.$queryRawUnsafe<RecentAuditRow[]>(
+        `SELECT occurred_at, prev_hash, row_hash FROM audit_events
+         WHERE tenant_id = $1::uuid ORDER BY occurred_at DESC LIMIT 1`,
+        tenantId,
+      ).catch(() => [] as RecentAuditRow[]),
+      this.prisma.$queryRawUnsafe<SsoRow[]>(
+        `SELECT id FROM sso_configs WHERE tenant_id = $1::uuid AND enabled = true LIMIT 1`,
+        tenantId,
+      ).catch(() => [] as SsoRow[]),
+      this.prisma.$queryRawUnsafe<{ kid: string | null }[]>(
+        `SELECT dek_kid AS kid FROM tenants WHERE id = $1::uuid AND dek_cipher IS NOT NULL`,
+        tenantId,
+      ).catch(() => [] as { kid: string | null }[]),
     ]);
+    const auditCount = Number(auditCountRows[0]?.n ?? 0n);
+    const recentAudit = recentAuditRows[0]
+      ? { occurredAt: recentAuditRows[0].occurred_at, prevHash: recentAuditRows[0].prev_hash, rowHash: recentAuditRows[0].row_hash }
+      : null;
+    const ssoEnabled = ssoRows[0] ?? null;
     const dekKid = dekRows[0]?.kid ?? null;
 
     const signals: ComplianceSignal[] = [];

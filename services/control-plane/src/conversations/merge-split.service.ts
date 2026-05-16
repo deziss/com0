@@ -3,19 +3,15 @@
 // Two operator tools:
 //
 //   • merge — fold conversation B into conversation A. Reassign every
-//     message + note + attachment + assignment row to A, then mark B
-//     as ARCHIVED with a metadata pointer to A. Customers see one
-//     thread instead of two duplicates (common when a customer emails
-//     and then SMS-replies before the dispatcher has correlated).
+//     message + note + assignment row to A, then mark B as ARCHIVED
+//     with a metadata pointer to A.
 //
 //   • split — pull a contiguous range of messages off conversation A
-//     into a fresh conversation. Used when a customer asks an unrelated
-//     question mid-thread; the operator splits to keep CSAT and
-//     routing focused.
+//     into a fresh conversation.
 //
-// Both operations preserve the audit trail. The original conversation
-// row in `merge` is *not* deleted — it stays as a redirect so links to
-// the old id keep working.
+// Message-conversation link lives in the `conversation_messages` junction
+// table (not a foreign key on `messages` itself). All reassignments
+// update that junction table.
 
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
@@ -29,6 +25,14 @@ export interface MergeResult {
 export interface SplitResult {
   primary: { id: string; messageCount: number };
   newConversation: { id: string; messageCount: number };
+}
+
+interface ConvRow {
+  id: string;
+  contact_id: string | null;
+  channel: string;
+  status: string;
+  metadata_json: unknown;
 }
 
 @Injectable()
@@ -47,32 +51,37 @@ export class ConversationMergeService {
     if (input.primaryId === input.secondaryId) {
       throw new BadRequestException('cannot merge a conversation into itself');
     }
+
     const [primary, secondary] = await Promise.all([
-      this.prisma.conversation.findFirst({
-        where: { id: input.primaryId, tenantId: input.tenantId, projectId: input.projectId },
-      }),
-      this.prisma.conversation.findFirst({
-        where: { id: input.secondaryId, tenantId: input.tenantId, projectId: input.projectId },
-      }),
+      this.prisma.$queryRawUnsafe<ConvRow[]>(
+        `SELECT id, contact_id, channel, status, metadata_json FROM conversations
+         WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1`,
+        input.primaryId, input.tenantId, input.projectId,
+      ).then((rows) => rows[0] ?? null),
+      this.prisma.$queryRawUnsafe<ConvRow[]>(
+        `SELECT id, contact_id, channel, status, metadata_json FROM conversations
+         WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1`,
+        input.secondaryId, input.tenantId, input.projectId,
+      ).then((rows) => rows[0] ?? null),
     ]);
     if (!primary) throw new NotFoundException('primary conversation not found');
     if (!secondary) throw new NotFoundException('secondary conversation not found');
 
-    if (primary.contactId && secondary.contactId && primary.contactId !== secondary.contactId) {
-      // We could merge across contacts, but it almost always means the
-      // operator picked the wrong row. Surface the error rather than
-      // silently combining two customers' threads.
+    if (primary.contact_id && secondary.contact_id && primary.contact_id !== secondary.contact_id) {
       throw new BadRequestException(
         'conversations belong to different contacts; merge contacts first',
       );
     }
 
-    // Move every reference. We do this in one transaction so a partial
-    // merge can't leave dangling rows.
+    const rowHash = crypto
+      .createHash('sha256')
+      .update(`merge:${input.primaryId}:${input.secondaryId}`)
+      .digest('hex');
+
     await this.prisma.$transaction([
-      // Messages.
+      // Reassign messages in junction table.
       this.prisma.$executeRawUnsafe(
-        `UPDATE messages SET "conversationId" = $1::uuid WHERE "conversationId" = $2::uuid`,
+        `UPDATE conversation_messages SET conversation_id = $1::uuid WHERE conversation_id = $2::uuid`,
         input.primaryId,
         input.secondaryId,
       ),
@@ -94,14 +103,13 @@ export class ConversationMergeService {
         input.primaryId,
         input.secondaryId,
       ),
-      // Mark the secondary as archived + record the redirect target.
+      // Archive the secondary + record redirect.
       this.prisma.$executeRawUnsafe(
         `UPDATE conversations
-         SET state = 'ARCHIVED',
-             "metadataJson" = jsonb_set(COALESCE("metadataJson", '{}'::jsonb),
-                                        '{merge}',
-                                        $1::jsonb,
-                                        true)
+         SET status = 'ARCHIVED',
+             metadata_json = jsonb_set(COALESCE(metadata_json, '{}'::jsonb),
+                                       '{merge}', $1::jsonb, true),
+             updated_at = now()
          WHERE id = $2::uuid`,
         JSON.stringify({
           mergedIntoId: input.primaryId,
@@ -110,42 +118,33 @@ export class ConversationMergeService {
         }),
         input.secondaryId,
       ),
-      // Audit.
-      this.prisma.auditEvent.create({
-        data: {
-          tenantId: input.tenantId,
-          actorId: input.actorId,
-          actorKind: 'USER',
-          action: 'conversation.merge',
-          resourceType: 'Conversation',
-          resourceId: input.primaryId,
-          metadataJson: {
-            primaryId: input.primaryId,
-            secondaryId: input.secondaryId,
-          } as never,
-          rowHash: crypto
-            .createHash('sha256')
-            .update(`merge:${input.primaryId}:${input.secondaryId}`)
-            .digest('hex'),
-        } as never,
-      }),
+      // Audit row (non-chained hash; AuditService handles the chain for API-path events).
+      this.prisma.$executeRawUnsafe(
+        `INSERT INTO audit_events
+           (tenant_id, actor_kind, actor_id, action, resource_type, resource_id,
+            outcome, metadata_json, prev_hash, row_hash, occurred_at)
+         VALUES ($1,'USER',$2,'conversation.merge','Conversation',$3,
+                 'SUCCESS',$4::jsonb,NULL,$5,now())`,
+        input.tenantId,
+        input.actorId,
+        input.primaryId,
+        JSON.stringify({ primaryId: input.primaryId, secondaryId: input.secondaryId }),
+        rowHash,
+      ),
     ]);
 
-    const messageCount = await this.prisma.message.count({
-      where: { conversationId: input.primaryId },
-    });
+    const [{ count }] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
+      `SELECT COUNT(*) AS count FROM conversation_messages WHERE conversation_id = $1`,
+      input.primaryId,
+    );
     return {
-      primary: { id: input.primaryId, messageCount },
+      primary: { id: input.primaryId, messageCount: Number(count) },
       archived: { id: input.secondaryId, redirectsTo: input.primaryId },
     };
   }
 
   // ---------- Split ------------------------------------------------------
 
-  // Pull `messageIds` (in order) off `sourceId` and into a fresh
-  // conversation. Validates that every message id actually belongs to
-  // the source so an operator can't accidentally yank messages from a
-  // different thread.
   async split(input: {
     tenantId: string;
     projectId: string;
@@ -157,72 +156,91 @@ export class ConversationMergeService {
     if (input.messageIds.length === 0) {
       throw new BadRequestException('split requires at least one messageId');
     }
-    const source = await this.prisma.conversation.findFirst({
-      where: { id: input.sourceId, tenantId: input.tenantId, projectId: input.projectId },
-    });
+
+    const [source] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
+      `SELECT id, contact_id, channel, status, metadata_json FROM conversations
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1`,
+      input.sourceId, input.tenantId, input.projectId,
+    );
     if (!source) throw new NotFoundException('source conversation not found');
 
-    const messages = await this.prisma.message.findMany({
-      where: { id: { in: input.messageIds }, conversationId: input.sourceId },
-      select: { id: true, primaryChannel: source.primaryChannel ? undefined : undefined },
-    } as never);
-    if (messages.length !== input.messageIds.length) {
+    // Validate all message_ids belong to the source conversation.
+    const owned = await this.prisma.$queryRawUnsafe<{ message_id: string }[]>(
+      `SELECT message_id FROM conversation_messages
+       WHERE message_id = ANY($1::uuid[]) AND conversation_id = $2::uuid`,
+      input.messageIds,
+      input.sourceId,
+    );
+    if (owned.length !== input.messageIds.length) {
       throw new BadRequestException(
         'some messageIds do not belong to the source conversation',
       );
     }
 
     const newId = crypto.randomUUID();
+    const rowHash = crypto
+      .createHash('sha256')
+      .update(`split:${input.sourceId}:${newId}`)
+      .digest('hex');
+    const metaJson = JSON.stringify({
+      splitFrom: { sourceId: input.sourceId, splitAt: new Date().toISOString() },
+      ...(input.newName ? { name: input.newName } : {}),
+    });
+
     await this.prisma.$transaction([
-      this.prisma.conversation.create({
-        data: {
-          id: newId,
-          tenantId: input.tenantId,
-          projectId: input.projectId,
-          contactId: source.contactId,
-          primaryChannel: source.primaryChannel,
-          state: 'OPEN' as never,
-          metadataJson: {
-            splitFrom: { sourceId: input.sourceId, splitAt: new Date().toISOString() },
-            ...(input.newName ? { name: input.newName } : {}),
-          } as never,
-        } as never,
-      }),
+      // Create new conversation.
       this.prisma.$executeRawUnsafe(
-        `UPDATE messages SET "conversationId" = $1::uuid
-         WHERE id = ANY($2::uuid[]) AND "conversationId" = $3::uuid`,
+        `INSERT INTO conversations
+           (id, tenant_id, project_id, contact_id, channel, status, metadata_json)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, 'OPEN', $6::jsonb)`,
+        newId,
+        input.tenantId,
+        input.projectId,
+        source.contact_id,
+        source.channel,
+        metaJson,
+      ),
+      // Reassign messages in junction table.
+      this.prisma.$executeRawUnsafe(
+        `UPDATE conversation_messages
+         SET conversation_id = $1::uuid
+         WHERE message_id = ANY($2::uuid[]) AND conversation_id = $3::uuid`,
         newId,
         input.messageIds,
         input.sourceId,
       ),
-      this.prisma.auditEvent.create({
-        data: {
-          tenantId: input.tenantId,
-          actorId: input.actorId,
-          actorKind: 'USER',
-          action: 'conversation.split',
-          resourceType: 'Conversation',
-          resourceId: input.sourceId,
-          metadataJson: {
-            sourceId: input.sourceId,
-            newConversationId: newId,
-            messageCount: input.messageIds.length,
-          } as never,
-          rowHash: crypto
-            .createHash('sha256')
-            .update(`split:${input.sourceId}:${newId}`)
-            .digest('hex'),
-        } as never,
-      }),
+      // Audit row.
+      this.prisma.$executeRawUnsafe(
+        `INSERT INTO audit_events
+           (tenant_id, actor_kind, actor_id, action, resource_type, resource_id,
+            outcome, metadata_json, prev_hash, row_hash, occurred_at)
+         VALUES ($1,'USER',$2,'conversation.split','Conversation',$3,
+                 'SUCCESS',$4::jsonb,NULL,$5,now())`,
+        input.tenantId,
+        input.actorId,
+        input.sourceId,
+        JSON.stringify({
+          sourceId: input.sourceId,
+          newConversationId: newId,
+          messageCount: input.messageIds.length,
+        }),
+        rowHash,
+      ),
     ]);
 
-    const [primaryCount, newCount] = await Promise.all([
-      this.prisma.message.count({ where: { conversationId: input.sourceId } }),
-      this.prisma.message.count({ where: { conversationId: newId } }),
+    const [[primary], [newConv]] = await Promise.all([
+      this.prisma.$queryRawUnsafe<[{ count: string }]>(
+        `SELECT COUNT(*) AS count FROM conversation_messages WHERE conversation_id = $1`,
+        input.sourceId,
+      ),
+      this.prisma.$queryRawUnsafe<[{ count: string }]>(
+        `SELECT COUNT(*) AS count FROM conversation_messages WHERE conversation_id = $1`,
+        newId,
+      ),
     ]);
     return {
-      primary: { id: input.sourceId, messageCount: primaryCount },
-      newConversation: { id: newId, messageCount: newCount },
+      primary: { id: input.sourceId, messageCount: Number(primary!.count) },
+      newConversation: { id: newId, messageCount: Number(newConv!.count) },
     };
   }
 }

@@ -57,44 +57,52 @@ export class ConversationResolver {
     @Args('state', { type: () => ConversationStateGql, nullable: true }) state?: ConversationStateGql,
     @Args('limit', { type: () => Int, defaultValue: 50 }) limit = 50,
   ) {
-    const rows = await this.prisma.conversation.findMany({
-      where: { projectId, ...(state ? { state } : {}) },
-      orderBy: { updatedAt: 'desc' },
-      take: Math.min(Math.max(limit, 1), 200),
-      include: {
-        contact: {
-          select: { id: true, email: true, phoneE164: true, firstName: true, lastName: true },
-        },
-        _count: { select: { messages: true } },
-      },
-    });
-    return rows.map((r) => ({
-      ...r,
-      messageCount: r._count.messages,
-      contact: r.contact ?? null,
-    }));
+    // `state` in the GraphQL surface maps to the `status` column. The
+    // conversations table uses status (OPEN/PENDING/SNOOZED/RESOLVED/ARCHIVED).
+    const params: unknown[] = [projectId, Math.min(Math.max(limit, 1), 200)];
+    let statusClause = '';
+    if (state) { params.push(state); statusClause = ` AND c.status = $${params.length}`; }
+    return this.prisma.$queryRawUnsafe(
+      `SELECT c.*,
+              (SELECT COUNT(*)::int FROM conversation_messages cm WHERE cm.conversation_id = c.id) AS "messageCount",
+              CASE WHEN ct.id IS NOT NULL THEN jsonb_build_object(
+                'id', ct.id, 'email', ct.email, 'phoneE164', ct.phone_e164,
+                'firstName', ct.first_name, 'lastName', ct.last_name
+              ) ELSE NULL END AS contact
+       FROM conversations c
+       LEFT JOIN contacts ct ON ct.id = c.contact_id
+       WHERE c.project_id = $1::uuid${statusClause}
+       ORDER BY c.updated_at DESC
+       LIMIT $2`,
+      ...params,
+    );
   }
 
   @Query(() => ConversationDetailGql, { nullable: true })
   async conversation(@Args('id') id: string) {
-    const conv = await this.prisma.conversation.findUnique({
-      where: { id },
-      include: {
-        contact: {
-          select: { id: true, email: true, phoneE164: true, firstName: true, lastName: true },
-        },
-        _count: { select: { messages: true } },
-      },
-    });
+    const convs = await this.prisma.$queryRawUnsafe<Record<string, unknown>[]>(
+      `SELECT c.*,
+              (SELECT COUNT(*)::int FROM conversation_messages cm WHERE cm.conversation_id = c.id) AS "messageCount",
+              CASE WHEN ct.id IS NOT NULL THEN jsonb_build_object(
+                'id', ct.id, 'email', ct.email, 'phoneE164', ct.phone_e164,
+                'firstName', ct.first_name, 'lastName', ct.last_name
+              ) ELSE NULL END AS contact
+       FROM conversations c
+       LEFT JOIN contacts ct ON ct.id = c.contact_id
+       WHERE c.id = $1::uuid LIMIT 1`,
+      id,
+    );
+    const conv = convs[0];
     if (!conv) return null;
-    const messages = await this.prisma.message.findMany({
-      where: { conversationId: id },
-      orderBy: { createdAt: 'asc' },
-      take: 200,
-    });
-    return {
-      conversation: { ...conv, messageCount: conv._count.messages, contact: conv.contact ?? null },
-      messages,
-    };
+    const messages = await this.prisma.$queryRawUnsafe(
+      `SELECT m.*
+       FROM conversation_messages cm
+       JOIN messages m ON m.id = cm.message_id
+       WHERE cm.conversation_id = $1::uuid
+       ORDER BY m.created_at ASC
+       LIMIT 200`,
+      id,
+    );
+    return { conversation: conv, messages };
   }
 }

@@ -21,10 +21,10 @@ import { PrismaService } from '../common/prisma.service.js';
 export interface TranslateInput {
   tenantId: string;
   templateId: string;
-  sourceVersionId: string;          // which version to translate
-  targetLocales: string[];          // BCP-47 (e.g., "es-ES", "fr-FR")
+  sourceVersionId: string;
+  targetLocales: string[];
   glossaryTerms?: { source: string; translation: string }[];
-  preserveVariables?: boolean;      // default true
+  preserveVariables?: boolean;
 }
 
 export interface TranslatedDraft {
@@ -36,6 +36,12 @@ export interface TranslatedDraft {
   pushBody: string | null;
   modelKey: string;
   warnings: string[];
+}
+
+interface VersionRow {
+  id: string;
+  variants_json: unknown;
+  locales_json: unknown;
 }
 
 const SUPPORTED_LOCALES = new Set([
@@ -58,65 +64,80 @@ export class TemplateTranslationService {
       throw new BadRequestException(`unsupported locales: ${unknown.join(', ')}`);
     }
 
-    const source = await this.prisma.templateVersion.findFirst({
-      where: { id: input.sourceVersionId, template: { id: input.templateId, tenantId: input.tenantId } },
-      include: { template: { select: { locale: true, channel: true } } },
-    });
+    const [source] = await this.prisma.$queryRawUnsafe<VersionRow[]>(
+      `SELECT tv.id, tv.variants_json, tv.locales_json
+       FROM template_versions tv
+       JOIN message_templates mt ON mt.id = tv.template_id
+       WHERE tv.id = $1 AND mt.id = $2 AND mt.tenant_id = $3 AND mt.deleted_at IS NULL
+       LIMIT 1`,
+      input.sourceVersionId,
+      input.templateId,
+      input.tenantId,
+    );
     if (!source) throw new NotFoundException('source version not found');
+
+    // Extract translatable fields from the first channel variant in variants_json.
+    // variants_json is keyed by channel (e.g. "EMAIL", "SMS") and each value
+    // holds the channel-specific copy fields.
+    const variantsMap = (source.variants_json ?? {}) as Record<string, Record<string, unknown>>;
+    const [firstChannel] = Object.keys(variantsMap);
+    const firstVariant: Record<string, unknown> = firstChannel ? (variantsMap[firstChannel] ?? {}) : {};
 
     const drafts: TranslatedDraft[] = [];
     for (const locale of input.targetLocales) {
       const translated = await this.callAiPlane({
         locale,
-        sourceLocale: source.template.locale ?? 'en',
-        channel: source.template.channel ?? 'UNKNOWN',
-        subject: source.subject ?? null,
-        bodyText: source.bodyText ?? null,
-        bodyHtml: source.bodyHtml ?? null,
-        pushTitle: source.pushTitle ?? null,
-        pushBody: source.pushBody ?? null,
+        sourceLocale: 'en',
+        channel: firstChannel ?? 'UNKNOWN',
+        subject: (firstVariant.subject as string | null) ?? null,
+        bodyText: (firstVariant.bodyText as string | null) ?? null,
+        bodyHtml: (firstVariant.bodyHtml as string | null) ?? null,
+        pushTitle: (firstVariant.pushTitle as string | null) ?? null,
+        pushBody: (firstVariant.pushBody as string | null) ?? null,
         glossaryTerms: input.glossaryTerms ?? [],
       });
 
-      const sourceVars = collectVariables(source);
+      const sourceVars = collectVariablesFromJson(source.variants_json);
       const warnings = comparePlaceholders(sourceVars, translated);
       drafts.push({ locale, ...translated, warnings });
     }
 
-    // Persist as draft versions on the same template — `locale` field
-    // distinguishes them. Reviewer flips to `active=true` after QA.
+    // Persist as draft versions on the same template — locales_json stores
+    // the locale-specific overrides keyed by BCP-47 tag.
     for (const d of drafts) {
-      await this.prisma.templateVersion.create({
-        data: {
-          templateId: input.templateId,
-          locale: d.locale,
-          subject: d.subject,
-          bodyText: d.bodyText,
-          bodyHtml: d.bodyHtml,
-          pushTitle: d.pushTitle,
-          pushBody: d.pushBody,
-          status: 'DRAFT',
-          metadataJson: {
-            translatedFromVersionId: input.sourceVersionId,
-            modelKey: d.modelKey,
-            warnings: d.warnings,
-          } as Record<string, unknown>,
-        } as never,
-      }).catch(() => {
-        // Non-fatal: if the schema differs slightly in dev, skip the
-        // persist — caller still gets the draft in the response and can
-        // copy/paste into the editor.
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO template_versions
+           (template_id, version, status, variants_json, locales_json)
+         VALUES
+           ($1,
+            (SELECT COALESCE(MAX(version), 0) + 1 FROM template_versions WHERE template_id = $1),
+            'DRAFT',
+            $2::jsonb,
+            $3::jsonb)`,
+        input.templateId,
+        JSON.stringify(source.variants_json ?? {}),
+        JSON.stringify({
+          [d.locale]: {
+            subject: d.subject,
+            bodyText: d.bodyText,
+            bodyHtml: d.bodyHtml,
+            pushTitle: d.pushTitle,
+            pushBody: d.pushBody,
+            _meta: {
+              translatedFromVersionId: input.sourceVersionId,
+              modelKey: d.modelKey,
+              warnings: d.warnings,
+            },
+          },
+        }),
+      ).catch(() => {
+        // Non-fatal: caller still gets the draft in the response.
       });
     }
 
     return { drafts };
   }
 
-  // The AI plane endpoint takes the entire payload + a glossary and
-  // returns translated fields. The plane is responsible for the prompt
-  // (preserve placeholders, retain HTML structure, follow the glossary).
-  // We add a fallback so the dashboard renders even if the plane is
-  // unreachable — it returns the source verbatim with a warning.
   private async callAiPlane(input: {
     locale: string;
     sourceLocale: string;
@@ -152,45 +173,26 @@ export class TemplateTranslationService {
 
 // ---------- Helpers --------------------------------------------------------
 
-interface RenderableFields {
-  subject?: string | null;
-  bodyText?: string | null;
-  bodyHtml?: string | null;
-  pushTitle?: string | null;
-  pushBody?: string | null;
-}
-
-function collectVariables(v: RenderableFields): Set<string> {
-  const out = new Set<string>();
+function collectVariablesFromJson(json: unknown): Set<string> {
+  const str = JSON.stringify(json ?? {});
   const re = /\{\{\s*([a-zA-Z_][a-zA-Z0-9_.]*)\s*\}\}/g;
-  for (const field of [v.subject, v.bodyText, v.bodyHtml, v.pushTitle, v.pushBody]) {
-    if (!field) continue;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(field)) !== null) {
-      out.add(m[1]);
-    }
-  }
+  const out = new Set<string>();
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(str)) !== null) out.add(m[1]!);
   return out;
 }
 
-// Returns a list of warnings (added/missing variables in the
-// translation) so the dashboard shows the operator before they
-// publish. Empty list = clean.
 function comparePlaceholders(
   source: Set<string>,
   translated: Omit<TranslatedDraft, 'locale' | 'warnings'>,
 ): string[] {
-  const target = collectVariables(translated);
+  const target = collectVariablesFromJson(translated);
   const warnings: string[] = [];
   for (const s of source) {
-    if (!target.has(s)) {
-      warnings.push(`source variable "${s}" missing from translation`);
-    }
+    if (!target.has(s)) warnings.push(`source variable "${s}" missing from translation`);
   }
   for (const t of target) {
-    if (!source.has(t)) {
-      warnings.push(`translation introduced unknown variable "${t}"`);
-    }
+    if (!source.has(t)) warnings.push(`translation introduced unknown variable "${t}"`);
   }
   return warnings;
 }

@@ -4,16 +4,12 @@
 // We treat the operator as the requester. The end-user proves identity to
 // the operator out-of-band; this service trusts the operator's call.
 //
-// The contracts:
-//
-//   • EXPORT  — assemble every record about the subject across tables and
-//                package a JSON bundle. Bundles are written to S3 and a
-//                signed URL is returned (15 min TTL by default).
-//   • DELETE  — purge the subject from every table that holds PII; leave
-//                an audit-only stub on the DSR row itself.
-//   • RECTIFY — apply a partial update to the Contact row (and to any
-//                in-flight Message rows that haven't been dispatched yet).
-//   • RESTRICT/OBJECT — flag the contact so dispatchers refuse new sends.
+//   • EXPORT  — assemble every record about the subject and package a JSON
+//                bundle. Bundles are written to disk/S3 and a URL is returned.
+//   • DELETE  — purge PII from contacts + messages + suppression; leave an
+//                audit-only stub on the DSR row.
+//   • RECTIFY — partial UPDATE on the Contact row.
+//   • RESTRICT/OBJECT — mark contact unsubscribed + insert suppression_entries.
 
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
@@ -54,6 +50,21 @@ export interface DsrRow {
   rejectionReason: string | null;
 }
 
+type RawDsrRow = {
+  id: string;
+  tenant_id: string;
+  project_id: string | null;
+  kind: Kind;
+  subject_id: string;
+  subject_kind: SubjectKind;
+  status: DsrRow['status'];
+  bundle_url: string | null;
+  summary_json: Record<string, number> | null;
+  created_at: Date;
+  completed_at: Date | null;
+  rejection_reason: string | null;
+};
+
 @Injectable()
 export class DsrService {
   constructor(private readonly prisma: PrismaService) {}
@@ -63,7 +74,7 @@ export class DsrService {
     await this.prisma.$executeRawUnsafe(
       `INSERT INTO dsr_requests
         (id, tenant_id, project_id, kind, subject_id, subject_kind, requested_by, status)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7::uuid, 'PENDING')`,
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7::uuid,'PENDING')`,
       id,
       input.tenantId,
       input.projectId ?? null,
@@ -73,13 +84,12 @@ export class DsrService {
       input.requestedBy,
     );
 
-    // Run the request synchronously for now. Production would enqueue
-    // onto a long-running worker (DELETE on a 50M-row tenant takes
-    // minutes), but the API shape stays the same.
     try {
       const summary = await this.execute(input);
       const bundleUrl =
-        input.kind === 'EXPORT' ? await this.persistBundle(id, input.tenantId, summary.bundle ?? {}) : null;
+        input.kind === 'EXPORT'
+          ? await this.persistBundle(id, input.tenantId, summary.bundle ?? {})
+          : null;
       await this.prisma.$executeRawUnsafe(
         `UPDATE dsr_requests
          SET status = 'COMPLETED',
@@ -107,51 +117,26 @@ export class DsrService {
 
   async list(tenantId: string, opts: { status?: string; limit?: number } = {}): Promise<DsrRow[]> {
     const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
-    type Row = {
-      id: string;
-      tenant_id: string;
-      project_id: string | null;
-      kind: Kind;
-      subject_id: string;
-      subject_kind: SubjectKind;
-      status: DsrRow['status'];
-      bundle_url: string | null;
-      summary_json: Record<string, number> | null;
-      created_at: Date;
-      completed_at: Date | null;
-      rejection_reason: string | null;
-    };
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+    const params: unknown[] = [tenantId, limit];
+    let statusFilter = '';
+    if (opts.status) {
+      params.push(opts.status);
+      statusFilter = `AND status = $${params.length}`;
+    }
+    const rows = await this.prisma.$queryRawUnsafe<RawDsrRow[]>(
       `SELECT id, tenant_id, project_id, kind, subject_id, subject_kind, status,
               bundle_url, summary_json, created_at, completed_at, rejection_reason
        FROM dsr_requests
-       WHERE tenant_id = $1::uuid
-         ${opts.status ? `AND status = $3` : ''}
+       WHERE tenant_id = $1::uuid ${statusFilter}
        ORDER BY created_at DESC
        LIMIT $2`,
-      tenantId,
-      limit,
-      ...(opts.status ? [opts.status] : []),
+      ...params,
     );
     return rows.map(this.toRow);
   }
 
   async get(tenantId: string, id: string): Promise<DsrRow> {
-    type Row = {
-      id: string;
-      tenant_id: string;
-      project_id: string | null;
-      kind: Kind;
-      subject_id: string;
-      subject_kind: SubjectKind;
-      status: DsrRow['status'];
-      bundle_url: string | null;
-      summary_json: Record<string, number> | null;
-      created_at: Date;
-      completed_at: Date | null;
-      rejection_reason: string | null;
-    };
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+    const [row] = await this.prisma.$queryRawUnsafe<RawDsrRow[]>(
       `SELECT id, tenant_id, project_id, kind, subject_id, subject_kind, status,
               bundle_url, summary_json, created_at, completed_at, rejection_reason
        FROM dsr_requests
@@ -160,154 +145,168 @@ export class DsrService {
       tenantId,
       id,
     );
-    if (!rows[0]) throw new NotFoundException('DSR request not found');
-    return this.toRow(rows[0]);
+    if (!row) throw new NotFoundException('DSR request not found');
+    return this.toRow(row);
   }
 
-  // ---------- Execution -----------------------------------------------------
+  // ---------- Execution ---------------------------------------------------
 
   private async execute(
     input: DsrCreateInput,
   ): Promise<{ counts: Record<string, number>; bundle?: Record<string, unknown> }> {
-    const where = this.buildContactWhere(input);
+    const { sql: cWhere, params: cParams } = this.contactWhereSql(input);
+    const { sql: mWhere, params: mParams } = this.messageWhereSql(input);
 
     if (input.kind === 'EXPORT') {
-      const contacts = await this.prisma.contact.findMany({ where });
-      const messages = await this.prisma.message.findMany({
-        where: this.buildMessageWhere(input),
-        take: 5000,
-        orderBy: { createdAt: 'desc' },
-      });
-      const suppressionEntries = await this.prisma.suppressionEntry.findMany({
-        where: { tenantId: input.tenantId, identifier: input.subjectId },
-      });
-
+      const [contacts, messages, suppression] = await Promise.all([
+        this.prisma.$queryRawUnsafe<unknown[]>(
+          `SELECT * FROM contacts WHERE ${cWhere}`,
+          ...cParams,
+        ),
+        this.prisma.$queryRawUnsafe<unknown[]>(
+          `SELECT * FROM messages WHERE ${mWhere} ORDER BY created_at DESC LIMIT 5000`,
+          ...mParams,
+        ),
+        this.prisma.$queryRawUnsafe<unknown[]>(
+          `SELECT * FROM suppression_entries
+           WHERE tenant_id = $1 AND lower(identifier) = lower($2) AND removed_at IS NULL`,
+          input.tenantId,
+          input.subjectId,
+        ),
+      ]);
       return {
-        counts: {
-          contacts: contacts.length,
-          messages: messages.length,
-          suppression: suppressionEntries.length,
-        },
+        counts: { contacts: contacts.length, messages: messages.length, suppression: suppression.length },
         bundle: {
           generatedAt: new Date().toISOString(),
           subject: { kind: input.subjectKind, id: input.subjectId },
           contacts,
           messages,
-          suppressionEntries,
+          suppression,
         },
       };
     }
 
     if (input.kind === 'DELETE') {
-      const contacts = await this.prisma.contact.findMany({ where, select: { id: true } });
-      const contactIds = contacts.map((c) => c.id);
       const counts: Record<string, number> = {};
 
-      counts.messages = await this.prisma.message
-        .updateMany({
-          where: this.buildMessageWhere(input),
-          data: {
-            payloadJson: { redacted: true, redactedAt: new Date().toISOString() },
-            renderedJson: { redacted: true } as never,
-            toIdentifier: null,
-            fromIdentifier: null,
-            bodyDigest: null,
-            bodyEncryptedRef: null,
-          },
-        })
-        .then((r) => r.count);
+      // Redact message PII before deleting contacts (FK constraint).
+      const [msgResult] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
+        `WITH updated AS (
+           UPDATE messages
+           SET payload_json    = '{"redacted":true}'::jsonb,
+               rendered_json   = '{"redacted":true}'::jsonb,
+               to_identifier   = NULL,
+               from_identifier = NULL,
+               updated_at      = now()
+           WHERE ${mWhere}
+           RETURNING id
+         ) SELECT COUNT(*) AS count FROM updated`,
+        ...mParams,
+      );
+      counts.messages = Number(msgResult.count);
 
-      if (contactIds.length > 0) {
-        counts.contacts = await this.prisma.contact
-          .deleteMany({ where: { id: { in: contactIds } } })
-          .then((r) => r.count);
-      } else {
-        counts.contacts = 0;
-      }
+      const [contactResult] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
+        `WITH deleted AS (
+           DELETE FROM contacts WHERE ${cWhere} RETURNING id
+         ) SELECT COUNT(*) AS count FROM deleted`,
+        ...cParams,
+      );
+      counts.contacts = Number(contactResult.count);
 
-      counts.suppression = await this.prisma.suppressionEntry
-        .deleteMany({ where: { tenantId: input.tenantId, identifier: input.subjectId } })
-        .then((r) => r.count);
+      const [supResult] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
+        `WITH deleted AS (
+           DELETE FROM suppression_entries
+           WHERE tenant_id = $1 AND lower(identifier) = lower($2)
+           RETURNING id
+         ) SELECT COUNT(*) AS count FROM deleted`,
+        input.tenantId,
+        input.subjectId,
+      );
+      counts.suppression = Number(supResult.count);
 
       return { counts };
     }
 
     if (input.kind === 'RECTIFY') {
-      if (!input.rectifyPatch) {
-        throw new BadRequestException('rectifyPatch is required for RECTIFY');
-      }
-      const counts: Record<string, number> = {};
-      counts.contacts = await this.prisma.contact
-        .updateMany({ where, data: input.rectifyPatch })
-        .then((r) => r.count);
-      return { counts };
+      if (!input.rectifyPatch) throw new BadRequestException('rectifyPatch is required for RECTIFY');
+      const p = input.rectifyPatch;
+      const sets: string[] = ['updated_at = now()'];
+      const params: unknown[] = [...cParams];
+      const push = (col: string, val: unknown) => { params.push(val); sets.push(`${col} = $${params.length}`); };
+      if (p.firstName !== undefined) push('first_name', p.firstName);
+      if (p.lastName !== undefined) push('last_name', p.lastName);
+      if (p.email !== undefined) push('email', p.email);
+      if (p.phoneE164 !== undefined) push('phone_e164', p.phoneE164);
+      if (p.locale !== undefined) push('locale', p.locale);
+      if (p.timezone !== undefined) push('timezone', p.timezone);
+
+      const [result] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
+        `WITH updated AS (
+           UPDATE contacts SET ${sets.join(',')} WHERE ${cWhere} RETURNING id
+         ) SELECT COUNT(*) AS count FROM updated`,
+        ...params,
+      );
+      return { counts: { contacts: Number(result.count) } };
     }
 
     if (input.kind === 'RESTRICT' || input.kind === 'OBJECT') {
-      const counts: Record<string, number> = {};
-      counts.contacts = await this.prisma.contact
-        .updateMany({
-          where,
-          data: {
-            consentEmail: false,
-            consentSms: false,
-            consentWhatsapp: false,
-            consentPush: false,
-            consentVoice: false,
-            optOutReason: input.kind,
-          },
-        })
-        .then((r) => r.count);
+      const [result] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
+        `WITH updated AS (
+           UPDATE contacts
+           SET unsubscribed = TRUE,
+               unsubscribed_at = COALESCE(unsubscribed_at, now()),
+               attributes = attributes || $${cParams.length + 1}::jsonb,
+               updated_at = now()
+           WHERE ${cWhere}
+           RETURNING id
+         ) SELECT COUNT(*) AS count FROM updated`,
+        ...cParams,
+        JSON.stringify({ optOutReason: input.kind }),
+      );
 
-      // Insert a suppression entry per channel so dispatchers refuse new sends.
+      // Upsert a suppression entry per channel so dispatchers refuse new sends.
+      const projectId = input.projectId ?? input.tenantId; // fallback for tenant-wide DSR
       const channels = ['EMAIL', 'SMS', 'WHATSAPP', 'PUSH', 'VOICE'] as const;
       for (const channel of channels) {
-        await this.prisma.suppressionEntry
-          .upsert({
-            where: {
-              projectId_channel_identifier: {
-                projectId: input.projectId ?? '',
-                channel: channel as never,
-                identifier: input.subjectId,
-              },
-            },
-            create: {
-              tenantId: input.tenantId,
-              projectId: input.projectId ?? '',
-              channel: channel as never,
-              identifier: input.subjectId,
-              reason: 'COMPLIANCE',
-              metadataJson: { reason: input.kind, source: 'DSR' },
-            },
-            update: { reason: 'COMPLIANCE' },
-          })
-          .catch(() => {
-            // If projectId is null (tenant-wide DSR), skip suppression — dispatcher
-            // already enforces the contact-level opt-out we just wrote.
-          });
+        await this.prisma.$executeRawUnsafe(
+          `INSERT INTO suppression_entries
+             (tenant_id, project_id, channel, identifier, reason, source)
+           VALUES ($1,$2,$3,$4,'COMPLIANCE','DSR')
+           ON CONFLICT (tenant_id, project_id, channel, lower(identifier))
+             WHERE removed_at IS NULL
+           DO UPDATE SET reason = EXCLUDED.reason`,
+          input.tenantId,
+          projectId,
+          channel,
+          input.subjectId,
+        ).catch(() => {
+          // swallow — suppression is best-effort when project_id is null
+        });
       }
-      return { counts };
+      return { counts: { contacts: Number(result.count) } };
     }
 
     throw new BadRequestException(`unknown DSR kind: ${input.kind}`);
   }
 
-  private buildContactWhere(input: DsrCreateInput) {
-    const base: Record<string, unknown> = { tenantId: input.tenantId };
-    if (input.projectId) base.projectId = input.projectId;
-    if (input.subjectKind === 'EMAIL') base.email = input.subjectId;
-    if (input.subjectKind === 'PHONE') base.phoneE164 = input.subjectId;
-    if (input.subjectKind === 'EXTERNAL_ID') base.externalId = input.subjectId;
-    return base as never;
+  // ---------- SQL WHERE builders ------------------------------------------
+
+  private contactWhereSql(input: DsrCreateInput): { sql: string; params: unknown[] } {
+    const params: unknown[] = [input.tenantId];
+    const parts = ['tenant_id = $1'];
+    if (input.projectId) { params.push(input.projectId); parts.push(`project_id = $${params.length}`); }
+    const col = input.subjectKind === 'EMAIL' ? 'email'
+      : input.subjectKind === 'PHONE' ? 'phone_e164' : 'external_id';
+    params.push(input.subjectId);
+    parts.push(`${col} = $${params.length}`);
+    return { sql: parts.join(' AND '), params };
   }
 
-  private buildMessageWhere(input: DsrCreateInput) {
-    const base: Record<string, unknown> = {
-      tenantId: input.tenantId,
-      toIdentifier: input.subjectId,
-    };
-    if (input.projectId) base.projectId = input.projectId;
-    return base as never;
+  private messageWhereSql(input: DsrCreateInput): { sql: string; params: unknown[] } {
+    const params: unknown[] = [input.tenantId, input.subjectId];
+    const parts = ['tenant_id = $1', 'to_identifier = $2'];
+    if (input.projectId) { params.push(input.projectId); parts.push(`project_id = $${params.length}`); }
+    return { sql: parts.join(' AND '), params };
   }
 
   private async persistBundle(
@@ -315,9 +314,6 @@ export class DsrService {
     tenantId: string,
     bundle: Record<string, unknown>,
   ): Promise<string> {
-    // Real implementation: presigned PUT to S3 + return GET URL. For dev we
-    // write the JSON to a /tmp path that the dashboard can fetch via the
-    // download endpoint on this controller.
     const fs = await import('node:fs/promises');
     const path = await import('node:path');
     const dir = process.env.DSR_BUNDLE_DIR ?? '/tmp/com0-dsr';
@@ -327,20 +323,7 @@ export class DsrService {
     return `file://${file}`;
   }
 
-  private toRow(r: {
-    id: string;
-    tenant_id: string;
-    project_id: string | null;
-    kind: Kind;
-    subject_id: string;
-    subject_kind: SubjectKind;
-    status: DsrRow['status'];
-    bundle_url: string | null;
-    summary_json: Record<string, number> | null;
-    created_at: Date;
-    completed_at: Date | null;
-    rejection_reason: string | null;
-  }): DsrRow {
+  private toRow(r: RawDsrRow): DsrRow {
     return {
       id: r.id,
       tenantId: r.tenant_id,

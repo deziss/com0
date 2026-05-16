@@ -75,31 +75,32 @@ export class KnowledgeController {
     @Param('projectId') projectId: string,
     @Body() dto: CreateKBDto,
   ) {
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, tenantId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!project) throw new BadRequestException('project not found in tenant');
-    return this.prisma.knowledgeBase.create({
-      data: {
-        tenantId,
-        projectId,
-        name: dto.name,
-        description: dto.description,
-        embedModel: dto.embedModel ?? 'bge-large-en-v1.5',
-        embedDims: dto.embedDims ?? 1024,
-        vectorStore: dto.vectorStore ?? 'qdrant',
-        status: 'PROVISIONING',
-      },
-    });
+    const projRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM projects WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL LIMIT 1`,
+      projectId, tenantId,
+    );
+    if (!projRows[0]) throw new BadRequestException('project not found in tenant');
+    const rows = await this.prisma.$queryRawUnsafe(
+      `INSERT INTO knowledge_bases
+         (tenant_id, project_id, name, description, embed_model, embed_dims, vector_store, status)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, 'PROVISIONING')
+       RETURNING *`,
+      tenantId, projectId, dto.name, dto.description ?? null,
+      dto.embedModel ?? 'bge-large-en-v1.5',
+      dto.embedDims ?? 1024,
+      dto.vectorStore ?? 'qdrant',
+    );
+    return (rows as unknown[])[0];
   }
 
   @Get()
   list(@Param('tenantId') tenantId: string, @Param('projectId') projectId: string) {
-    return this.prisma.knowledgeBase.findMany({
-      where: { tenantId, projectId },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM knowledge_bases
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+       ORDER BY created_at DESC`,
+      tenantId, projectId,
+    );
   }
 
   @Get(':id')
@@ -108,14 +109,19 @@ export class KnowledgeController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const kb = await this.prisma.knowledgeBase.findFirst({
-      where: { id, tenantId, projectId },
-      include: {
-        documents: { orderBy: { createdAt: 'desc' }, take: 100 },
-      },
-    });
-    if (!kb) throw new BadRequestException('knowledge base not found');
-    return kb;
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT kb.*, COALESCE(
+         (SELECT jsonb_agg(to_jsonb(d) ORDER BY d.created_at DESC)
+          FROM (SELECT * FROM knowledge_documents
+                WHERE knowledge_base_id = kb.id
+                ORDER BY created_at DESC LIMIT 100) d), '[]'::jsonb
+       ) AS documents
+       FROM knowledge_bases kb
+       WHERE kb.id = $1::uuid AND kb.tenant_id = $2::uuid AND kb.project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('knowledge base not found');
+    return rows[0];
   }
 
   @Post(':id/documents')
@@ -131,29 +137,28 @@ export class KnowledgeController {
     @Param('id') id: string,
     @Body() dto: IngestDocumentDto,
   ) {
-    const kb = await this.prisma.knowledgeBase.findFirst({
-      where: { id, tenantId, projectId },
-    });
-    if (!kb) throw new BadRequestException('knowledge base not found');
+    const kbRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM knowledge_bases
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!kbRows[0]) throw new BadRequestException('knowledge base not found');
     if (!dto.uri && !dto.text) {
       throw new BadRequestException('either uri or text is required');
     }
-    const doc = await this.prisma.knowledgeDocument.create({
-      data: {
-        knowledgeBaseId: kb.id,
-        source: dto.source,
-        title: dto.title,
-        uri: dto.uri,
-        contentType: dto.contentType ?? (dto.text ? 'text/plain' : null),
-        byteSize: dto.text ? Buffer.byteLength(dto.text, 'utf8') : null,
-        ingestStatus: 'PENDING',
-        metadataJson: (dto.metadata ?? undefined) as any,
-      },
-    });
+    const docRows = await this.prisma.$queryRawUnsafe(
+      `INSERT INTO knowledge_documents
+         (knowledge_base_id, source, title, uri, content_type, byte_size, ingest_status, metadata_json)
+       VALUES ($1::uuid, $2, $3, $4, $5, $6, 'PENDING', $7::jsonb)
+       RETURNING *`,
+      kbRows[0].id, dto.source, dto.title, dto.uri ?? null,
+      dto.contentType ?? (dto.text ? 'text/plain' : null),
+      dto.text ? Buffer.byteLength(dto.text, 'utf8') : null,
+      dto.metadata ? JSON.stringify(dto.metadata) : null,
+    );
     // Production enqueues to RabbitMQ `com0.kb.ingest`; AI plane consumes,
     // chunks, embeds, writes vectors to Qdrant, flips ingestStatus = READY.
-    // For the scaffold we just leave the row PENDING.
-    return doc;
+    return (docRows as unknown[])[0];
   }
 
   @Delete(':id/documents/:docId')
@@ -168,14 +173,16 @@ export class KnowledgeController {
     @Param('id') id: string,
     @Param('docId') docId: string,
   ) {
-    const kb = await this.prisma.knowledgeBase.findFirst({
-      where: { id, tenantId, projectId },
-      select: { id: true },
-    });
-    if (!kb) throw new BadRequestException('knowledge base not found');
-    await this.prisma.knowledgeDocument.deleteMany({
-      where: { id: docId, knowledgeBaseId: kb.id },
-    });
+    const kbRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM knowledge_bases
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!kbRows[0]) throw new BadRequestException('knowledge base not found');
+    await this.prisma.$executeRawUnsafe(
+      `DELETE FROM knowledge_documents WHERE id = $1::uuid AND knowledge_base_id = $2::uuid`,
+      docId, kbRows[0].id,
+    );
   }
 
   @Delete(':id')
@@ -186,12 +193,17 @@ export class KnowledgeController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const kb = await this.prisma.knowledgeBase.findFirst({
-      where: { id, tenantId, projectId },
-    });
-    if (!kb) throw new BadRequestException('knowledge base not found');
-    // Cascade deletes all KnowledgeDocument rows; the AI plane has its own
-    // cleanup hook that drops the Qdrant collection.
-    await this.prisma.knowledgeBase.delete({ where: { id } });
+    const kbRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM knowledge_bases
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!kbRows[0]) throw new BadRequestException('knowledge base not found');
+    // Cascade deletes all knowledge_documents rows via FK; the AI plane has
+    // its own cleanup hook that drops the Qdrant collection.
+    await this.prisma.$executeRawUnsafe(
+      `DELETE FROM knowledge_bases WHERE id = $1::uuid`,
+      id,
+    );
   }
 }

@@ -72,47 +72,51 @@ export class DnsRecordsService {
     const selector = `com0-${shortHash(input.domain)}`;
     const { publicKey, privateKey } = generateRsaKeyPair();
 
-    const sender = await this.prisma.senderIdentity.create({
-      data: {
-        tenantId: input.tenantId,
-        projectId: input.projectId,
-        channel: 'EMAIL',
-        kind: 'EMAIL_DOMAIN',
-        identifier: input.domain.toLowerCase(),
-        status: 'PENDING',
-        lifecycleJson: {
-          dkimSelector: selector,
-          dkimPublicKey: publicKey,
-          // Private key wrapped through the secrets service in
-          // production. For dev we hold it directly so the local
-          // signer works without a KMS round-trip.
-          dkimPrivateKey: privateKey,
-          checks: {},
-        },
-      },
-    });
-    return this.state(input.tenantId, input.projectId, sender.id);
+    const [sender] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `INSERT INTO sender_identities
+         (tenant_id, project_id, kind, display_name, address, status, config_json)
+       VALUES ($1::uuid, $2::uuid, 'EMAIL_DOMAIN', $3, $3, 'PENDING', $4::jsonb)
+       RETURNING id`,
+      input.tenantId,
+      input.projectId,
+      input.domain.toLowerCase(),
+      JSON.stringify({
+        dkimSelector: selector,
+        dkimPublicKey: publicKey,
+        // Private key wrapped through the secrets service in
+        // production. For dev we hold it directly so the local
+        // signer works without a KMS round-trip.
+        dkimPrivateKey: privateKey,
+        checks: {},
+      }),
+    );
+    return this.state(input.tenantId, input.projectId, sender!.id);
   }
 
   // Read the live DNS-verifier state and render it for the dashboard.
   // We do not perform DNS lookups here — that's the verifier's job. We
   // simply project the verifier's results.
   async state(tenantId: string, projectId: string, senderId: string): Promise<SenderDnsState> {
-    const sender = await this.prisma.senderIdentity.findFirst({
-      where: { id: senderId, tenantId, projectId, channel: 'EMAIL' },
-    });
+    type Row = { id: string; kind: string; address: string; status: string; config_json: unknown };
+    const [sender] = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT id, kind, address, status, config_json
+       FROM sender_identities
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
+         AND kind LIKE 'EMAIL%' LIMIT 1`,
+      senderId, tenantId, projectId,
+    );
     if (!sender) throw new NotFoundException('sender not found');
     if (sender.kind !== 'EMAIL_DOMAIN') {
       throw new BadRequestException('DNS records only apply to email-domain senders');
     }
-    const lifecycle = (sender.lifecycleJson ?? {}) as Record<string, unknown>;
+    const lifecycle = (sender.config_json ?? {}) as Record<string, unknown>;
     const selector = String(lifecycle.dkimSelector ?? '');
     const publicKey = String(lifecycle.dkimPublicKey ?? '');
     const checks = (lifecycle.checks ?? {}) as Record<
       string,
       { ok?: boolean; reason?: string; checkedAt?: string }
     >;
-    const domain = sender.identifier;
+    const domain = sender.address;
 
     const dkim: DnsRecord = {
       type: 'TXT',
@@ -164,7 +168,7 @@ export class DnsRecordsService {
 
     return {
       senderId: sender.id,
-      identifier: sender.identifier,
+      identifier: sender.address,
       selector,
       status: sender.status,
       dkim,
@@ -179,17 +183,20 @@ export class DnsRecordsService {
   // calls this when the operator clicks "Re-check now" so they see the
   // result without waiting up to 60 seconds.
   async forceCheck(tenantId: string, projectId: string, senderId: string): Promise<SenderDnsState> {
-    const sender = await this.prisma.senderIdentity.findFirst({
-      where: { id: senderId, tenantId, projectId, channel: 'EMAIL' },
-    });
+    type Row = { config_json: unknown };
+    const [sender] = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT config_json FROM sender_identities
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
+         AND kind LIKE 'EMAIL%' LIMIT 1`,
+      senderId, tenantId, projectId,
+    );
     if (!sender) throw new NotFoundException('sender not found');
-    const lifecycle = (sender.lifecycleJson ?? {}) as Record<string, unknown>;
-    await this.prisma.senderIdentity.update({
-      where: { id: senderId },
-      data: {
-        lifecycleJson: { ...lifecycle, recheckRequestedAt: new Date().toISOString() },
-      },
-    });
+    const lifecycle = (sender.config_json ?? {}) as Record<string, unknown>;
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE sender_identities SET config_json = $2::jsonb, updated_at = now() WHERE id = $1::uuid`,
+      senderId,
+      JSON.stringify({ ...lifecycle, recheckRequestedAt: new Date().toISOString() }),
+    );
     return this.state(tenantId, projectId, senderId);
   }
 

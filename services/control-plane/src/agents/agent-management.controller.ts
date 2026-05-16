@@ -80,58 +80,73 @@ export class AgentManagementController {
     @Param('projectId') projectId: string,
     @Body() dto: CreateAgentDto,
   ) {
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, tenantId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!project) throw new BadRequestException('project not found in tenant');
+    const projRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM projects WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL LIMIT 1`,
+      projectId, tenantId,
+    );
+    if (!projRows[0]) throw new BadRequestException('project not found in tenant');
 
+    // Extra fields (slug, kind, channels, kbIds, modelParams) don't have
+    // dedicated columns on `ai_agents`; we fold them into `guardrails_json`
+    // alongside the actual guardrail config so they survive round-trips.
+    const guardrailsBlob = {
+      slug: dto.slug,
+      kind: dto.kind,
+      channels: (dto.channels ?? []).filter((c) => (CHANNELS as readonly string[]).includes(c)),
+      knowledgeBaseIds: dto.knowledgeBaseIds ?? [],
+      modelParams: dto.modelParams ?? null,
+      guardrail: dto.guardrail ?? null,
+    };
     return this.prisma.$transaction(async (tx) => {
-      const agent = await tx.aIAgent.create({
-        data: {
-          tenantId,
-          projectId,
-          slug: dto.slug,
-          name: dto.name,
-          description: dto.description,
-          kind: dto.kind,
-          systemPrompt: dto.systemPrompt,
-          modelRef: dto.modelRef,
-          modelParamsJson: (dto.modelParams ?? undefined) as any,
-          allowedTools: dto.allowedTools ?? [],
-          channels: (dto.channels ?? []).filter((c): c is (typeof CHANNELS)[number] =>
-            (CHANNELS as readonly string[]).includes(c),
-          ),
-          knowledgeBaseIds: dto.knowledgeBaseIds ?? [],
-          guardrailJson: (dto.guardrail ?? undefined) as any,
-        },
-      });
-      const version = await tx.agentVersion.create({
-        data: {
-          agentId: agent.id,
-          version: 1,
-          systemPrompt: dto.systemPrompt,
-          modelRef: dto.modelRef,
-          modelParamsJson: (dto.modelParams ?? undefined) as any,
-          allowedTools: dto.allowedTools ?? [],
-          guardrailJson: (dto.guardrail ?? undefined) as any,
-        },
-      });
-      return tx.aIAgent.update({
-        where: { id: agent.id },
-        data: { activeVersionId: version.id },
-        include: { versions: true },
-      });
+      const [agent] = await tx.$queryRawUnsafe<{ id: string }[]>(
+        `INSERT INTO ai_agents
+           (tenant_id, project_id, name, description, model, system_prompt,
+            tools_json, guardrails_json)
+         VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::jsonb, $8::jsonb)
+         RETURNING id`,
+        tenantId, projectId, dto.name, dto.description ?? null,
+        dto.modelRef, dto.systemPrompt,
+        JSON.stringify(dto.allowedTools ?? []),
+        JSON.stringify(guardrailsBlob),
+      );
+      const [version] = await tx.$queryRawUnsafe<{ id: string }[]>(
+        `INSERT INTO agent_versions
+           (agent_id, version, system_prompt, model, tools_json, guardrails_json)
+         VALUES ($1::uuid, 1, $2, $3, $4::jsonb, $5::jsonb)
+         RETURNING id`,
+        agent!.id, dto.systemPrompt, dto.modelRef,
+        JSON.stringify(dto.allowedTools ?? []),
+        JSON.stringify(guardrailsBlob),
+      );
+      await tx.$executeRawUnsafe(
+        `UPDATE ai_agents SET active_version_id = $2::uuid, updated_at = now() WHERE id = $1::uuid`,
+        agent!.id, version!.id,
+      );
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT a.*, COALESCE(
+           (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+            FROM agent_versions v WHERE v.agent_id = a.id), '[]'::jsonb
+         ) AS versions
+         FROM ai_agents a WHERE a.id = $1::uuid`,
+        agent!.id,
+      );
+      return (rows as unknown[])[0];
     });
   }
 
   @Get()
   list(@Param('tenantId') tenantId: string, @Param('projectId') projectId: string) {
-    return this.prisma.aIAgent.findMany({
-      where: { tenantId, projectId },
-      orderBy: { updatedAt: 'desc' },
-      include: { versions: { orderBy: { version: 'desc' }, take: 5 } },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT a.*, COALESCE(
+         (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+          FROM (SELECT * FROM agent_versions WHERE agent_id = a.id
+                ORDER BY version DESC LIMIT 5) v), '[]'::jsonb
+       ) AS versions
+       FROM ai_agents a
+       WHERE a.tenant_id = $1::uuid AND a.project_id = $2::uuid AND a.deleted_at IS NULL
+       ORDER BY a.updated_at DESC`,
+      tenantId, projectId,
+    );
   }
 
   @Get(':id')
@@ -140,12 +155,17 @@ export class AgentManagementController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const a = await this.prisma.aIAgent.findFirst({
-      where: { id, tenantId, projectId },
-      include: { versions: { orderBy: { version: 'desc' } } },
-    });
-    if (!a) throw new BadRequestException('agent not found');
-    return a;
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT a.*, COALESCE(
+         (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+          FROM agent_versions v WHERE v.agent_id = a.id), '[]'::jsonb
+       ) AS versions
+       FROM ai_agents a
+       WHERE a.id = $1::uuid AND a.tenant_id = $2::uuid AND a.project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('agent not found');
+    return rows[0];
   }
 
   @Patch(':id')
@@ -159,53 +179,83 @@ export class AgentManagementController {
     @Param('id') id: string,
     @Body() dto: UpdateAgentDto,
   ) {
-    const existing = await this.prisma.aIAgent.findFirst({
-      where: { id, tenantId, projectId },
-      include: { versions: { orderBy: { version: 'desc' }, take: 1 } },
-    });
+    type ExistingRow = {
+      id: string; name: string; description: string | null;
+      model: string; system_prompt: string;
+      tools_json: unknown; guardrails_json: unknown;
+      active_version_id: string | null; enabled: boolean;
+      latest_version: number | null;
+    };
+    const existingRows = await this.prisma.$queryRawUnsafe<ExistingRow[]>(
+      `SELECT a.id, a.name, a.description, a.model, a.system_prompt,
+              a.tools_json, a.guardrails_json, a.active_version_id, a.enabled,
+              (SELECT MAX(version) FROM agent_versions WHERE agent_id = a.id) AS latest_version
+       FROM ai_agents a
+       WHERE a.id = $1::uuid AND a.tenant_id = $2::uuid AND a.project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    const existing = existingRows[0];
     if (!existing) throw new BadRequestException('agent not found');
 
+    const prevGuard = (existing.guardrails_json ?? {}) as Record<string, unknown>;
+    const prevTools = (existing.tools_json ?? []) as string[];
     const versionedFieldsChanged =
-      (dto.systemPrompt !== undefined && dto.systemPrompt !== existing.systemPrompt) ||
-      (dto.modelRef !== undefined && dto.modelRef !== existing.modelRef) ||
+      (dto.systemPrompt !== undefined && dto.systemPrompt !== existing.system_prompt) ||
+      (dto.modelRef !== undefined && dto.modelRef !== existing.model) ||
       (dto.allowedTools !== undefined &&
-        JSON.stringify(dto.allowedTools) !== JSON.stringify(existing.allowedTools)) ||
+        JSON.stringify(dto.allowedTools) !== JSON.stringify(prevTools)) ||
       dto.modelParams !== undefined ||
       dto.guardrail !== undefined;
 
+    const nextSystemPrompt = dto.systemPrompt ?? existing.system_prompt;
+    const nextModel = dto.modelRef ?? existing.model;
+    const nextTools = dto.allowedTools ?? prevTools;
+    const nextGuard = {
+      ...prevGuard,
+      ...(dto.channels !== undefined ? { channels: dto.channels } : {}),
+      ...(dto.knowledgeBaseIds !== undefined ? { knowledgeBaseIds: dto.knowledgeBaseIds } : {}),
+      ...(dto.modelParams !== undefined ? { modelParams: dto.modelParams } : {}),
+      ...(dto.guardrail !== undefined ? { guardrail: dto.guardrail } : {}),
+    };
+
     return this.prisma.$transaction(async (tx) => {
-      let activeVersionId = existing.activeVersionId;
+      let activeVersionId = existing.active_version_id;
       if (versionedFieldsChanged) {
-        const next = (existing.versions[0]?.version ?? 0) + 1;
-        const version = await tx.agentVersion.create({
-          data: {
-            agentId: existing.id,
-            version: next,
-            systemPrompt: dto.systemPrompt ?? existing.systemPrompt,
-            modelRef: dto.modelRef ?? existing.modelRef,
-            modelParamsJson: (dto.modelParams ?? (existing.modelParamsJson as object | null) ?? undefined) as any,
-            allowedTools: dto.allowedTools ?? existing.allowedTools,
-            guardrailJson: (dto.guardrail ?? (existing.guardrailJson as object | null) ?? undefined) as any,
-          },
-        });
-        activeVersionId = version.id;
+        const next = (existing.latest_version ?? 0) + 1;
+        const [version] = await tx.$queryRawUnsafe<{ id: string }[]>(
+          `INSERT INTO agent_versions
+             (agent_id, version, system_prompt, model, tools_json, guardrails_json)
+           VALUES ($1::uuid, $2, $3, $4, $5::jsonb, $6::jsonb)
+           RETURNING id`,
+          existing.id, next, nextSystemPrompt, nextModel,
+          JSON.stringify(nextTools), JSON.stringify(nextGuard),
+        );
+        activeVersionId = version!.id;
       }
-      return tx.aIAgent.update({
-        where: { id },
-        data: {
-          name: dto.name ?? existing.name,
-          description: dto.description ?? existing.description,
-          systemPrompt: dto.systemPrompt ?? existing.systemPrompt,
-          modelRef: dto.modelRef ?? existing.modelRef,
-          modelParamsJson: (dto.modelParams ?? undefined) as any,
-          allowedTools: dto.allowedTools ?? existing.allowedTools,
-          channels: (dto.channels as (typeof CHANNELS)[number][]) ?? existing.channels,
-          knowledgeBaseIds: dto.knowledgeBaseIds ?? existing.knowledgeBaseIds,
-          guardrailJson: (dto.guardrail ?? undefined) as any,
-          enabled: dto.enabled ?? existing.enabled,
-          activeVersionId,
-        },
-      });
+      const rows = await tx.$queryRawUnsafe(
+        `UPDATE ai_agents
+         SET name = COALESCE($2, name),
+             description = COALESCE($3, description),
+             system_prompt = $4,
+             model = $5,
+             tools_json = $6::jsonb,
+             guardrails_json = $7::jsonb,
+             enabled = COALESCE($8, enabled),
+             active_version_id = $9::uuid,
+             updated_at = now()
+         WHERE id = $1::uuid
+         RETURNING *`,
+        id,
+        dto.name ?? null,
+        dto.description ?? null,
+        nextSystemPrompt,
+        nextModel,
+        JSON.stringify(nextTools),
+        JSON.stringify(nextGuard),
+        dto.enabled ?? null,
+        activeVersionId,
+      );
+      return (rows as unknown[])[0];
     });
   }
 
@@ -216,8 +266,15 @@ export class AgentManagementController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const a = await this.prisma.aIAgent.findFirst({ where: { id, tenantId, projectId } });
-    if (!a) throw new BadRequestException('agent not found');
-    await this.prisma.aIAgent.delete({ where: { id } });
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM ai_agents
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('agent not found');
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE ai_agents SET deleted_at = now(), updated_at = now() WHERE id = $1::uuid`,
+      id,
+    );
   }
 }

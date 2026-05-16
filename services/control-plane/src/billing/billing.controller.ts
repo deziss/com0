@@ -35,20 +35,23 @@ export class BillingController {
 
   @Get('plans')
   listPlans() {
-    return this.prisma.plan.findMany({
-      where: { active: true },
-      orderBy: { priceMicrosUsd: 'asc' },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM plans WHERE active = true ORDER BY price_micros_usd ASC`,
+    );
   }
 
   @Get('subscription')
   async subscription(@Param('tenantId') tenantId: string) {
-    const sub = await this.prisma.subscription.findFirst({
-      where: { tenantId, status: { in: ['TRIALING', 'ACTIVE', 'PAST_DUE'] } },
-      include: { plan: true },
-      orderBy: { createdAt: 'desc' },
-    });
-    return sub ?? null;
+    const rows = await this.prisma.$queryRawUnsafe<Record<string, unknown>[]>(
+      `SELECT s.*, to_jsonb(p) AS plan
+       FROM subscriptions s
+       JOIN plans p ON p.id = s.plan_id
+       WHERE s.tenant_id = $1::uuid AND s.status IN ('TRIALING','ACTIVE','PAST_DUE')
+       ORDER BY s.created_at DESC
+       LIMIT 1`,
+      tenantId,
+    );
+    return rows[0] ?? null;
   }
 
   @Get('usage')
@@ -82,11 +85,10 @@ export class BillingController {
 
   @Get('invoices')
   invoices(@Param('tenantId') tenantId: string) {
-    return this.prisma.invoice.findMany({
-      where: { tenantId },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM invoices WHERE tenant_id = $1::uuid ORDER BY created_at DESC LIMIT 50`,
+      tenantId,
+    );
   }
 
   @Post('subscribe')
@@ -98,7 +100,11 @@ export class BillingController {
       'and returns a checkout URL.',
   })
   async subscribe(@Param('tenantId') tenantId: string, @Body() dto: SubscribeDto) {
-    const plan = await this.prisma.plan.findUnique({ where: { slug: dto.planSlug } });
+    const planRows = await this.prisma.$queryRawUnsafe<{ id: string; active: boolean }[]>(
+      `SELECT id, active FROM plans WHERE slug = $1 LIMIT 1`,
+      dto.planSlug,
+    );
+    const plan = planRows[0];
     if (!plan || !plan.active) throw new BadRequestException('plan not found');
 
     // For the scaffold we mark the subscription ACTIVE immediately. In
@@ -108,19 +114,19 @@ export class BillingController {
     const periodEnd = new Date(now);
     periodEnd.setMonth(periodEnd.getMonth() + 1);
 
-    const sub = await this.prisma.subscription.create({
-      data: {
-        tenantId,
-        planId: plan.id,
-        status: 'ACTIVE',
-        provider: 'STRIPE',
-        currentPeriodStart: now,
-        currentPeriodEnd: periodEnd,
-      },
-      include: { plan: true },
-    });
+    const subRows = await this.prisma.$queryRawUnsafe<Record<string, unknown>[]>(
+      `WITH inserted AS (
+         INSERT INTO subscriptions
+           (tenant_id, plan_id, status, provider, current_period_start, current_period_end)
+         VALUES ($1::uuid, $2::uuid, 'ACTIVE', 'STRIPE', $3::timestamptz, $4::timestamptz)
+         RETURNING *
+       )
+       SELECT i.*, to_jsonb(p) AS plan
+       FROM inserted i JOIN plans p ON p.id = i.plan_id`,
+      tenantId, plan.id, now, periodEnd,
+    );
     return {
-      subscription: sub,
+      subscription: subRows[0],
       checkoutUrl: null,
       note: 'Stripe Checkout integration is wired in production. Local dev marks ACTIVE immediately.',
     };

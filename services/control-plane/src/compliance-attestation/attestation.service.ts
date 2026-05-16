@@ -100,13 +100,13 @@ export class AttestationService {
   // that aren't on that tier so the dashboard doesn't dangle a pack
   // they can't legitimately request.
   async availablePacks(tenantId: string): Promise<PackTemplate[]> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { complianceTiers: true },
-    });
-    if (!tenant) throw new NotFoundException('tenant not found');
+    const rows = await this.prisma.$queryRawUnsafe<{ hipaa_enabled: boolean }[]>(
+      `SELECT hipaa_enabled FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      tenantId,
+    );
+    if (!rows[0]) throw new NotFoundException('tenant not found');
     return PACKS.filter((p) => {
-      if (p.kind === 'HIPAA_PACK' && !tenant.complianceTiers.includes('HIPAA')) return false;
+      if (p.kind === 'HIPAA_PACK' && !rows[0]!.hipaa_enabled) return false;
       return true;
     });
   }
@@ -118,22 +118,27 @@ export class AttestationService {
     const pack = PACKS.find((p) => p.kind === input.packKind);
     if (!pack) throw new BadRequestException(`unknown pack: ${input.packKind}`);
 
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: input.tenantId },
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        region: true,
-        complianceTiers: true,
-      },
-    });
+    type TenantRow = {
+      id: string; slug: string; name: string; region: string;
+      hipaa_enabled: boolean; pci_scope: boolean;
+    };
+    const tRows = await this.prisma.$queryRawUnsafe<TenantRow[]>(
+      `SELECT id, slug, name, region, hipaa_enabled, pci_scope
+       FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      input.tenantId,
+    );
+    const tenant = tRows[0];
     if (!tenant) throw new NotFoundException('tenant not found');
-    if (input.packKind === 'HIPAA_PACK' && !tenant.complianceTiers.includes('HIPAA')) {
+    if (input.packKind === 'HIPAA_PACK' && !tenant.hipaa_enabled) {
       throw new BadRequestException(
         'HIPAA_PACK is only available to tenants on the HIPAA tier',
       );
     }
+
+    const complianceTiers = [
+      ...(tenant.hipaa_enabled ? ['HIPAA'] : []),
+      ...(tenant.pci_scope ? ['PCI'] : []),
+    ];
 
     const liveAttestations = await this.collectLiveAttestations(tenant.id, pack);
 
@@ -145,7 +150,7 @@ export class AttestationService {
         slug: tenant.slug,
         name: tenant.name,
         region: tenant.region,
-        complianceTiers: tenant.complianceTiers,
+        complianceTiers,
       },
       documents: pack.documents,
       liveAttestations,
@@ -220,8 +225,7 @@ export class AttestationService {
     if (pack.liveAttestations.includes('tenant-residency')) {
       type Row = { region: string; data_residency: string };
       const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-        `SELECT region, "dataResidency" AS data_residency
-         FROM tenants WHERE id = $1::uuid LIMIT 1`,
+        `SELECT region, data_residency FROM tenants WHERE id = $1::uuid LIMIT 1`,
         tenantId,
       );
       out.tenantResidency = rows[0] ?? null;

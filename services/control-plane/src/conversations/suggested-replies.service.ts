@@ -4,18 +4,6 @@
 // can pick + edit. We cache them per (conversation, latest-inbound-id)
 // so opening a thread doesn't trigger a fresh LLM call every time —
 // only the first viewer pays the latency.
-//
-// Each suggestion has:
-//
-//   • text          — the reply itself (channel-appropriate length)
-//   • intent        — short label ("apology", "transfer to human", "answer")
-//   • confidence    — 0..1 from the model
-//   • requiresLookup — if true, the suggestion mentions data we couldn't
-//                     verify, and the operator should validate before sending
-//
-// We delegate the actual generation to the AI plane; this service is
-// orchestration + caching + a heuristic fallback so the UI always has
-// something to show.
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
@@ -31,19 +19,31 @@ export interface ReplySuggestion {
 export interface SuggestedRepliesResult {
   conversationId: string;
   cachedAt: string;
-  basedOnMessageId: string | null;     // the latest inbound used as context
+  basedOnMessageId: string | null;
   suggestions: ReplySuggestion[];
   modelKey: string;
 }
 
-const CACHE_TTL_MS = 10 * 60 * 1000;    // 10 minutes
+const CACHE_TTL_MS = 10 * 60 * 1000;
+
+interface ConvRow {
+  id: string;
+  channel: string;
+  contact_id: string | null;
+}
+
+interface MsgRow {
+  id: string;
+  direction: 'INBOUND' | 'OUTBOUND';
+  channel: string;
+  subject: string | null;
+  body_preview: string | null;
+  metadata_json: unknown;
+  created_at: Date;
+}
 
 @Injectable()
 export class SuggestedRepliesService {
-  // In-process cache keyed by (conversationId, latestInboundId). Survives
-  // across HTTP requests on a single pod; in a multi-pod world the
-  // duplicate work cost is bounded by the agent inbox seat count, which
-  // is small. Worth promoting to Redis later — not now.
   private cache = new Map<string, { result: SuggestedRepliesResult; expiresAt: number }>();
 
   constructor(private readonly prisma: PrismaService) {}
@@ -54,26 +54,22 @@ export class SuggestedRepliesService {
     conversationId: string,
     opts: { force?: boolean } = {},
   ): Promise<SuggestedRepliesResult> {
-    const conversation = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, tenantId, projectId },
-      select: { id: true, primaryChannel: true, contactId: true },
-    });
+    const [conversation] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
+      `SELECT id, channel, contact_id FROM conversations
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      conversationId, tenantId, projectId,
+    );
     if (!conversation) throw new NotFoundException('conversation not found');
 
-    const messages = await this.prisma.message.findMany({
-      where: { conversationId },
-      orderBy: { createdAt: 'desc' },
-      take: 30,
-      select: {
-        id: true,
-        direction: true,
-        channel: true,
-        renderedJson: true,
-        payloadJson: true,
-        subject: true,
-        createdAt: true,
-      },
-    });
+    const messages = await this.prisma.$queryRawUnsafe<MsgRow[]>(
+      `SELECT m.id, m.direction, m.channel, m.subject, m.body_preview, m.metadata_json, m.created_at
+       FROM conversation_messages cm
+       JOIN messages m ON m.id = cm.message_id
+       WHERE cm.conversation_id = $1::uuid
+       ORDER BY m.created_at DESC
+       LIMIT 30`,
+      conversationId,
+    );
 
     const latestInbound = messages.find((m) => m.direction === 'INBOUND');
     const cacheKey = `${conversationId}:${latestInbound?.id ?? 'none'}`;
@@ -90,7 +86,7 @@ export class SuggestedRepliesService {
       .reverse()
       .map(
         (m) =>
-          `[${m.direction === 'INBOUND' ? '<' : '>'}${m.channel}] ${extractText(m.renderedJson, m.payloadJson, m.subject)}`,
+          `[${m.direction === 'INBOUND' ? '<' : '>'}${m.channel}] ${extractText(m.metadata_json, m.body_preview, m.subject)}`,
       )
       .join('\n');
 
@@ -100,7 +96,7 @@ export class SuggestedRepliesService {
         tenantId,
         projectId,
         conversationId,
-        channel: conversation.primaryChannel,
+        channel: conversation.channel,
         transcript,
       });
       result = {
@@ -115,11 +111,9 @@ export class SuggestedRepliesService {
         conversationId,
         cachedAt: new Date().toISOString(),
         basedOnMessageId: latestInbound?.id ?? null,
-        suggestions: heuristicFallback(conversation.primaryChannel, latestInbound),
+        suggestions: heuristicFallback(conversation.channel, latestInbound),
         modelKey: 'fallback-heuristic',
       };
-      // Best-effort log; we don't want a transient AI plane outage to
-      // surface as a hard error in the inbox.
       console.warn('suggested-replies: AI plane unavailable', err);
     }
 
@@ -127,8 +121,6 @@ export class SuggestedRepliesService {
     return result;
   }
 
-  // Sweeps stale entries — called from a cron tick so the cache map
-  // doesn't grow without bound on a long-lived pod.
   pruneCache(): { dropped: number } {
     const now = Date.now();
     let dropped = 0;
@@ -143,40 +135,30 @@ export class SuggestedRepliesService {
 
   // Marks an operator's choice — the dashboard calls this when an agent
   // picks a suggestion, so we can re-train the ranker from real selections.
-  // For now we just emit an audit-able event; the AI plane's reinforcement
-  // loop subscribes via Kafka.
   async recordSelection(
     tenantId: string,
     projectId: string,
     conversationId: string,
     input: { suggestionIndex: number; modelKey: string; sentText: string; editDistance: number },
   ): Promise<void> {
-    // We piggy-back on the existing audit log rather than minting a new
-    // table — these rows are usage-grade telemetry, not contract data.
-    await this.prisma.auditEvent
-      .create({
-        data: {
-          tenantId,
-          actorId: null,
-          actorKind: 'SYSTEM',
-          action: 'agent.suggested_reply.selected',
-          resourceType: 'Conversation',
-          resourceId: conversationId,
-          metadataJson: {
-            projectId,
-            suggestionIndex: input.suggestionIndex,
-            modelKey: input.modelKey,
-            editDistance: input.editDistance,
-            // Don't record the literal text — it's content, governed by
-            // the conversation retention policy, not the audit policy.
-          } as any,
-          rowHash: crypto.createHash('sha256').update(`sel:${conversationId}:${Date.now()}`).digest('hex'),
-        },
-      })
-      .catch(() => {
-        // Audit insert depends on the chain helper; if the route is
-        // disabled we degrade silently rather than fail the request.
-      });
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO audit_events
+         (tenant_id, actor_kind, actor_id, action, resource_type, resource_id,
+          outcome, metadata_json, prev_hash, row_hash, occurred_at)
+       VALUES ($1,'SYSTEM',NULL,'agent.suggested_reply.selected','Conversation',$2,
+               'SUCCESS',$3::jsonb,NULL,$4,now())`,
+      tenantId,
+      conversationId,
+      JSON.stringify({
+        projectId,
+        suggestionIndex: input.suggestionIndex,
+        modelKey: input.modelKey,
+        editDistance: input.editDistance,
+      }),
+      crypto.createHash('sha256').update(`sel:${conversationId}:${Date.now()}`).digest('hex'),
+    ).catch(() => {
+      // Audit insert may be disabled in dev; degrade silently.
+    });
   }
 }
 
@@ -208,11 +190,8 @@ async function callAiPlane(input: {
 
 function heuristicFallback(
   channel: string,
-  latestInbound: { renderedJson: unknown; payloadJson: unknown; subject: string | null } | undefined,
+  latestInbound: MsgRow | undefined,
 ): ReplySuggestion[] {
-  // Generic bedrock suggestions a human can edit. Better than blank UI
-  // when the AI plane is down. Channel-aware copy lengths so SMS doesn't
-  // get a 600-char draft.
   const isLong = channel === 'EMAIL';
   const acknowledge = isLong
     ? "Thanks for reaching out — I'm looking into this now and will follow up shortly with details."
@@ -231,14 +210,12 @@ function heuristicFallback(
   ];
 }
 
-function extractText(rendered: unknown, payload: unknown, subject: string | null): string {
-  for (const blob of [rendered, payload]) {
-    if (blob && typeof blob === 'object') {
-      const obj = blob as Record<string, unknown>;
-      if (typeof obj.text === 'string') return obj.text;
-      if (typeof obj.body === 'string') return obj.body;
-      if (typeof obj.html === 'string') return (obj.html as string).replace(/<[^>]+>/g, ' ');
-    }
+function extractText(metadata: unknown, bodyPreview: string | null, subject: string | null): string {
+  if (metadata && typeof metadata === 'object') {
+    const obj = metadata as Record<string, unknown>;
+    if (typeof obj.text === 'string') return obj.text;
+    if (typeof obj.body === 'string') return obj.body;
+    if (typeof obj.html === 'string') return (obj.html as string).replace(/<[^>]+>/g, ' ');
   }
-  return subject ?? '';
+  return bodyPreview ?? subject ?? '';
 }

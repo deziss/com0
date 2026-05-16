@@ -205,10 +205,11 @@ export class ExperimentService {
         exp.id,
         arm.version_id,
       );
-      await tx.messageTemplate.update({
-        where: { id: templateId },
-        data: { activeVersionId: arm.version_id },
-      });
+      await tx.$executeRawUnsafe(
+        `UPDATE message_templates SET active_version_id = $2, updated_at = now() WHERE id = $1`,
+        templateId,
+        arm.version_id,
+      );
       return { decidedArmId: arm.id, activatedVersionId: arm.version_id };
     });
   }
@@ -309,10 +310,11 @@ export class ExperimentService {
         exp.id,
         winningArm.version_id,
       );
-      await this.prisma.messageTemplate.update({
-        where: { id: exp.template_id },
-        data: { activeVersionId: winningArm.version_id },
-      });
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE message_templates SET active_version_id = $2, updated_at = now() WHERE id = $1`,
+        exp.template_id,
+        winningArm.version_id,
+      );
       return { decided: true, winnerVersionId: winningArm.version_id };
     }
     return { decided: false };

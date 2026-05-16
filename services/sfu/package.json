@@ -1,0 +1,23 @@
+{
+  "name": "@com0/sfu",
+  "version": "0.1.0",
+  "description": "WebRTC SFU + signaling — mediasoup-based, coturn-backed",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "ioredis": "^5.4.1",
+    "jsonwebtoken": "^9.0.2",
+    "mediasoup": "^3.15.4",
+    "socket.io": "^4.8.1",
+    "@socket.io/redis-adapter": "^8.3.0",
+    "winston": "^3.15.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

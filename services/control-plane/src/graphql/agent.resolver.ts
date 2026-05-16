@@ -69,26 +69,27 @@ export class AgentResolver {
   @Query(() => [AIAgentGql])
   async agents(@Args('projectId') projectId: string) {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const rows = await this.prisma.aIAgent.findMany({
-      where: { projectId },
-      orderBy: { updatedAt: 'desc' },
-      include: {
-        _count: { select: { runs: { where: { startedAt: { gte: since } } } } },
-      },
-    });
-    return rows.map((r) => ({ ...r, recentRunCount: r._count.runs }));
+    return this.prisma.$queryRawUnsafe(
+      `SELECT a.*,
+              (SELECT COUNT(*)::int FROM agent_runs r
+               WHERE r.agent_id = a.id AND r.started_at >= $2::timestamptz) AS "recentRunCount"
+       FROM ai_agents a
+       WHERE a.project_id = $1::uuid AND a.deleted_at IS NULL
+       ORDER BY a.updated_at DESC`,
+      projectId, since,
+    );
   }
 
   @Query(() => AIAgentGql, { nullable: true })
   async agent(@Args('id') id: string) {
-    const row = await this.prisma.aIAgent.findUnique({
-      where: { id },
-      include: {
-        _count: { select: { runs: true } },
-      },
-    });
-    if (!row) return null;
-    return { ...row, recentRunCount: row._count.runs };
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT a.*,
+              (SELECT COUNT(*)::int FROM agent_runs r WHERE r.agent_id = a.id) AS "recentRunCount"
+       FROM ai_agents a
+       WHERE a.id = $1::uuid AND a.deleted_at IS NULL LIMIT 1`,
+      id,
+    );
+    return rows[0] ?? null;
   }
 
   @Query(() => [AgentRunGql])
@@ -96,10 +97,12 @@ export class AgentResolver {
     @Args('agentId') agentId: string,
     @Args('limit', { type: () => Int, defaultValue: 50 }) limit = 50,
   ) {
-    return this.prisma.agentRun.findMany({
-      where: { agentId },
-      orderBy: { startedAt: 'desc' },
-      take: Math.min(Math.max(limit, 1), 200),
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM agent_runs
+       WHERE agent_id = $1::uuid
+       ORDER BY started_at DESC
+       LIMIT $2`,
+      agentId, Math.min(Math.max(limit, 1), 200),
+    );
   }
 }

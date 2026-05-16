@@ -13,13 +13,9 @@
 // label taxonomy + the prompt). This service is the orchestrator:
 // pull the messages, request the labels, persist on the conversation.
 //
-// Two trigger surfaces:
-//
-//   • on-demand (operator pressed "Re-tag" in the inbox)
-//   • event-driven (Kafka consumer fires this every Nth inbound)
-//
-// A simple "stop word" + reuse heuristic prevents us from re-tagging
-// quiet conversations we already labelled within the last 6 hours.
+// AI-state (labels, summary timestamp) lives in `conversations.metadata_json`
+// rather than dedicated columns; reads extract from the JSONB, writes
+// merge with `||` so we never clobber unrelated keys.
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
@@ -36,11 +32,22 @@ export interface AutoTagResult {
 
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000;       // 6 h
 
+interface ConvRow {
+  id: string;
+  channel: string;
+  metadata_json: unknown;
+}
+
+interface MsgRow {
+  body_preview: string | null;
+  metadata_json: unknown;
+  subject: string | null;
+  created_at: Date;
+}
+
 @Injectable()
 export class ConversationAutoTaggerService {
   constructor(private readonly prisma: PrismaService) {}
-
-  // ---------- Single conversation ----------------------------------------
 
   async tagOne(
     tenantId: string,
@@ -48,47 +55,45 @@ export class ConversationAutoTaggerService {
     conversationId: string,
     opts: { force?: boolean } = {},
   ): Promise<AutoTagResult> {
-    const conv = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, tenantId, projectId },
-      select: {
-        id: true,
-        intentLabels: true,
-        topicLabels: true,
-        aiSummaryAt: true,
-        primaryChannel: true,
-      },
-    });
+    const [conv] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
+      `SELECT id, channel, metadata_json FROM conversations
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      conversationId, tenantId, projectId,
+    );
     if (!conv) throw new NotFoundException('conversation not found');
 
-    // Cache hit when we tagged within the staleness window.
+    const meta = (conv.metadata_json ?? {}) as Record<string, unknown>;
+    const intentLabels = ((meta.intentLabels ?? []) as string[]);
+    const topicLabels = ((meta.topicLabels ?? []) as string[]);
+    const aiSummaryAtRaw = meta.aiSummaryAt as string | undefined;
+    const aiSummaryAt = aiSummaryAtRaw ? new Date(aiSummaryAtRaw) : null;
+
     if (
       !opts.force &&
-      conv.aiSummaryAt &&
-      Date.now() - conv.aiSummaryAt.getTime() < STALE_AFTER_MS &&
-      (conv.intentLabels.length > 0 || conv.topicLabels.length > 0)
+      aiSummaryAt &&
+      Date.now() - aiSummaryAt.getTime() < STALE_AFTER_MS &&
+      (intentLabels.length > 0 || topicLabels.length > 0)
     ) {
       return {
         conversationId,
-        intentLabels: conv.intentLabels,
-        topicLabels: conv.topicLabels,
+        intentLabels,
+        topicLabels,
         confidence: 1,
         modelKey: 'cached',
-        taggedAt: conv.aiSummaryAt.toISOString(),
+        taggedAt: aiSummaryAt.toISOString(),
         cached: true,
       };
     }
 
-    const messages = await this.prisma.message.findMany({
-      where: { conversationId, direction: 'INBOUND' },
-      orderBy: { createdAt: 'desc' },
-      take: 12,
-      select: {
-        renderedJson: true,
-        payloadJson: true,
-        subject: true,
-        createdAt: true,
-      },
-    });
+    const messages = await this.prisma.$queryRawUnsafe<MsgRow[]>(
+      `SELECT m.body_preview, m.metadata_json, m.subject, m.created_at
+       FROM conversation_messages cm
+       JOIN messages m ON m.id = cm.message_id
+       WHERE cm.conversation_id = $1::uuid AND m.direction = 'INBOUND'
+       ORDER BY m.created_at DESC
+       LIMIT 12`,
+      conversationId,
+    );
     if (messages.length === 0) {
       return {
         conversationId,
@@ -103,7 +108,7 @@ export class ConversationAutoTaggerService {
 
     const transcript = messages
       .reverse()
-      .map((m) => extractText(m.renderedJson, m.payloadJson, m.subject))
+      .map((m) => extractText(m.metadata_json, m.body_preview, m.subject))
       .filter((t) => t.trim().length > 0)
       .join('\n');
 
@@ -111,42 +116,47 @@ export class ConversationAutoTaggerService {
       tenantId,
       projectId,
       conversationId,
-      channel: conv.primaryChannel,
+      channel: conv.channel,
       transcript,
     });
 
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
+    const now = new Date();
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE conversations
+       SET metadata_json = COALESCE(metadata_json, '{}'::jsonb) || $2::jsonb,
+           updated_at = now()
+       WHERE id = $1::uuid`,
+      conversationId,
+      JSON.stringify({
         intentLabels: labels.intentLabels,
         topicLabels: labels.topicLabels,
-        // Reuse aiSummaryAt as the "last AI processing" timestamp so the
-        // dashboard renders a single freshness indicator.
-        aiSummaryAt: new Date(),
-      },
-    });
+        aiSummaryAt: now.toISOString(),
+      }),
+    );
 
     return {
       conversationId,
       ...labels,
-      taggedAt: new Date().toISOString(),
+      taggedAt: now.toISOString(),
       cached: false,
     };
   }
 
   // ---------- Backfill (batch) ------------------------------------------
   //
-  // Runs from a cron worker. Picks the N most-recently-active
-  // conversations that don't have labels yet and tags them. Bounded so
-  // a fresh tenant doesn't burn the LLM budget on five-year-old threads.
+  // Picks the N most-recently-active conversations that don't have any
+  // intent labels yet and tags them. Labels are stored inside
+  // `metadata_json->'intentLabels'`, so the unlabeled predicate is a
+  // JSONB-path check rather than an array column read.
 
   async backfill(tenantId: string, projectId: string, limit = 50): Promise<{ tagged: number }> {
     type Row = { id: string };
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT c.id FROM conversations c
-       WHERE c."tenantId" = $1::uuid AND c."projectId" = $2::uuid
-         AND cardinality(c."intentLabels") = 0
-       ORDER BY c."updatedAt" DESC
+       WHERE c.tenant_id = $1::uuid AND c.project_id = $2::uuid
+         AND (c.metadata_json->'intentLabels' IS NULL
+              OR jsonb_array_length(COALESCE(c.metadata_json->'intentLabels','[]'::jsonb)) = 0)
+       ORDER BY c.updated_at DESC
        LIMIT $3`,
       tenantId,
       projectId,
@@ -200,21 +210,16 @@ export class ConversationAutoTaggerService {
 
 // ---------- Helpers --------------------------------------------------------
 
-function extractText(rendered: unknown, payload: unknown, subject: string | null): string {
-  for (const blob of [rendered, payload]) {
-    if (blob && typeof blob === 'object') {
-      const obj = blob as Record<string, unknown>;
-      if (typeof obj.text === 'string') return obj.text;
-      if (typeof obj.body === 'string') return obj.body;
-      if (typeof obj.html === 'string') return (obj.html as string).replace(/<[^>]+>/g, ' ');
-    }
+function extractText(metadata: unknown, bodyPreview: string | null, subject: string | null): string {
+  if (metadata && typeof metadata === 'object') {
+    const obj = metadata as Record<string, unknown>;
+    if (typeof obj.text === 'string') return obj.text;
+    if (typeof obj.body === 'string') return obj.body;
+    if (typeof obj.html === 'string') return (obj.html as string).replace(/<[^>]+>/g, ' ');
   }
-  return subject ?? '';
+  return bodyPreview ?? subject ?? '';
 }
 
-// Tiny offline fallback so the dashboard renders even if the AI plane
-// is unreachable. Far less accurate than the real classifier — we just
-// keyword-spot a handful of common intents.
 function heuristicTags(transcript: string): {
   intentLabels: string[];
   topicLabels: string[];

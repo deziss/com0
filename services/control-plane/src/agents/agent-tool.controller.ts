@@ -76,31 +76,30 @@ export class AgentToolController {
         'BUILTIN tools are defined in the AI plane code and cannot be registered here',
       );
     }
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, tenantId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!project) throw new BadRequestException('project not found in tenant');
-    return this.prisma.agentTool.create({
-      data: {
-        tenantId,
-        projectId,
-        slug: dto.slug,
-        name: dto.name,
-        kind: dto.kind,
-        description: dto.description,
-        configJson: dto.config as any,
-        enabled: dto.enabled ?? true,
-      },
-    });
+    const projectRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM projects WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL LIMIT 1`,
+      projectId, tenantId,
+    );
+    if (!projectRows[0]) throw new BadRequestException('project not found in tenant');
+    const rows = await this.prisma.$queryRawUnsafe(
+      `INSERT INTO agent_tools
+         (tenant_id, project_id, slug, name, kind, description, config_json, enabled)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::jsonb, $8)
+       RETURNING *`,
+      tenantId, projectId, dto.slug, dto.name, dto.kind,
+      dto.description ?? null, JSON.stringify(dto.config), dto.enabled ?? true,
+    );
+    return (rows as unknown[])[0];
   }
 
   @Get()
   list(@Param('tenantId') tenantId: string, @Param('projectId') projectId: string) {
-    return this.prisma.agentTool.findMany({
-      where: { tenantId, projectId },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM agent_tools
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+       ORDER BY created_at DESC`,
+      tenantId, projectId,
+    );
   }
 
   @Get(':id')
@@ -109,11 +108,13 @@ export class AgentToolController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const tool = await this.prisma.agentTool.findFirst({
-      where: { id, tenantId, projectId },
-    });
-    if (!tool) throw new BadRequestException('tool not found');
-    return tool;
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT * FROM agent_tools
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('tool not found');
+    return rows[0];
   }
 
   @Patch(':id')
@@ -124,19 +125,28 @@ export class AgentToolController {
     @Param('id') id: string,
     @Body() dto: UpdateToolDto,
   ) {
-    const found = await this.prisma.agentTool.findFirst({
-      where: { id, tenantId, projectId },
-    });
-    if (!found) throw new BadRequestException('tool not found');
-    return this.prisma.agentTool.update({
-      where: { id },
-      data: {
-        name: dto.name,
-        description: dto.description,
-        configJson: dto.config as any,
-        enabled: dto.enabled,
-      },
-    });
+    const foundRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM agent_tools
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!foundRows[0]) throw new BadRequestException('tool not found');
+    const updated = await this.prisma.$queryRawUnsafe(
+      `UPDATE agent_tools
+       SET name = COALESCE($2, name),
+           description = COALESCE($3, description),
+           config_json = COALESCE($4::jsonb, config_json),
+           enabled = COALESCE($5, enabled),
+           updated_at = now()
+       WHERE id = $1::uuid
+       RETURNING *`,
+      id,
+      dto.name ?? null,
+      dto.description ?? null,
+      dto.config ? JSON.stringify(dto.config) : null,
+      dto.enabled ?? null,
+    );
+    return (updated as unknown[])[0];
   }
 
   @Delete(':id')
@@ -147,10 +157,15 @@ export class AgentToolController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const found = await this.prisma.agentTool.findFirst({
-      where: { id, tenantId, projectId },
-    });
-    if (!found) throw new BadRequestException('tool not found');
-    await this.prisma.agentTool.delete({ where: { id } });
+    const foundRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM agent_tools
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!foundRows[0]) throw new BadRequestException('tool not found');
+    await this.prisma.$executeRawUnsafe(
+      `DELETE FROM agent_tools WHERE id = $1::uuid`,
+      id,
+    );
   }
 }

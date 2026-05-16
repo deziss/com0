@@ -17,7 +17,6 @@ import { AuthGuard } from '@nestjs/passport';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import type { Response } from 'express';
 import { PrismaService } from '../common/prisma.service.js';
-import type { ChannelKind as PrismaChannelKind } from '@com0/prisma';
 import { Audit } from '../audit/audit.interceptor.js';
 
 const CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP', 'PUSH', 'VOICE'] as const;
@@ -86,40 +85,27 @@ export class SuppressionCsvController {
         continue;
       }
 
-      const existing = await this.prisma.suppressionEntry.findUnique({
-        where: {
-          projectId_channel_identifier: {
-            projectId,
-            channel: channelRaw as PrismaChannelKind,
-            identifier,
-          },
-        },
-        select: { id: true },
-      });
+      const existingRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM suppression_entries
+         WHERE project_id = $1::uuid AND channel = $2 AND lower(identifier) = lower($3)
+           AND removed_at IS NULL LIMIT 1`,
+        projectId, channelRaw, identifier,
+      );
 
-      await this.prisma.suppressionEntry.upsert({
-        where: {
-          projectId_channel_identifier: {
-            projectId,
-            channel: channelRaw as PrismaChannelKind,
-            identifier,
-          },
-        },
-        create: {
-          tenantId,
-          projectId,
-          channel: channelRaw as PrismaChannelKind,
-          identifier,
-          reason: reasonRaw,
-          metadataJson: r.note ? { note: r.note, importedAt: new Date().toISOString() } : { importedAt: new Date().toISOString() },
-        },
-        update: {
-          reason: reasonRaw,
-          metadataJson: r.note ? { note: r.note, importedAt: new Date().toISOString() } : undefined,
-        },
-      });
+      const metaJson = JSON.stringify(
+        r.note ? { note: r.note, importedAt: new Date().toISOString() } : { importedAt: new Date().toISOString() },
+      );
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO suppression_entries
+           (tenant_id, project_id, channel, identifier, reason, metadata_json)
+         VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb)
+         ON CONFLICT (tenant_id, project_id, channel, lower(identifier))
+           WHERE removed_at IS NULL
+         DO UPDATE SET reason = EXCLUDED.reason, metadata_json = EXCLUDED.metadata_json, updated_at = now()`,
+        tenantId, projectId, channelRaw, identifier, reasonRaw, metaJson,
+      );
 
-      if (existing) {
+      if (existingRows[0]) {
         updated++;
         diagnostics.push({ line: r.line, identifier, status: 'UPDATED' });
       } else {
@@ -150,42 +136,39 @@ export class SuppressionCsvController {
     );
     res.write('channel,identifier,reason,note\n');
 
-    const where = {
-      tenantId,
-      projectId,
-      ...(channel && (CHANNELS as readonly string[]).includes(channel.toUpperCase())
-        ? { channel: channel.toUpperCase() as PrismaChannelKind }
-        : {}),
-    };
+    const channelFilter = channel && (CHANNELS as readonly string[]).includes(channel.toUpperCase())
+      ? channel.toUpperCase()
+      : null;
 
     // Stream in chunks so we don't allocate a giant array for tenants with
     // hundreds of thousands of opt-outs.
     const PAGE = 1000;
     let cursor: string | null = null;
     while (true) {
-      const batch: any = await this.prisma.suppressionEntry.findMany({
-        where,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-        orderBy: { id: 'asc' },
-        take: PAGE,
-        select: {
-          id: true,
-          channel: true,
-          identifier: true,
-          reason: true,
-          metadataJson: true,
-        },
-      });
+      const params: unknown[] = [tenantId, projectId];
+      const where: string[] = ['tenant_id = $1::uuid', 'project_id = $2::uuid', 'removed_at IS NULL'];
+      if (channelFilter) { params.push(channelFilter); where.push(`channel = $${params.length}`); }
+      if (cursor)        { params.push(cursor);        where.push(`id > $${params.length}::uuid`); }
+      params.push(PAGE);
+      type Row = { id: string; channel: string; identifier: string; reason: string; metadata_json: unknown };
+      const batch = await this.prisma.$queryRawUnsafe<Row[]>(
+        `SELECT id, channel, identifier, reason, metadata_json
+         FROM suppression_entries
+         WHERE ${where.join(' AND ')}
+         ORDER BY id ASC
+         LIMIT $${params.length}`,
+        ...params,
+      );
       if (batch.length === 0) break;
       for (const e of batch) {
         const note =
-          e.metadataJson && typeof e.metadataJson === 'object' && 'note' in (e.metadataJson as Record<string, unknown>)
-            ? String((e.metadataJson as Record<string, unknown>).note ?? '')
+          e.metadata_json && typeof e.metadata_json === 'object' && 'note' in (e.metadata_json as Record<string, unknown>)
+            ? String((e.metadata_json as Record<string, unknown>).note ?? '')
             : '';
         res.write(`${e.channel},${csvEscape(e.identifier)},${e.reason},${csvEscape(note)}\n`);
       }
       if (batch.length < PAGE) break;
-      cursor = batch[batch.length - 1].id;
+      cursor = batch[batch.length - 1]!.id;
     }
     res.end();
   }

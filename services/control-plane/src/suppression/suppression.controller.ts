@@ -26,7 +26,6 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PrismaService } from '../common/prisma.service.js';
-import type { ChannelKind as PrismaChannelKind } from '@com0/prisma';
 
 const CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP', 'PUSH', 'VOICE'] as const;
 const REASONS = ['MANUAL', 'OPT_OUT', 'BOUNCE', 'COMPLAINT', 'INVALID', 'COMPLIANCE'] as const;
@@ -54,18 +53,24 @@ export class SuppressionController {
     @Query('limit') limitRaw?: string,
   ) {
     const limit = Math.min(Math.max(Number(limitRaw ?? 100), 1), 500);
-    return this.prisma.suppressionEntry.findMany({
-      where: {
-        tenantId,
-        projectId,
-        ...(channel && (CHANNELS as readonly string[]).includes(channel)
-          ? { channel: channel as PrismaChannelKind }
-          : {}),
-        ...(search ? { identifier: { contains: search, mode: 'insensitive' } } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    });
+    const params: unknown[] = [tenantId, projectId];
+    const where: string[] = ['tenant_id = $1::uuid', 'project_id = $2::uuid', 'removed_at IS NULL'];
+    if (channel && (CHANNELS as readonly string[]).includes(channel)) {
+      params.push(channel);
+      where.push(`channel = $${params.length}`);
+    }
+    if (search) {
+      params.push(`%${search}%`);
+      where.push(`identifier ILIKE $${params.length}`);
+    }
+    params.push(limit);
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM suppression_entries
+       WHERE ${where.join(' AND ')}
+       ORDER BY created_at DESC
+       LIMIT $${params.length}`,
+      ...params,
+    );
   }
 
   @Post()
@@ -75,27 +80,24 @@ export class SuppressionController {
     @Param('projectId') projectId: string,
     @Body() dto: AddSuppressionDto,
   ) {
-    return this.prisma.suppressionEntry.upsert({
-      where: {
-        projectId_channel_identifier: {
-          projectId,
-          channel: dto.channel as PrismaChannelKind,
-          identifier: dto.identifier,
-        },
-      },
-      update: {
-        reason: dto.reason,
-        metadataJson: dto.note ? { note: dto.note } : undefined,
-      },
-      create: {
-        tenantId,
-        projectId,
-        channel: dto.channel as PrismaChannelKind,
-        identifier: dto.identifier,
-        reason: dto.reason,
-        metadataJson: dto.note ? { note: dto.note } : undefined,
-      },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `INSERT INTO suppression_entries
+         (tenant_id, project_id, channel, identifier, reason, metadata_json)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb)
+       ON CONFLICT (tenant_id, project_id, channel, lower(identifier))
+         WHERE removed_at IS NULL
+       DO UPDATE SET
+         reason = EXCLUDED.reason,
+         metadata_json = EXCLUDED.metadata_json,
+         updated_at = now()
+       RETURNING *`,
+      tenantId,
+      projectId,
+      dto.channel,
+      dto.identifier,
+      dto.reason,
+      dto.note ? JSON.stringify({ note: dto.note }) : null,
+    );
   }
 
   @Delete(':id')
@@ -109,8 +111,10 @@ export class SuppressionController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    await this.prisma.suppressionEntry.deleteMany({
-      where: { id, tenantId, projectId },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE suppression_entries SET removed_at = now(), updated_at = now()
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid`,
+      id, tenantId, projectId,
+    );
   }
 }

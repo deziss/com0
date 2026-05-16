@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '@com0/prisma';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 export interface UpsertContactInput {
   externalId?: string;
@@ -21,83 +21,127 @@ export interface UpsertContactInput {
   };
 }
 
+interface ContactRow {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  external_id: string | null;
+  email: string | null;
+  phone_e164: string | null;
+  whatsapp_e164: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  locale: string | null;
+  timezone: string | null;
+  attributes_json: unknown;
+  consent_email: boolean | null;
+  consent_sms: boolean | null;
+  consent_whatsapp: boolean | null;
+  consent_push: boolean | null;
+  consent_voice: boolean | null;
+  created_at: Date;
+  updated_at: Date;
+  deleted_at: Date | null;
+}
+
 @Injectable()
 export class ContactService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Idempotent contact upsert. Resolution order for matching an existing
-   * record:
-   *
-   *   1. (project, externalId)        — strongest signal, customer-supplied id
-   *   2. (project, email | phoneE164) — most-recent match
-   *
-   * If nothing matches, a new row is inserted.
-   */
+  @Audit('contact.upsert', { resourceType: 'Contact' })
   async upsert(tenantId: string, projectId: string, input: UpsertContactInput) {
-    const consent = {
-      consentEmail: input.consent?.email ?? undefined,
-      consentSms: input.consent?.sms ?? undefined,
-      consentWhatsapp: input.consent?.whatsapp ?? undefined,
-      consentPush: input.consent?.push ?? undefined,
-      consentVoice: input.consent?.voice ?? undefined,
-    };
-
-    let existing = input.externalId
-      ? await this.prisma.contact.findUnique({
-          where: { projectId_externalId: { projectId, externalId: input.externalId } },
-        })
-      : null;
+    // Resolution order: externalId > email > phoneE164
+    let existing: { id: string } | undefined;
+    if (input.externalId) {
+      const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM contacts
+         WHERE project_id = $1 AND external_id = $2 AND deleted_at IS NULL`,
+        projectId,
+        input.externalId,
+      );
+      existing = row;
+    }
     if (!existing && (input.email || input.phoneE164)) {
-      existing = await this.prisma.contact.findFirst({
-        where: {
-          projectId,
-          OR: [
-            input.email ? { email: input.email } : undefined,
-            input.phoneE164 ? { phoneE164: input.phoneE164 } : undefined,
-          ].filter(Boolean) as Prisma.ContactWhereInput[],
-          deletedAt: null,
-        },
-        orderBy: { updatedAt: 'desc' },
-      });
+      const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM contacts
+         WHERE project_id = $1
+           AND deleted_at IS NULL
+           AND (($2::text IS NOT NULL AND lower(email) = lower($2))
+                OR ($3::text IS NOT NULL AND phone_e164 = $3))
+         ORDER BY updated_at DESC LIMIT 1`,
+        projectId,
+        input.email ?? null,
+        input.phoneE164 ?? null,
+      );
+      existing = row;
     }
 
     if (existing) {
-      return this.prisma.contact.update({
-        where: { id: existing.id },
-        data: {
-          externalId: input.externalId ?? existing.externalId ?? undefined,
-          email: input.email ?? existing.email ?? undefined,
-          phoneE164: input.phoneE164 ?? existing.phoneE164 ?? undefined,
-          whatsappE164: input.whatsappE164 ?? existing.whatsappE164 ?? undefined,
-          firstName: input.firstName ?? existing.firstName ?? undefined,
-          lastName: input.lastName ?? existing.lastName ?? undefined,
-          locale: input.locale ?? existing.locale ?? undefined,
-          timezone: input.timezone ?? existing.timezone ?? undefined,
-          attributesJson: (input.attributes
-            ? { ...((existing.attributesJson as object | null) ?? {}), ...input.attributes }
-            : undefined) as any,
-          ...consent,
-        },
-      });
+      const [row] = await this.prisma.$queryRawUnsafe<ContactRow[]>(
+        `UPDATE contacts
+         SET external_id      = COALESCE($2, external_id),
+             email            = COALESCE($3, email),
+             phone_e164       = COALESCE($4, phone_e164),
+             whatsapp_e164    = COALESCE($5, whatsapp_e164),
+             first_name       = COALESCE($6, first_name),
+             last_name        = COALESCE($7, last_name),
+             locale           = COALESCE($8, locale),
+             timezone         = COALESCE($9, timezone),
+             attributes_json  = CASE WHEN $10::jsonb IS NOT NULL
+                                     THEN COALESCE(attributes_json, '{}'::jsonb) || $10::jsonb
+                                     ELSE attributes_json END,
+             consent_email    = COALESCE($11::boolean, consent_email),
+             consent_sms      = COALESCE($12::boolean, consent_sms),
+             consent_whatsapp = COALESCE($13::boolean, consent_whatsapp),
+             consent_push     = COALESCE($14::boolean, consent_push),
+             consent_voice    = COALESCE($15::boolean, consent_voice),
+             updated_at       = now()
+         WHERE id = $1 AND deleted_at IS NULL
+         RETURNING *`,
+        existing.id,
+        input.externalId ?? null,
+        input.email?.toLowerCase() ?? null,
+        input.phoneE164 ?? null,
+        input.whatsappE164 ?? null,
+        input.firstName ?? null,
+        input.lastName ?? null,
+        input.locale ?? null,
+        input.timezone ?? null,
+        input.attributes ? JSON.stringify(input.attributes) : null,
+        input.consent?.email ?? null,
+        input.consent?.sms ?? null,
+        input.consent?.whatsapp ?? null,
+        input.consent?.push ?? null,
+        input.consent?.voice ?? null,
+      );
+      return row;
     }
 
-    return this.prisma.contact.create({
-      data: {
-        tenantId,
-        projectId,
-        externalId: input.externalId,
-        email: input.email,
-        phoneE164: input.phoneE164,
-        whatsappE164: input.whatsappE164,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        locale: input.locale,
-        timezone: input.timezone,
-        attributesJson: (input.attributes ?? undefined) as any,
-        ...consent,
-      },
-    });
+    const [row] = await this.prisma.$queryRawUnsafe<ContactRow[]>(
+      `INSERT INTO contacts
+         (tenant_id, project_id, external_id, email, phone_e164, whatsapp_e164,
+          first_name, last_name, locale, timezone, attributes_json,
+          consent_email, consent_sms, consent_whatsapp, consent_push, consent_voice)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15,$16)
+       RETURNING *`,
+      tenantId,
+      projectId,
+      input.externalId ?? null,
+      input.email?.toLowerCase() ?? null,
+      input.phoneE164 ?? null,
+      input.whatsappE164 ?? null,
+      input.firstName ?? null,
+      input.lastName ?? null,
+      input.locale ?? null,
+      input.timezone ?? null,
+      input.attributes ? JSON.stringify(input.attributes) : null,
+      input.consent?.email ?? null,
+      input.consent?.sms ?? null,
+      input.consent?.whatsapp ?? null,
+      input.consent?.push ?? null,
+      input.consent?.voice ?? null,
+    );
+    return row;
   }
 
   async list(
@@ -106,65 +150,87 @@ export class ContactService {
     opts: { limit?: number; cursor?: string; search?: string } = {},
   ) {
     const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
-    const where: Prisma.ContactWhereInput = {
+    const rows = await this.prisma.$queryRawUnsafe<ContactRow[]>(
+      `SELECT * FROM contacts
+       WHERE  tenant_id  = $1
+         AND  project_id = $2
+         AND  deleted_at IS NULL
+         AND  ($3::text IS NULL OR (
+                lower(email)         LIKE lower('%' || $3 || '%')
+                OR phone_e164        LIKE '%' || $3 || '%'
+                OR lower(first_name) LIKE lower('%' || $3 || '%')
+                OR lower(last_name)  LIKE lower('%' || $3 || '%')
+                OR external_id       LIKE '%' || $3 || '%'
+              ))
+         AND  ($4::uuid IS NULL
+               OR updated_at < (SELECT updated_at FROM contacts WHERE id = $4))
+       ORDER  BY updated_at DESC
+       LIMIT  $5`,
       tenantId,
       projectId,
-      deletedAt: null,
-      ...(opts.search
-        ? {
-            OR: [
-              { email: { contains: opts.search, mode: 'insensitive' } },
-              { phoneE164: { contains: opts.search } },
-              { firstName: { contains: opts.search, mode: 'insensitive' } },
-              { lastName: { contains: opts.search, mode: 'insensitive' } },
-              { externalId: { contains: opts.search } },
-            ],
-          }
-        : {}),
-    };
-    const items = await this.prisma.contact.findMany({
-      where,
-      take: limit + 1,
-      ...(opts.cursor ? { skip: 1, cursor: { id: opts.cursor } } : {}),
-      orderBy: { updatedAt: 'desc' },
-    });
-    const hasMore = items.length > limit;
-    const sliced = hasMore ? items.slice(0, limit) : items;
-    return {
-      items: sliced,
-      nextCursor: hasMore ? sliced[sliced.length - 1]?.id : null,
-    };
+      opts.search ?? null,
+      opts.cursor ?? null,
+      limit + 1,
+    );
+    const hasMore = rows.length > limit;
+    const items = hasMore ? rows.slice(0, limit) : rows;
+    return { items, nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null };
   }
 
   async get(tenantId: string, projectId: string, id: string) {
-    const found = await this.prisma.contact.findFirst({
-      where: { id, tenantId, projectId, deletedAt: null },
-    });
-    if (!found) throw new NotFoundException('contact not found');
-    return found;
-  }
-
-  async update(tenantId: string, projectId: string, id: string, patch: UpsertContactInput) {
-    await this.get(tenantId, projectId, id);
-    return this.upsert(tenantId, projectId, patch);
+    const [row] = await this.prisma.$queryRawUnsafe<ContactRow[]>(
+      `SELECT * FROM contacts
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND deleted_at IS NULL`,
+      id,
+      tenantId,
+      projectId,
+    );
+    if (!row) throw new BadRequestException('contact not found');
+    return row;
   }
 
   async softDelete(tenantId: string, projectId: string, id: string) {
-    await this.get(tenantId, projectId, id);
-    await this.prisma.contact.update({ where: { id }, data: { deletedAt: new Date() } });
+    const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `UPDATE contacts SET deleted_at = now(), updated_at = now()
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND deleted_at IS NULL
+       RETURNING id`,
+      id,
+      tenantId,
+      projectId,
+    );
+    if (!row) throw new BadRequestException('contact not found');
   }
 
-  async suppress(
-    tenantId: string,
-    projectId: string,
-    channel: 'EMAIL' | 'SMS' | 'WHATSAPP' | 'PUSH' | 'VOICE',
-    identifier: string,
-    reason: string,
-  ) {
-    return this.prisma.suppressionEntry.upsert({
-      where: { projectId_channel_identifier: { projectId, channel, identifier } },
-      update: { reason },
-      create: { tenantId, projectId, channel, identifier, reason },
-    });
+  bulkCount(tenantId: string, projectId: string) {
+    return this.prisma.$queryRawUnsafe<{ total: bigint }[]>(
+      `SELECT COUNT(*)::bigint AS total
+       FROM contacts
+       WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+      tenantId,
+      projectId,
+    );
+  }
+
+  @Audit('contact.merge', { resourceType: 'Contact' })
+  async mergeContacts(tenantId: string, projectId: string, keepId: string, mergeId: string) {
+    if (keepId === mergeId) throw new BadRequestException('cannot merge a contact with itself');
+    await this.get(tenantId, projectId, keepId);
+    await this.get(tenantId, projectId, mergeId);
+    // Reassign messages and conversations before soft-deleting the merged contact
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE messages SET contact_id = $1 WHERE contact_id = $2`,
+      keepId,
+      mergeId,
+    );
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE conversations SET contact_id = $1 WHERE contact_id = $2`,
+      keepId,
+      mergeId,
+    );
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE contacts SET deleted_at = now(), updated_at = now() WHERE id = $1`,
+      mergeId,
+    );
+    return this.get(tenantId, projectId, keepId);
   }
 }

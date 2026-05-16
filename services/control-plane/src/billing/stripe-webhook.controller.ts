@@ -127,24 +127,28 @@ export class StripeWebhookController {
     const cancelAt =
       typeof obj.cancel_at === 'number' ? new Date(obj.cancel_at * 1000) : null;
 
-    await this.prisma.subscription.updateMany({
-      where: { stripeSubscriptionId: stripeSubID },
-      data: {
-        status,
-        stripeCustomerId: stripeCustomer ?? undefined,
-        currentPeriodStart: periodStart,
-        currentPeriodEnd: periodEnd,
-        cancelAt,
-      },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE subscriptions
+       SET status = $2,
+           stripe_customer_id = COALESCE($3, stripe_customer_id),
+           current_period_start = $4::timestamptz,
+           current_period_end = $5::timestamptz,
+           cancel_at = $6,
+           updated_at = now()
+       WHERE stripe_subscription_id = $1`,
+      stripeSubID, status, stripeCustomer ?? null,
+      periodStart, periodEnd, cancelAt,
+    );
   }
 
   private async handleSubscriptionCancel(obj: Record<string, unknown>) {
     const stripeSubID = String(obj.id ?? '');
-    await this.prisma.subscription.updateMany({
-      where: { stripeSubscriptionId: stripeSubID },
-      data: { status: 'CANCELLED', cancelledAt: new Date() },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE subscriptions
+       SET status = 'CANCELLED', cancelled_at = now(), updated_at = now()
+       WHERE stripe_subscription_id = $1`,
+      stripeSubID,
+    );
   }
 
   private async handleInvoicePaid(obj: Record<string, unknown>) {
@@ -153,18 +157,20 @@ export class StripeWebhookController {
       typeof obj.status_transitions === 'object' && obj.status_transitions !== null
         ? extractPaidAt(obj.status_transitions as Record<string, unknown>)
         : new Date();
-    await this.prisma.invoice.updateMany({
-      where: { stripeInvoiceId: stripeInvoiceID },
-      data: { status: 'PAID', paidAt },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE invoices SET status = 'PAID', paid_at = $2::timestamptz, updated_at = now()
+       WHERE stripe_invoice_id = $1`,
+      stripeInvoiceID, paidAt,
+    );
   }
 
   private async handleInvoicePaymentFailed(obj: Record<string, unknown>) {
     const stripeInvoiceID = String(obj.id ?? '');
-    await this.prisma.invoice.updateMany({
-      where: { stripeInvoiceId: stripeInvoiceID },
-      data: { status: 'OPEN' }, // stays OPEN, dunning workflow takes over
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE invoices SET status = 'OPEN', updated_at = now()
+       WHERE stripe_invoice_id = $1`,
+      stripeInvoiceID,
+    );
     // Subscription transitions to PAST_DUE, which the next
     // customer.subscription.updated event will set.
   }

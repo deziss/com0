@@ -1,7 +1,7 @@
 // Per-message cost drill-in.
 //
 // Operators ask "exactly what did we charge for this one send?". The
-// dispatcher already writes `costMicrosUsd` onto the Message row at
+// dispatcher already writes `cost_micros_usd` onto the Message row at
 // finalisation; this service exposes the breakdown:
 //
 //   • provider cost  — wholesale rate × units (segments / message /
@@ -43,6 +43,16 @@ export interface MessageCostBreakdown {
   createdAt: string;
 }
 
+interface MsgRow {
+  id: string;
+  channel: string;
+  provider: string | null;
+  to_identifier: string | null;
+  cost_micros_usd: bigint | null;
+  created_at: Date;
+  metadata_json: unknown;
+}
+
 @Injectable()
 export class CostLogService {
   constructor(
@@ -55,24 +65,19 @@ export class CostLogService {
     projectId: string,
     messageId: string,
   ): Promise<MessageCostBreakdown> {
-    const m = await this.prisma.message.findFirst({
-      where: { id: messageId, tenantId, projectId },
-      select: {
-        id: true,
-        channel: true,
-        providerKind: true,
-        toIdentifier: true,
-        costMicrosUsd: true,
-        deliveredAt: true,
-        sentAt: true,
-        createdAt: true,
-        payloadJson: true,
-      },
-    });
+    const [m] = await this.prisma.$queryRawUnsafe<MsgRow[]>(
+      `SELECT id, channel, provider, to_identifier, cost_micros_usd, created_at, metadata_json
+       FROM messages
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       LIMIT 1`,
+      messageId,
+      tenantId,
+      projectId,
+    );
     if (!m) throw new NotFoundException('message not found');
 
-    const country = pickCountry(m.toIdentifier ?? '');
-    const body = extractBody(m.payloadJson);
+    const country = pickCountry(m.to_identifier ?? '');
+    const body = extractBody(m.metadata_json);
     const channel = m.channel as RateChannel;
 
     let estimate;
@@ -87,10 +92,10 @@ export class CostLogService {
     } catch {
       estimate = null;
     }
-    const provider = m.providerKind ? String(m.providerKind).toLowerCase() : null;
+    const provider = m.provider ? String(m.provider).toLowerCase() : null;
     const matched = estimate?.providers.find((p) => p.provider === provider) ?? estimate?.providers[0];
 
-    const stored = m.costMicrosUsd != null ? Number(m.costMicrosUsd) : null;
+    const stored = m.cost_micros_usd != null ? Number(m.cost_micros_usd) : null;
     const total = matched?.totalMicros ?? stored ?? 0;
     const drift = stored != null ? total - stored : 0;
 
@@ -98,7 +103,7 @@ export class CostLogService {
       messageId: m.id,
       channel: m.channel,
       provider,
-      to: m.toIdentifier,
+      to: m.to_identifier,
       unitCount: matched?.unitCount ?? estimate?.unitCountPerMessage ?? 1,
       unit: matched?.unit ?? 'message',
       providerCostMicros: matched?.providerCostMicros ?? 0,
@@ -109,8 +114,8 @@ export class CostLogService {
       totalMicros: total,
       storedCostMicros: stored,
       ratecardDriftMicros: drift,
-      finalisedAt: (m.deliveredAt ?? m.sentAt)?.toISOString() ?? null,
-      createdAt: m.createdAt.toISOString(),
+      finalisedAt: m.created_at.toISOString(),
+      createdAt: m.created_at.toISOString(),
     };
   }
 
@@ -124,13 +129,13 @@ export class CostLogService {
     type Row = { channel: string; country: string; messages: bigint; total: bigint };
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT channel,
-              COALESCE(SUBSTRING("toIdentifier" FROM '^\\+(\\d{1,3})'), 'unknown') AS country,
+              COALESCE(SUBSTRING(to_identifier FROM '^\\+(\\d{1,3})'), 'unknown') AS country,
               COUNT(*)::bigint AS messages,
-              COALESCE(SUM("costMicrosUsd"), 0)::bigint AS total
+              COALESCE(SUM(cost_micros_usd), 0)::bigint AS total
        FROM messages
-       WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
          AND direction = 'OUTBOUND'
-         AND "createdAt" >= now() - ($3 || ' days')::interval
+         AND created_at >= now() - ($3 || ' days')::interval
        GROUP BY channel, country
        ORDER BY total DESC`,
       tenantId,
@@ -148,9 +153,9 @@ export class CostLogService {
 
 // ---------- Helpers --------------------------------------------------------
 
-function extractBody(payload: unknown): string {
-  if (payload && typeof payload === 'object') {
-    const obj = payload as Record<string, unknown>;
+function extractBody(metadata: unknown): string {
+  if (metadata && typeof metadata === 'object') {
+    const obj = metadata as Record<string, unknown>;
     if (typeof obj.text === 'string') return obj.text;
     if (typeof obj.body === 'string') return obj.body;
   }

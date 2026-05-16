@@ -1,8 +1,8 @@
 // Audit log writer.
 //
 // Every mutation that touches tenant-owned data flows through `record()`.
-// Rows are append-only and hash-chained: each row's `rowHash` is
-// sha256(prevHash || canonicalJSON(this)) — so a modified or deleted row
+// Rows are append-only and hash-chained: each row's row_hash is
+// sha256(prevHash || canonicalJSON(this)) — a modified or deleted row
 // breaks the chain and surfaces during integrity checks.
 //
 // We serialize hash-chain writes per-tenant via a Postgres advisory lock so
@@ -21,13 +21,35 @@ export type AuditOutcome = 'SUCCESS' | 'FAILURE' | 'DENIED';
 export interface RecordAuditInput {
   tenantId: string;
   projectId?: string | null;
-  action: string;            // e.g. "project.create", "api_key.revoke"
-  resourceType: string;      // e.g. "Project", "ApiKey"
+  action: string;
+  resourceType: string;
   resourceId?: string | null;
   outcome?: AuditOutcome;
   reason?: string | null;
   diff?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
+}
+
+interface AuditRow {
+  id: string;
+  tenant_id: string;
+  project_id: string | null;
+  actor_kind: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  actor_ip: string | null;
+  actor_ua: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  outcome: string;
+  reason: string | null;
+  request_id: string | null;
+  diff_json: unknown;
+  metadata_json: unknown;
+  prev_hash: string | null;
+  row_hash: string;
+  occurred_at: Date;
 }
 
 @Injectable()
@@ -48,21 +70,20 @@ export class AuditService {
     const actorIp = ctx?.actorIp ?? null;
     const actorUa = ctx?.actorUa ?? null;
 
-    // Lock per-tenant. The lock key is a 64-bit number derived from the
-    // tenant uuid; collisions across tenants are extremely unlikely and
-    // would just briefly serialise unrelated audit writes.
     const lockKey = lockKeyFromUuid(input.tenantId);
 
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock($1)`, lockKey);
 
-        const last = await tx.auditEvent.findFirst({
-          where: { tenantId: input.tenantId },
-          orderBy: { occurredAt: 'desc' },
-          select: { rowHash: true },
-        });
-        const prevHash = last?.rowHash ?? null;
+        const [last] = await tx.$queryRawUnsafe<{ row_hash: string | null }[]>(
+          `SELECT row_hash FROM audit_events
+           WHERE tenant_id = $1
+           ORDER BY occurred_at DESC
+           LIMIT 1`,
+          input.tenantId,
+        );
+        const prevHash = last?.row_hash ?? null;
 
         const occurredAt = new Date();
         const canonical = canonicalize({
@@ -86,28 +107,32 @@ export class AuditService {
         });
         const rowHash = sha256Hex(`${prevHash ?? ''}|${canonical}`);
 
-        await tx.auditEvent.create({
-          data: {
-            tenantId: input.tenantId,
-            projectId: input.projectId ?? null,
-            actorKind,
-            actorId,
-            actorEmail,
-            actorIp,
-            actorUa,
-            action: input.action,
-            resourceType: input.resourceType,
-            resourceId: input.resourceId ?? null,
-            outcome: input.outcome ?? 'SUCCESS',
-            reason: input.reason ?? null,
-            requestId,
-            diffJson: (input.diff ?? undefined) as any,
-            metadataJson: (input.metadata ?? undefined) as any,
-            prevHash,
-            rowHash,
-            occurredAt,
-          },
-        });
+        await tx.$executeRawUnsafe(
+          `INSERT INTO audit_events
+             (tenant_id, project_id, actor_kind, actor_id, actor_email, actor_ip,
+              actor_ua, action, resource_type, resource_id, outcome, reason,
+              request_id, diff_json, metadata_json, prev_hash, row_hash, occurred_at)
+           VALUES ($1,$2,$3,$4,$5,$6::inet,$7,$8,$9,$10,$11,$12,$13,
+                   $14::jsonb,$15::jsonb,$16,$17,$18)`,
+          input.tenantId,
+          input.projectId ?? null,
+          actorKind,
+          actorId,
+          actorEmail,
+          actorIp,
+          actorUa,
+          input.action,
+          input.resourceType,
+          input.resourceId ?? null,
+          input.outcome ?? 'SUCCESS',
+          input.reason ?? null,
+          requestId,
+          input.diff ? JSON.stringify(input.diff) : null,
+          input.metadata ? JSON.stringify(input.metadata) : null,
+          prevHash,
+          rowHash,
+          occurredAt,
+        );
       });
     } catch (e) {
       // Audit must never throw out of the request path — log + drop.
@@ -115,47 +140,52 @@ export class AuditService {
     }
   }
 
-  /**
-   * Walk the chain for a tenant and verify every row's rowHash matches
-   * sha256(prevHash || canonicalJSON(row)). Returns the first mismatch.
-   * Used by SOC 2 attestation tooling and by ad-hoc support investigations.
-   */
-  async verifyChain(tenantId: string, since?: Date): Promise<{ ok: true } | { ok: false; brokenAt: string }> {
-    const rows = await this.prisma.auditEvent.findMany({
-      where: { tenantId, ...(since ? { occurredAt: { gte: since } } : {}) },
-      orderBy: { occurredAt: 'asc' },
-    });
+  async verifyChain(
+    tenantId: string,
+    since?: Date,
+  ): Promise<{ ok: true } | { ok: false; brokenAt: string }> {
+    const params: unknown[] = [tenantId];
+    let sinceFilter = '';
+    if (since) {
+      params.push(since);
+      sinceFilter = `AND occurred_at >= $${params.length}`;
+    }
+    const rows = await this.prisma.$queryRawUnsafe<AuditRow[]>(
+      `SELECT * FROM audit_events
+       WHERE tenant_id = $1 ${sinceFilter}
+       ORDER BY occurred_at ASC`,
+      ...params,
+    );
     let prev: string | null = null;
     for (const r of rows) {
       const canonical = canonicalize({
-        tenantId: r.tenantId,
-        projectId: r.projectId,
-        actorKind: r.actorKind,
-        actorId: r.actorId,
-        actorEmail: r.actorEmail,
-        actorIp: r.actorIp,
-        actorUa: r.actorUa,
+        tenantId: r.tenant_id,
+        projectId: r.project_id,
+        actorKind: r.actor_kind,
+        actorId: r.actor_id,
+        actorEmail: r.actor_email,
+        actorIp: r.actor_ip,
+        actorUa: r.actor_ua,
         action: r.action,
-        resourceType: r.resourceType,
-        resourceId: r.resourceId,
+        resourceType: r.resource_type,
+        resourceId: r.resource_id,
         outcome: r.outcome,
         reason: r.reason,
-        requestId: r.requestId,
-        diff: r.diffJson,
-        metadata: r.metadataJson,
-        prevHash: r.prevHash,
-        occurredAt: r.occurredAt.toISOString(),
+        requestId: r.request_id,
+        diff: r.diff_json,
+        metadata: r.metadata_json,
+        prevHash: r.prev_hash,
+        occurredAt: r.occurred_at.toISOString(),
       });
       const expected = sha256Hex(`${prev ?? ''}|${canonical}`);
-      if (expected !== r.rowHash) return { ok: false, brokenAt: r.id };
-      prev = r.rowHash;
+      if (expected !== r.row_hash) return { ok: false, brokenAt: r.id };
+      prev = r.row_hash;
     }
     return { ok: true };
   }
 }
 
 function canonicalize(obj: unknown): string {
-  // Stable JSON: sort keys at every level.
   return JSON.stringify(sortKeys(obj));
 }
 
@@ -175,10 +205,8 @@ function sha256Hex(s: string): string {
   return createHash('sha256').update(s, 'utf8').digest('hex');
 }
 
-/** Convert a uuid to a stable bigint suitable for pg_advisory_xact_lock. */
 function lockKeyFromUuid(uuid: string): bigint {
   const hex = uuid.replace(/-/g, '').slice(0, 16);
-  // Postgres advisory lock keys are signed 64-bit; mask the high bit off.
   const n = BigInt('0x' + hex);
   return n & 0x7fffffffffffffffn;
 }

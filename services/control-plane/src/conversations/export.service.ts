@@ -39,23 +39,61 @@ export interface ExportResult {
   body: string;
 }
 
+interface ConvRow {
+  id: string;
+  channel: string;
+  status: string;
+  resolved_at: Date | null;
+  created_at: Date;
+  metadata_json: unknown;
+  contact_email: string | null;
+  contact_phone: string | null;
+  contact_first: string | null;
+  contact_last: string | null;
+}
+
+interface MsgRow {
+  id: string;
+  direction: 'INBOUND' | 'OUTBOUND';
+  channel: string;
+  status: string;
+  from_identifier: string | null;
+  to_identifier: string | null;
+  subject: string | null;
+  body_preview: string | null;
+  metadata_json: unknown;
+  created_at: Date;
+}
+
 @Injectable()
 export class ConversationExportService {
   constructor(private readonly prisma: PrismaService) {}
 
   async export(input: ExportInput): Promise<ExportResult> {
-    const conv = await this.prisma.conversation.findFirst({
-      where: { id: input.conversationId, tenantId: input.tenantId, projectId: input.projectId },
-      include: {
-        contact: { select: { id: true, email: true, phoneE164: true, firstName: true, lastName: true } },
-      },
-    });
+    const [conv] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
+      `SELECT c.id, c.channel, c.status, c.resolved_at, c.created_at, c.metadata_json,
+              ct.email AS contact_email, ct.phone_e164 AS contact_phone,
+              ct.first_name AS contact_first, ct.last_name AS contact_last
+       FROM conversations c
+       LEFT JOIN contacts ct ON ct.id = c.contact_id
+       WHERE c.id = $1 AND c.tenant_id = $2 AND c.project_id = $3
+       LIMIT 1`,
+      input.conversationId,
+      input.tenantId,
+      input.projectId,
+    );
     if (!conv) throw new NotFoundException('conversation not found');
 
-    const messages = await this.prisma.message.findMany({
-      where: { conversationId: input.conversationId },
-      orderBy: { createdAt: 'asc' },
-    });
+    const messages = await this.prisma.$queryRawUnsafe<MsgRow[]>(
+      `SELECT m.id, m.direction, m.channel, m.status,
+              m.from_identifier, m.to_identifier, m.subject,
+              m.body_preview, m.metadata_json, m.created_at
+       FROM conversation_messages cm
+       JOIN messages m ON m.id = cm.message_id
+       WHERE cm.conversation_id = $1::uuid
+       ORDER BY m.created_at ASC`,
+      input.conversationId,
+    );
 
     const includeNotes = input.includeNotes !== false;
     const notes = includeNotes
@@ -73,22 +111,29 @@ export class ConversationExportService {
         {
           conversation: {
             id: conv.id,
-            primaryChannel: conv.primaryChannel,
-            state: conv.state,
-            createdAt: conv.createdAt.toISOString(),
-            resolvedAt: conv.resolvedAt?.toISOString() ?? null,
-            contact: conv.contact ?? null,
+            channel: conv.channel,
+            status: conv.status,
+            createdAt: conv.created_at.toISOString(),
+            resolvedAt: conv.resolved_at?.toISOString() ?? null,
+            contact: conv.contact_email || conv.contact_phone
+              ? {
+                  email: conv.contact_email,
+                  phone: conv.contact_phone,
+                  firstName: conv.contact_first,
+                  lastName: conv.contact_last,
+                }
+              : null,
           },
           messages: messages.map((m) => ({
             id: m.id,
             direction: m.direction,
             channel: m.channel,
             status: m.status,
-            from: m.fromIdentifier,
-            to: m.toIdentifier,
+            from: m.from_identifier,
+            to: m.to_identifier,
             subject: m.subject,
-            body: extractBody(m.renderedJson, m.payloadJson),
-            createdAt: m.createdAt.toISOString(),
+            body: extractBody(m.metadata_json, m.body_preview),
+            createdAt: m.created_at.toISOString(),
           })),
           notes: notes.map((n) => ({
             id: n.id,
@@ -113,22 +158,22 @@ export class ConversationExportService {
     if (input.format === 'markdown') {
       const lines: string[] = [];
       lines.push(`# Conversation ${conv.id}`, '');
-      lines.push(`**Channel:** ${conv.primaryChannel}`);
-      lines.push(`**State:** ${conv.state}`);
-      lines.push(`**Started:** ${conv.createdAt.toISOString()}`);
-      if (conv.resolvedAt) lines.push(`**Resolved:** ${conv.resolvedAt.toISOString()}`);
-      if (conv.contact) {
-        const name = [conv.contact.firstName, conv.contact.lastName].filter(Boolean).join(' ') || '_unnamed_';
-        lines.push(`**Contact:** ${name} (${conv.contact.email ?? conv.contact.phoneE164 ?? '—'})`);
+      lines.push(`**Channel:** ${conv.channel}`);
+      lines.push(`**Status:** ${conv.status}`);
+      lines.push(`**Started:** ${conv.created_at.toISOString()}`);
+      if (conv.resolved_at) lines.push(`**Resolved:** ${conv.resolved_at.toISOString()}`);
+      if (conv.contact_email || conv.contact_phone) {
+        const name = [conv.contact_first, conv.contact_last].filter(Boolean).join(' ') || '_unnamed_';
+        lines.push(`**Contact:** ${name} (${conv.contact_email ?? conv.contact_phone ?? '—'})`);
       }
       lines.push('', '---', '');
       for (const m of messages) {
         const dir = m.direction === 'INBOUND' ? '⬅️ Customer' : '➡️ Us';
         lines.push(
-          `### ${m.createdAt.toISOString().replace('T', ' ').slice(0, 19)}  ·  ${dir} via ${m.channel}`,
+          `### ${m.created_at.toISOString().replace('T', ' ').slice(0, 19)}  ·  ${dir} via ${m.channel}`,
         );
         if (m.subject) lines.push(`*Subject:* ${escapeMarkdown(m.subject)}`);
-        const body = extractBody(m.renderedJson, m.payloadJson);
+        const body = extractBody(m.metadata_json, m.body_preview);
         lines.push('', body || '_(empty body)_', '');
       }
       if (notes.length > 0) {
@@ -178,16 +223,14 @@ interface RawNote {
   mention_user_ids: string[];
 }
 
-function extractBody(rendered: unknown, payload: unknown): string {
-  for (const blob of [rendered, payload]) {
-    if (blob && typeof blob === 'object') {
-      const obj = blob as Record<string, unknown>;
-      if (typeof obj.text === 'string') return obj.text;
-      if (typeof obj.body === 'string') return obj.body;
-      if (typeof obj.html === 'string') return (obj.html as string).replace(/<[^>]+>/g, ' ');
-    }
+function extractBody(metadata: unknown, bodyPreview: string | null): string {
+  if (metadata && typeof metadata === 'object') {
+    const obj = metadata as Record<string, unknown>;
+    if (typeof obj.text === 'string') return obj.text;
+    if (typeof obj.body === 'string') return obj.body;
+    if (typeof obj.html === 'string') return (obj.html as string).replace(/<[^>]+>/g, ' ');
   }
-  return '';
+  return bodyPreview ?? '';
 }
 
 function escapeMarkdown(s: string): string {
@@ -195,26 +238,16 @@ function escapeMarkdown(s: string): string {
 }
 
 function renderHtml(
-  conv: { id: string; primaryChannel: string; state: string; createdAt: Date; resolvedAt: Date | null },
-  messages: {
-    id: string;
-    direction: 'INBOUND' | 'OUTBOUND';
-    channel: string;
-    subject: string | null;
-    fromIdentifier: string | null;
-    toIdentifier: string | null;
-    renderedJson: unknown;
-    payloadJson: unknown;
-    createdAt: Date;
-  }[],
+  conv: ConvRow,
+  messages: MsgRow[],
   notes: RawNote[],
 ): string {
   const items = messages.map((m) => {
-    const body = extractBody(m.renderedJson, m.payloadJson);
+    const body = extractBody(m.metadata_json, m.body_preview);
     const dir = m.direction === 'INBOUND' ? 'inbound' : 'outbound';
     return `<article class="msg msg-${dir}">
   <header>
-    <time>${m.createdAt.toISOString()}</time>
+    <time>${m.created_at.toISOString()}</time>
     <span class="dir">${m.direction}</span>
     <span class="ch">${m.channel}</span>
     ${m.subject ? `<strong>${escapeHtml(m.subject)}</strong>` : ''}
@@ -238,7 +271,7 @@ function renderHtml(
   .notes time { color: #666; margin-right: .5rem; }
 </style></head><body>
 <h1>Conversation ${conv.id}</h1>
-<p><strong>Channel:</strong> ${conv.primaryChannel} · <strong>State:</strong> ${conv.state}</p>
+<p><strong>Channel:</strong> ${conv.channel} · <strong>Status:</strong> ${conv.status}</p>
 ${items.join('\n')}
 ${notes.length > 0 ? `<div class="notes"><h2>Internal notes</h2><ul>${noteItems.join('\n')}</ul></div>` : ''}
 </body></html>`;

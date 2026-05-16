@@ -69,49 +69,59 @@ export class TemplateController {
     @Param('projectId') projectId: string,
     @Body() dto: CreateTemplateDto,
   ) {
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, tenantId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!project) throw new BadRequestException('project not found in tenant');
+    const projRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM projects WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL LIMIT 1`,
+      projectId, tenantId,
+    );
+    if (!projRows[0]) throw new BadRequestException('project not found in tenant');
 
     return this.prisma.$transaction(async (tx) => {
-      const tpl = await tx.messageTemplate.create({
-        data: {
-          tenantId,
-          projectId,
-          slug: dto.slug,
-          name: dto.name,
-          description: dto.description,
-          category: dto.category,
-          tags: dto.tags ?? [],
-          status: 'DRAFT',
-        },
-      });
-      const version = await tx.templateVersion.create({
-        data: {
-          templateId: tpl.id,
-          version: 1,
-          variantsJson: dto.variants as object,
-          engine: dto.engine ?? 'HANDLEBARS',
-          variableSchema: dto.variableSchema as object | undefined,
-        },
-      });
-      return tx.messageTemplate.update({
-        where: { id: tpl.id },
-        data: { activeVersionId: version.id },
-        include: { versions: true },
-      });
+      const [tpl] = await tx.$queryRawUnsafe<{ id: string }[]>(
+        `INSERT INTO message_templates
+           (tenant_id, project_id, slug, name, description, category, tags)
+         VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::text[])
+         RETURNING id`,
+        tenantId, projectId, dto.slug, dto.name,
+        dto.description ?? null, dto.category ?? null, dto.tags ?? [],
+      );
+      const [version] = await tx.$queryRawUnsafe<{ id: string }[]>(
+        `INSERT INTO template_versions
+           (template_id, version, variants_json, variables_json)
+         VALUES ($1::uuid, 1, $2::jsonb, $3::jsonb)
+         RETURNING id`,
+        tpl!.id,
+        JSON.stringify(dto.variants),
+        JSON.stringify(dto.variableSchema ?? []),
+      );
+      await tx.$executeRawUnsafe(
+        `UPDATE message_templates SET active_version_id = $2::uuid, updated_at = now() WHERE id = $1::uuid`,
+        tpl!.id, version!.id,
+      );
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT mt.*, COALESCE(
+           (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+            FROM template_versions v WHERE v.template_id = mt.id), '[]'::jsonb
+         ) AS versions
+         FROM message_templates mt WHERE mt.id = $1::uuid`,
+        tpl!.id,
+      );
+      return (rows as unknown[])[0];
     });
   }
 
   @Get()
   list(@Param('tenantId') tenantId: string, @Param('projectId') projectId: string) {
-    return this.prisma.messageTemplate.findMany({
-      where: { tenantId, projectId, deletedAt: null },
-      orderBy: { updatedAt: 'desc' },
-      include: { versions: { orderBy: { version: 'desc' }, take: 5 } },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT mt.*, COALESCE(
+         (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+          FROM (SELECT * FROM template_versions WHERE template_id = mt.id
+                ORDER BY version DESC LIMIT 5) v), '[]'::jsonb
+       ) AS versions
+       FROM message_templates mt
+       WHERE mt.tenant_id = $1::uuid AND mt.project_id = $2::uuid AND mt.deleted_at IS NULL
+       ORDER BY mt.updated_at DESC`,
+      tenantId, projectId,
+    );
   }
 
   @Get(':id')
@@ -120,12 +130,18 @@ export class TemplateController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const tpl = await this.prisma.messageTemplate.findFirst({
-      where: { id, tenantId, projectId, deletedAt: null },
-      include: { versions: { orderBy: { version: 'desc' } } },
-    });
-    if (!tpl) throw new BadRequestException('template not found');
-    return tpl;
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT mt.*, COALESCE(
+         (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+          FROM template_versions v WHERE v.template_id = mt.id), '[]'::jsonb
+       ) AS versions
+       FROM message_templates mt
+       WHERE mt.id = $1::uuid AND mt.tenant_id = $2::uuid AND mt.project_id = $3::uuid
+         AND mt.deleted_at IS NULL LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('template not found');
+    return rows[0];
   }
 
   @Post(':id/versions')
@@ -139,27 +155,33 @@ export class TemplateController {
     @Param('id') id: string,
     @Body() dto: CreateVersionDto,
   ) {
-    const tpl = await this.prisma.messageTemplate.findFirst({
-      where: { id, tenantId, projectId, deletedAt: null },
-      include: { versions: { orderBy: { version: 'desc' }, take: 1 } },
-    });
+    type TplRow = { id: string; latest_version: number | null };
+    const tplRows = await this.prisma.$queryRawUnsafe<TplRow[]>(
+      `SELECT mt.id,
+              (SELECT MAX(version) FROM template_versions WHERE template_id = mt.id) AS latest_version
+       FROM message_templates mt
+       WHERE mt.id = $1::uuid AND mt.tenant_id = $2::uuid AND mt.project_id = $3::uuid
+         AND mt.deleted_at IS NULL LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    const tpl = tplRows[0];
     if (!tpl) throw new BadRequestException('template not found');
-    const next = (tpl.versions[0]?.version ?? 0) + 1;
+    const next = (tpl.latest_version ?? 0) + 1;
     return this.prisma.$transaction(async (tx) => {
-      const version = await tx.templateVersion.create({
-        data: {
-          templateId: tpl.id,
-          version: next,
-          variantsJson: dto.variants as object,
-          engine: dto.engine ?? 'HANDLEBARS',
-          variableSchema: dto.variableSchema as object | undefined,
-        },
-      });
+      const [version] = await tx.$queryRawUnsafe<Record<string, unknown>[]>(
+        `INSERT INTO template_versions
+           (template_id, version, variants_json, variables_json)
+         VALUES ($1::uuid, $2, $3::jsonb, $4::jsonb)
+         RETURNING *`,
+        tpl.id, next,
+        JSON.stringify(dto.variants),
+        JSON.stringify(dto.variableSchema ?? []),
+      );
       if (dto.activate) {
-        await tx.messageTemplate.update({
-          where: { id: tpl.id },
-          data: { activeVersionId: version.id },
-        });
+        await tx.$executeRawUnsafe(
+          `UPDATE message_templates SET active_version_id = $2::uuid, updated_at = now() WHERE id = $1::uuid`,
+          tpl.id, version!.id,
+        );
       }
       return version;
     });
@@ -172,18 +194,24 @@ export class TemplateController {
     @Param('id') id: string,
     @Param('versionId') versionId: string,
   ) {
-    const tpl = await this.prisma.messageTemplate.findFirst({
-      where: { id, tenantId, projectId, deletedAt: null },
-    });
-    if (!tpl) throw new BadRequestException('template not found');
-    const v = await this.prisma.templateVersion.findFirst({
-      where: { id: versionId, templateId: id },
-    });
-    if (!v) throw new BadRequestException('version not found');
-    return this.prisma.messageTemplate.update({
-      where: { id },
-      data: { activeVersionId: versionId, status: 'APPROVED' },
-    });
+    const tplRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM message_templates
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
+         AND deleted_at IS NULL LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!tplRows[0]) throw new BadRequestException('template not found');
+    const vRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM template_versions WHERE id = $1::uuid AND template_id = $2::uuid LIMIT 1`,
+      versionId, id,
+    );
+    if (!vRows[0]) throw new BadRequestException('version not found');
+    const rows = await this.prisma.$queryRawUnsafe(
+      `UPDATE message_templates SET active_version_id = $2::uuid, updated_at = now()
+       WHERE id = $1::uuid RETURNING *`,
+      id, versionId,
+    );
+    return (rows as unknown[])[0];
   }
 
   @Post(':id/whatsapp/submit')
@@ -240,13 +268,16 @@ export class TemplateController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const tpl = await this.prisma.messageTemplate.findFirst({
-      where: { id, tenantId, projectId, deletedAt: null },
-    });
-    if (!tpl) throw new BadRequestException('template not found');
-    await this.prisma.messageTemplate.update({
-      where: { id },
-      data: { deletedAt: new Date(), status: 'ARCHIVED' },
-    });
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM message_templates
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
+         AND deleted_at IS NULL LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('template not found');
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE message_templates SET deleted_at = now(), updated_at = now() WHERE id = $1::uuid`,
+      id,
+    );
   }
 }

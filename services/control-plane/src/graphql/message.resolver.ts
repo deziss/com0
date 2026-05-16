@@ -23,15 +23,22 @@ export class MessageResolver {
     @Args('channel', { type: () => ChannelKindGql, nullable: true }) channel?: ChannelKindGql,
   ): Promise<MessageConnectionGql> {
     const take = Math.min(Math.max(limit, 1), 200);
-    const items = await this.prisma.message.findMany({
-      where: {
-        projectId,
-        ...(channel ? { channel } : {}),
-      },
-      take: take + 1,
-      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
-      orderBy: { createdAt: 'desc' },
-    });
+    const params: unknown[] = [projectId];
+    const where: string[] = ['project_id = $1::uuid'];
+    if (channel) { params.push(channel); where.push(`channel = $${params.length}`); }
+    let cursorClause = '';
+    if (cursor) {
+      params.push(cursor);
+      cursorClause = ` AND created_at < (SELECT created_at FROM messages WHERE id = $${params.length}::uuid)`;
+    }
+    params.push(take + 1);
+    const items = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT * FROM messages
+       WHERE ${where.join(' AND ')}${cursorClause}
+       ORDER BY created_at DESC
+       LIMIT $${params.length}`,
+      ...params,
+    );
     const hasMore = items.length > take;
     const sliced = hasMore ? items.slice(0, take) : items;
     return {
@@ -42,25 +49,28 @@ export class MessageResolver {
 
   @Query(() => MessageGql, { nullable: true })
   async message(@Args('id') id: string) {
-    return this.prisma.message.findUnique({ where: { id } });
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT * FROM messages WHERE id = $1::uuid LIMIT 1`,
+      id,
+    );
+    return rows[0] ?? null;
   }
 
   @Query(() => OverviewMetricsGql)
   async overviewMetrics(@Args('projectId') projectId: string): Promise<OverviewMetricsGql> {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    type CountRow = { n: bigint };
+    const countQuery = (where: string, ...extra: unknown[]) =>
+      this.prisma.$queryRawUnsafe<CountRow[]>(
+        `SELECT COUNT(*)::bigint AS n FROM messages
+         WHERE project_id = $1::uuid AND created_at >= $2::timestamptz ${where}`,
+        projectId, since, ...extra,
+      ).then((rows) => Number(rows[0]?.n ?? 0n));
     const [sent, delivered, failed, inbound] = await Promise.all([
-      this.prisma.message.count({
-        where: { projectId, direction: 'OUTBOUND', createdAt: { gte: since } },
-      }),
-      this.prisma.message.count({
-        where: { projectId, direction: 'OUTBOUND', status: 'DELIVERED', createdAt: { gte: since } },
-      }),
-      this.prisma.message.count({
-        where: { projectId, direction: 'OUTBOUND', status: 'FAILED', createdAt: { gte: since } },
-      }),
-      this.prisma.message.count({
-        where: { projectId, direction: 'INBOUND', createdAt: { gte: since } },
-      }),
+      countQuery(`AND direction = 'OUTBOUND'`),
+      countQuery(`AND direction = 'OUTBOUND' AND status = 'DELIVERED'`),
+      countQuery(`AND direction = 'OUTBOUND' AND status = 'FAILED'`),
+      countQuery(`AND direction = 'INBOUND'`),
     ]);
     const rate = sent === 0 ? 0 : (delivered / sent) * 100;
     // Spend rolls up via UsageRecord; placeholder until that aggregator lands.

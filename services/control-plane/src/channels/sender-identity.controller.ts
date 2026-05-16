@@ -73,11 +73,12 @@ export class SenderIdentityController {
     @Param('projectId') projectId: string,
     @Body() dto: CreateSenderDto,
   ) {
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, tenantId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!project) throw new BadRequestException('project not found in tenant');
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM projects
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL LIMIT 1`,
+      projectId, tenantId,
+    );
+    if (!rows[0]) throw new BadRequestException('project not found in tenant');
     return this.senders.create({ ...dto, tenantId, projectId });
   }
 

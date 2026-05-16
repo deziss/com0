@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 @Injectable()
 export class ConsentService {
@@ -66,7 +66,7 @@ export class ConsentService {
     return row?.consent_given ?? false;
   }
 
-  @Audit('CONSENT_RECORD')
+  @Audit('consent.record', { resourceType: 'Contact' })
   async record(projectId: string, contactId: string, input: {
     definitionId: string; action: 'GRANT' | 'REVOKE' | 'WITHDRAW' | 'EXPIRE';
     channel?: string; ipAddressRaw?: string; userAgent?: string;

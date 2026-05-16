@@ -49,13 +49,14 @@ export class SendTimeService {
     contactId: string;
     channel: BestTime['channel'];
   }): Promise<BestTime> {
-    const contact = await this.prisma.contact.findFirst({
-      where: { id: input.contactId, tenantId: input.tenantId, projectId: input.projectId },
-      select: { id: true, timezone: true, attributesJson: true },
-    });
+    const [contact] = await this.prisma.$queryRawUnsafe<{ id: string; timezone: string | null; attributes: unknown }[]>(
+      `SELECT id, timezone, attributes FROM contacts
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      input.contactId, input.tenantId, input.projectId,
+    );
     if (!contact) throw new NotFoundException('contact not found');
 
-    const cached = readCached(contact.attributesJson, input.channel);
+    const cached = readCached(contact.attributes, input.channel);
     if (cached && Date.now() - new Date(cached.computedAt).getTime() < RECOMPUTE_AFTER_MS) {
       return this.materialize(cached, contact.timezone, input.contactId, input.channel);
     }
@@ -84,15 +85,15 @@ export class SendTimeService {
     // channel, projected to hour-of-day in the contact's timezone.
     type Row = { occurred_at: Date; kind: string };
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT me."occurredAt" AS occurred_at, me.kind
+      `SELECT me.occurred_at, me.kind
        FROM message_events me
-       JOIN messages m ON m.id = me."messageId"
-       WHERE m."tenantId" = $1::uuid
-         AND m."projectId" = $2::uuid
-         AND m."contactId" = $3::uuid
+       JOIN messages m ON m.id = me.message_id
+       WHERE m.tenant_id = $1::uuid
+         AND m.project_id = $2::uuid
+         AND m.contact_id = $3::uuid
          AND m.channel = $4
          AND me.kind IN ('READ','CLICKED','DELIVERY_RECEIPT')
-       ORDER BY me."occurredAt" DESC
+       ORDER BY me.occurred_at DESC
        LIMIT 200`,
       tenantId,
       projectId,
@@ -161,17 +162,18 @@ export class SendTimeService {
   }
 
   private async cache(
-    contact: { id: string; attributesJson: unknown },
+    contact: { id: string; attributes: unknown },
     channel: BestTime['channel'],
     cached: CachedHistogram,
   ): Promise<void> {
-    const attrs = (contact.attributesJson ?? {}) as Record<string, unknown>;
+    const attrs = (contact.attributes ?? {}) as Record<string, unknown>;
     const sendTime = (attrs['_com0_sendTime'] ?? {}) as Record<string, CachedHistogram>;
     sendTime[channel] = cached;
-    await this.prisma.contact.update({
-      where: { id: contact.id },
-      data: { attributesJson: { ...attrs, _com0_sendTime: sendTime } as any },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE contacts SET attributes = $2::jsonb, updated_at = now() WHERE id = $1::uuid`,
+      contact.id,
+      JSON.stringify({ ...attrs, _com0_sendTime: sendTime }),
+    );
   }
 }
 

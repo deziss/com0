@@ -102,18 +102,20 @@ export class TrustPortalService {
   // no auth — but we scope by tenant slug, not id, so URL guessing
   // doesn't leak which tenant ids exist.
   async summary(slug: string): Promise<TrustPortalSummary> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { slug },
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        region: true,
-        dataResidency: true,
-        complianceTiers: true,
-      },
-    });
+    type TenantRow = {
+      id: string; slug: string; name: string; region: string;
+      data_residency: string; hipaa_enabled: boolean; pci_scope: boolean;
+    };
+    const [tenant] = await this.prisma.$queryRawUnsafe<TenantRow[]>(
+      `SELECT id, slug, name, region, data_residency, hipaa_enabled, pci_scope
+       FROM tenants WHERE slug = $1 AND deleted_at IS NULL LIMIT 1`,
+      slug,
+    );
     if (!tenant) throw new NotFoundException('tenant trust portal not found');
+    const complianceTiers = [
+      ...(tenant.hipaa_enabled ? ['HIPAA'] : []),
+      ...(tenant.pci_scope ? ['PCI'] : []),
+    ];
 
     type IncidentRow = { count: bigint };
     type VerificationRow = {
@@ -164,8 +166,8 @@ export class TrustPortalService {
         slug: tenant.slug,
         displayName: tenant.name,
         region: tenant.region,
-        dataResidency: tenant.dataResidency,
-        complianceTiers: tenant.complianceTiers,
+        dataResidency: tenant.data_residency,
+        complianceTiers,
       },
       systemStatus,
       openIncidentCount: openCount,

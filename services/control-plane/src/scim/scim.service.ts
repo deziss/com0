@@ -17,6 +17,10 @@
 //
 // Auth is via a tenant-specific bearer token issued out-of-band; SCIM
 // IdPs don't speak OAuth, just static bearer.
+//
+// Schema: the `users` table stores a single `full_name` column (not
+// firstName/lastName). We split on first space when projecting to the
+// SCIM givenName/familyName shape and recombine on write.
 
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
@@ -25,7 +29,6 @@ import { PrismaService } from '../common/prisma.service.js';
 const SCHEMA_USER = 'urn:ietf:params:scim:schemas:core:2.0:User';
 const SCHEMA_GROUP = 'urn:ietf:params:scim:schemas:core:2.0:Group';
 const SCHEMA_LIST = 'urn:ietf:params:scim:api:messages:2.0:ListResponse';
-const SCHEMA_PATCH_OP = 'urn:ietf:params:scim:api:messages:2.0:PatchOp';
 
 export interface ScimUser {
   schemas: string[];
@@ -46,6 +49,19 @@ export interface ScimGroup {
   meta: { resourceType: 'Group'; created: string; lastModified: string };
 }
 
+interface UserRow {
+  id: string;
+  email: string;
+  full_name: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+interface RoleMemberRow {
+  user_id: string;
+  email: string;
+}
+
 @Injectable()
 export class ScimService {
   constructor(private readonly prisma: PrismaService) {}
@@ -54,22 +70,35 @@ export class ScimService {
 
   async listUsers(tenantId: string, filter?: string, startIndex = 1, count = 100): Promise<unknown> {
     const where = parseFilter(filter, ['userName', 'externalId', 'emails.value']);
-    const users = await this.prisma.user.findMany({
-      where: {
-        tenantMembers: { some: { tenantId } },
-        ...(where.userName ? { email: where.userName } : {}),
-        ...(where.email ? { email: where.email } : {}),
-      } as never,
-      orderBy: { createdAt: 'asc' },
-      skip: Math.max(0, startIndex - 1),
-      take: Math.min(Math.max(count, 1), 200),
-    }).catch(() => []);
-    const total = await this.prisma.user.count({
-      where: { tenantMembers: { some: { tenantId } } } as never,
-    }).catch(() => users.length);
+    const params: unknown[] = [tenantId];
+    const conds: string[] = [
+      `EXISTS (SELECT 1 FROM tenant_members tm WHERE tm.user_id = u.id AND tm.tenant_id = $1::uuid)`,
+    ];
+    const emailFilter = where.userName ?? where.email;
+    if (emailFilter) {
+      params.push(emailFilter);
+      conds.push(`u.email = $${params.length}`);
+    }
+    params.push(Math.min(Math.max(count, 1), 200));
+    params.push(Math.max(0, startIndex - 1));
+    const users = await this.prisma.$queryRawUnsafe<UserRow[]>(
+      `SELECT u.id, u.email, u.full_name, u.created_at, u.updated_at
+       FROM users u
+       WHERE ${conds.join(' AND ')}
+       ORDER BY u.created_at ASC
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      ...params,
+    ).catch(() => [] as UserRow[]);
+
+    const totalRows = await this.prisma.$queryRawUnsafe<{ n: bigint }[]>(
+      `SELECT COUNT(*)::bigint AS n FROM users u
+       WHERE EXISTS (SELECT 1 FROM tenant_members tm WHERE tm.user_id = u.id AND tm.tenant_id = $1::uuid)`,
+      tenantId,
+    ).catch(() => [{ n: BigInt(users.length) }] as { n: bigint }[]);
+
     return {
       schemas: [SCHEMA_LIST],
-      totalResults: total,
+      totalResults: Number(totalRows[0]?.n ?? 0n),
       itemsPerPage: users.length,
       startIndex,
       Resources: users.map((u) => this.toScimUser(u)),
@@ -77,57 +106,67 @@ export class ScimService {
   }
 
   async getUser(tenantId: string, userId: string): Promise<ScimUser> {
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId, tenantMembers: { some: { tenantId } } } as never,
-    });
-    if (!user) throw new NotFoundException('user not found in this tenant');
-    return this.toScimUser(user);
+    const rows = await this.prisma.$queryRawUnsafe<UserRow[]>(
+      `SELECT u.id, u.email, u.full_name, u.created_at, u.updated_at
+       FROM users u
+       WHERE u.id = $1::uuid
+         AND EXISTS (SELECT 1 FROM tenant_members tm WHERE tm.user_id = u.id AND tm.tenant_id = $2::uuid)
+       LIMIT 1`,
+      userId, tenantId,
+    );
+    if (!rows[0]) throw new NotFoundException('user not found in this tenant');
+    return this.toScimUser(rows[0]);
   }
 
   async createUser(tenantId: string, payload: Partial<ScimUser>): Promise<ScimUser> {
     if (!payload.userName) throw new BadRequestException('userName is required');
     const email = payload.userName;
-    const existing = await this.prisma.user.findFirst({ where: { email } });
+    const fullName = joinName(payload.name?.givenName, payload.name?.familyName);
+
+    const existingRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM users WHERE email = $1 LIMIT 1`,
+      email,
+    );
     let userId: string;
-    if (existing) {
-      userId = existing.id;
+    if (existingRows[0]) {
+      userId = existingRows[0].id;
       // Already a member? SCIM POST returns 409 in that case.
-      const membership = await this.prisma.tenantMember.findFirst({
-        where: { tenantId, userId: existing.id },
-      });
-      if (membership) {
+      const memberRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM tenant_members WHERE tenant_id = $1::uuid AND user_id = $2::uuid LIMIT 1`,
+        tenantId, userId,
+      );
+      if (memberRows[0]) {
         throw new ConflictException('user already provisioned in this tenant');
       }
     } else {
-      const created = await this.prisma.user.create({
-        data: {
-          email,
-          firstName: payload.name?.givenName ?? null,
-          lastName: payload.name?.familyName ?? null,
-        } as never,
-      });
-      userId = created.id;
+      const created = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `INSERT INTO users (email, full_name, email_verified)
+         VALUES ($1, $2, FALSE)
+         RETURNING id`,
+        email, fullName,
+      );
+      userId = created[0]!.id;
     }
-    await this.prisma.tenantMember.create({
-      data: {
-        tenantId,
-        userId,
-        role: 'VIEWER',           // safe default; group sync upgrades it
-        acceptedAt: new Date(),
-      },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO tenant_members (tenant_id, user_id, role, accepted_at)
+       VALUES ($1::uuid, $2::uuid, 'VIEWER', now())
+       ON CONFLICT (tenant_id, user_id) DO UPDATE
+         SET accepted_at = now()`,
+      tenantId, userId,
+    );
     return this.getUser(tenantId, userId);
   }
 
   async replaceUser(tenantId: string, userId: string, payload: Partial<ScimUser>): Promise<ScimUser> {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        firstName: payload.name?.givenName ?? null,
-        lastName: payload.name?.familyName ?? null,
-        ...(payload.userName ? { email: payload.userName } : {}),
-      } as never,
-    });
+    const fullName = joinName(payload.name?.givenName, payload.name?.familyName);
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE users
+       SET full_name = $2,
+           email = COALESCE($3, email),
+           updated_at = now()
+       WHERE id = $1::uuid`,
+      userId, fullName, payload.userName ?? null,
+    );
     if (payload.active === false) {
       await this.deactivate(tenantId, userId);
     }
@@ -136,35 +175,53 @@ export class ScimService {
 
   async patchUser(tenantId: string, userId: string, ops: Array<{ op: string; path?: string; value?: unknown }>): Promise<ScimUser> {
     if (!Array.isArray(ops)) throw new BadRequestException('Operations[] required');
-    const data: Record<string, unknown> = {};
+    let givenName: string | undefined;
+    let familyName: string | undefined;
+    let email: string | undefined;
     let active: boolean | undefined;
+
+    // Pre-load current name so partial patches don't blank the other half.
+    const currentRows = await this.prisma.$queryRawUnsafe<{ full_name: string | null }[]>(
+      `SELECT full_name FROM users WHERE id = $1::uuid LIMIT 1`,
+      userId,
+    );
+    const [curGiven, curFamily] = splitName(currentRows[0]?.full_name ?? null);
+
     for (const op of ops) {
       const verb = op.op.toLowerCase();
       const path = (op.path ?? '').toLowerCase();
       if (verb === 'replace' || verb === 'add') {
         if (path === 'active' && typeof op.value === 'boolean') active = op.value;
-        else if (path === 'name.givenname') data.firstName = op.value as string;
-        else if (path === 'name.familyname') data.lastName = op.value as string;
+        else if (path === 'name.givenname') givenName = String(op.value ?? '');
+        else if (path === 'name.familyname') familyName = String(op.value ?? '');
         else if (path === 'username' || path === 'emails[primary eq true].value') {
-          data.email = op.value as string;
+          email = String(op.value ?? '');
         } else if (!path && typeof op.value === 'object' && op.value !== null) {
-          // Bulk PATCH — flatten into the same shape.
           const v = op.value as Record<string, unknown>;
           if ('active' in v && typeof v.active === 'boolean') active = v.active;
-          if ('userName' in v) data.email = v.userName;
+          if ('userName' in v) email = String(v.userName ?? '');
           if ('name' in v && typeof v.name === 'object' && v.name) {
             const n = v.name as Record<string, unknown>;
-            if ('givenName' in n) data.firstName = n.givenName;
-            if ('familyName' in n) data.lastName = n.familyName;
+            if ('givenName' in n) givenName = String(n.givenName ?? '');
+            if ('familyName' in n) familyName = String(n.familyName ?? '');
           }
         }
       } else if (verb === 'remove') {
-        if (path === 'name.givenname') data.firstName = null;
-        else if (path === 'name.familyname') data.lastName = null;
+        if (path === 'name.givenname') givenName = '';
+        else if (path === 'name.familyname') familyName = '';
       }
     }
-    if (Object.keys(data).length > 0) {
-      await this.prisma.user.update({ where: { id: userId }, data: data as never });
+
+    const nextFull = joinName(givenName ?? curGiven, familyName ?? curFamily);
+    if (nextFull !== (currentRows[0]?.full_name ?? null) || email !== undefined) {
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE users
+         SET full_name = $2,
+             email = COALESCE($3, email),
+             updated_at = now()
+         WHERE id = $1::uuid`,
+        userId, nextFull, email ?? null,
+      );
     }
     if (active === false) await this.deactivate(tenantId, userId);
     if (active === true) await this.reactivate(tenantId, userId);
@@ -172,25 +229,22 @@ export class ScimService {
   }
 
   async deactivateUser(tenantId: string, userId: string): Promise<void> {
-    // SCIM DELETE on a user means de-provision. We soft-delete the
-    // membership rather than hard-deleting the User record so audit
-    // trails still resolve to a name.
+    // SCIM DELETE on a user means de-provision. We clear `accepted_at` on
+    // the membership rather than hard-deleting so audit trails still
+    // resolve to a name.
     await this.deactivate(tenantId, userId);
   }
 
   // ---------- Groups -----------------------------------------------------
 
   async listGroups(tenantId: string, _filter?: string): Promise<unknown> {
-    // We expose tenant roles + project teams as SCIM groups so an IdP
-    // can sync membership the way it expects to.
+    // We expose tenant roles as SCIM groups so an IdP can sync membership
+    // the way it expects to.
     const roles = ['SUPERADMIN', 'ADMIN', 'DEVELOPER', 'OPERATOR', 'VIEWER', 'BILLING'];
     const groups = await Promise.all(
       roles.map(async (role) => {
-        const members = await this.prisma.tenantMember.findMany({
-          where: { tenantId, role: role as never },
-          include: { user: { select: { id: true, email: true } } },
-        });
-        return this.toScimRoleGroup(tenantId, role, members);
+        const members = await this.membersForRole(tenantId, role);
+        return this.toScimRoleGroup(role, members);
       }),
     );
     return {
@@ -203,18 +257,13 @@ export class ScimService {
   }
 
   async getGroup(tenantId: string, groupId: string): Promise<ScimGroup> {
-    // Group ids are deterministic: `role:<NAME>` so the IdP can address
-    // them without us having to mint UUIDs.
     if (!groupId.startsWith('role:')) throw new NotFoundException('group not found');
     const role = groupId.slice('role:'.length).toUpperCase();
-    const members = await this.prisma.tenantMember.findMany({
-      where: { tenantId, role: role as never },
-      include: { user: { select: { id: true, email: true } } },
-    });
-    if (members.length === 0 && !['SUPERADMIN', 'ADMIN', 'DEVELOPER', 'OPERATOR', 'VIEWER', 'BILLING'].includes(role)) {
+    if (!['SUPERADMIN', 'ADMIN', 'DEVELOPER', 'OPERATOR', 'VIEWER', 'BILLING'].includes(role)) {
       throw new NotFoundException('group not found');
     }
-    return this.toScimRoleGroup(tenantId, role, members);
+    const members = await this.membersForRole(tenantId, role);
+    return this.toScimRoleGroup(role, members);
   }
 
   async patchGroup(
@@ -226,8 +275,6 @@ export class ScimService {
     const role = groupId.slice('role:'.length).toUpperCase();
     for (const op of ops) {
       const verb = op.op.toLowerCase();
-      // IdPs send `{ op: "add", path: "members", value: [{ value: "<userId>" }] }`
-      // and `{ op: "remove", path: "members[value eq \"<userId>\"]" }`.
       if (verb === 'add' && (op.path === 'members' || !op.path)) {
         const list = Array.isArray(op.value) ? op.value : [op.value];
         for (const m of list) {
@@ -238,18 +285,20 @@ export class ScimService {
       } else if (verb === 'remove' && op.path?.startsWith('members[')) {
         const m = /value\s+eq\s+"([^"]+)"/.exec(op.path);
         if (m) {
-          await this.prisma.tenantMember.updateMany({
-            where: { tenantId, userId: m[1] },
-            data: { role: 'VIEWER' as never },
-          });
+          await this.prisma.$executeRawUnsafe(
+            `UPDATE tenant_members SET role = 'VIEWER', updated_at = now()
+             WHERE tenant_id = $1::uuid AND user_id = $2::uuid`,
+            tenantId, m[1],
+          );
         }
       } else if (verb === 'replace' && op.path === 'members') {
         const list = Array.isArray(op.value) ? op.value : [];
-        // Replace = set membership to exactly this list at the given role.
-        await this.prisma.tenantMember.updateMany({
-          where: { tenantId, role: role as never },
-          data: { role: 'VIEWER' as never },
-        });
+        // Replace = demote everyone currently in this role, then promote the new list.
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE tenant_members SET role = 'VIEWER', updated_at = now()
+           WHERE tenant_id = $1::uuid AND role = $2`,
+          tenantId, role,
+        );
         for (const m of list) {
           const userId = (m as { value?: string }).value;
           if (!userId) continue;
@@ -303,61 +352,72 @@ export class ScimService {
   // ---------- Internals --------------------------------------------------
 
   private async deactivate(tenantId: string, userId: string): Promise<void> {
-    await this.prisma.tenantMember.updateMany({
-      where: { tenantId, userId },
-      data: { acceptedAt: null, role: 'VIEWER' as never },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE tenant_members SET accepted_at = NULL, role = 'VIEWER', updated_at = now()
+       WHERE tenant_id = $1::uuid AND user_id = $2::uuid`,
+      tenantId, userId,
+    );
     // Realtime hub's session sweeper (separate worker) reads this flag
     // and disconnects every active socket for the user within ~30s.
   }
 
   private async reactivate(tenantId: string, userId: string): Promise<void> {
-    await this.prisma.tenantMember.upsert({
-      where: { tenantId_userId: { tenantId, userId } } as never,
-      create: { tenantId, userId, role: 'VIEWER', acceptedAt: new Date() } as never,
-      update: { acceptedAt: new Date() } as never,
-    });
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO tenant_members (tenant_id, user_id, role, accepted_at)
+       VALUES ($1::uuid, $2::uuid, 'VIEWER', now())
+       ON CONFLICT (tenant_id, user_id) DO UPDATE
+         SET accepted_at = now(), updated_at = now()`,
+      tenantId, userId,
+    );
   }
 
   private async upsertMember(tenantId: string, userId: string, role: string): Promise<void> {
-    await this.prisma.tenantMember.upsert({
-      where: { tenantId_userId: { tenantId, userId } } as never,
-      create: { tenantId, userId, role: role as never, acceptedAt: new Date() } as never,
-      update: { role: role as never } as never,
-    });
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO tenant_members (tenant_id, user_id, role, accepted_at)
+       VALUES ($1::uuid, $2::uuid, $3, now())
+       ON CONFLICT (tenant_id, user_id) DO UPDATE
+         SET role = EXCLUDED.role, updated_at = now()`,
+      tenantId, userId, role,
+    );
   }
 
-  private toScimUser(u: { id: string; email: string; firstName: string | null; lastName: string | null; createdAt: Date; updatedAt: Date }): ScimUser {
+  private async membersForRole(tenantId: string, role: string): Promise<RoleMemberRow[]> {
+    return this.prisma.$queryRawUnsafe<RoleMemberRow[]>(
+      `SELECT u.id AS user_id, u.email
+       FROM tenant_members tm
+       JOIN users u ON u.id = tm.user_id
+       WHERE tm.tenant_id = $1::uuid AND tm.role = $2 AND tm.accepted_at IS NOT NULL`,
+      tenantId, role,
+    );
+  }
+
+  private toScimUser(u: UserRow): ScimUser {
+    const [given, family] = splitName(u.full_name);
     return {
       schemas: [SCHEMA_USER],
       id: u.id,
       userName: u.email,
-      displayName: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email,
+      displayName: u.full_name ?? u.email,
       name: {
-        givenName: u.firstName ?? undefined,
-        familyName: u.lastName ?? undefined,
+        givenName: given || undefined,
+        familyName: family || undefined,
       },
       emails: [{ value: u.email, primary: true, type: 'work' }],
       active: true,
       meta: {
         resourceType: 'User',
-        created: u.createdAt.toISOString(),
-        lastModified: u.updatedAt.toISOString(),
+        created: u.created_at.toISOString(),
+        lastModified: u.updated_at.toISOString(),
       },
     };
   }
 
-  private toScimRoleGroup(
-    tenantId: string,
-    role: string,
-    members: { user: { id: string; email: string } }[],
-  ): ScimGroup {
-    void tenantId;
+  private toScimRoleGroup(role: string, members: RoleMemberRow[]): ScimGroup {
     return {
       schemas: [SCHEMA_GROUP],
       id: `role:${role}`,
       displayName: role,
-      members: members.map((m) => ({ value: m.user.id, display: m.user.email, type: 'User' })),
+      members: members.map((m) => ({ value: m.user_id, display: m.email, type: 'User' })),
       meta: {
         resourceType: 'Group',
         created: new Date(0).toISOString(),
@@ -381,11 +441,24 @@ function parseFilter(
     const re = new RegExp(`${attr.replace(/\./g, '\\.')}\\s+eq\\s+"([^"]+)"`, 'i');
     const m = re.exec(filter);
     if (m) {
-      const key = attr.includes('.') ? attr.split('.')[0] : attr;
+      const key = attr.includes('.') ? attr.split('.')[0]! : attr;
       out[key] = m[1];
     }
   }
   return out;
+}
+
+function splitName(fullName: string | null): [string, string] {
+  if (!fullName) return ['', ''];
+  const trimmed = fullName.trim();
+  const idx = trimmed.indexOf(' ');
+  if (idx < 0) return [trimmed, ''];
+  return [trimmed.slice(0, idx), trimmed.slice(idx + 1).trim()];
+}
+
+function joinName(given: string | undefined, family: string | undefined): string | null {
+  const joined = [given, family].filter((s) => s && s.trim().length > 0).join(' ').trim();
+  return joined.length > 0 ? joined : null;
 }
 
 void crypto;        // surface kept for future signed-token issuance

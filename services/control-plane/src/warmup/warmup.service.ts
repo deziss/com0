@@ -50,13 +50,16 @@ export class WarmupService {
   // ---------- Plan reads -------------------------------------------------
 
   async getPlan(tenantId: string, senderId: string): Promise<WarmupPlan> {
-    const sender = await this.prisma.senderIdentity.findFirst({
-      where: { id: senderId, tenantId },
-      select: { id: true, identifier: true, channel: true, lifecycleJson: true },
-    });
+    type Row = { id: string; address: string; kind: string; config_json: unknown };
+    const [sender] = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT id, address, kind, config_json FROM sender_identities
+       WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1`,
+      senderId, tenantId,
+    );
     if (!sender) throw new NotFoundException('sender not found');
+    const senderChannel = sender.kind.split('_')[0]!;
 
-    const lifecycle = (sender.lifecycleJson ?? {}) as Record<string, unknown>;
+    const lifecycle = (sender.config_json ?? {}) as Record<string, unknown>;
     const warmup = (lifecycle.warmup ?? {}) as Record<string, unknown>;
     const status = (warmup.status as WarmupPlan['status']) ?? 'INACTIVE';
     const ceilingOverride =
@@ -66,8 +69,8 @@ export class WarmupService {
     if (!startedAtIso || status === 'INACTIVE') {
       return {
         senderId: sender.id,
-        identifier: sender.identifier,
-        channel: sender.channel,
+        identifier: sender.address,
+        channel: senderChannel,
         status: 'INACTIVE',
         day: 0,
         dailyCap: 0,
@@ -176,12 +179,13 @@ export class WarmupService {
   // to UTC tomorrow, or proceed without warmup constraints.
 
   async checkCap(senderId: string): Promise<{ allowed: boolean; remainingToday: number; dailyCap: number; status: string }> {
-    const sender = await this.prisma.senderIdentity.findUnique({
-      where: { id: senderId },
-      select: { lifecycleJson: true },
-    });
+    const rows = await this.prisma.$queryRawUnsafe<{ config_json: unknown }[]>(
+      `SELECT config_json FROM sender_identities WHERE id = $1::uuid LIMIT 1`,
+      senderId,
+    );
+    const sender = rows[0];
     if (!sender) return { allowed: true, remainingToday: Number.MAX_SAFE_INTEGER, dailyCap: 0, status: 'INACTIVE' };
-    const lifecycle = (sender.lifecycleJson ?? {}) as Record<string, unknown>;
+    const lifecycle = (sender.config_json ?? {}) as Record<string, unknown>;
     const warmup = (lifecycle.warmup ?? {}) as Record<string, unknown>;
     const status = (warmup.status as string) ?? 'INACTIVE';
     if (status === 'INACTIVE' || status === 'COMPLETED') {
@@ -209,9 +213,9 @@ export class WarmupService {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT COUNT(*)::bigint AS count
        FROM messages
-       WHERE "senderIdentityId" = $1::uuid
+       WHERE sender_identity_id = $1::uuid
          AND direction = 'OUTBOUND'
-         AND "createdAt" >= $2::timestamptz`,
+         AND created_at >= $2::timestamptz`,
       senderId,
       start,
     );
@@ -223,17 +227,20 @@ export class WarmupService {
     senderId: string,
     transform: (lifecycle: Record<string, unknown>) => Record<string, unknown>,
   ): Promise<WarmupPlan> {
-    const sender = await this.prisma.senderIdentity.findFirst({
-      where: { id: senderId, tenantId },
-      select: { id: true, lifecycleJson: true },
-    });
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string; config_json: unknown }[]>(
+      `SELECT id, config_json FROM sender_identities
+       WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1`,
+      senderId, tenantId,
+    );
+    const sender = rows[0];
     if (!sender) throw new NotFoundException('sender not found');
-    const lifecycle = (sender.lifecycleJson ?? {}) as Record<string, unknown>;
+    const lifecycle = (sender.config_json ?? {}) as Record<string, unknown>;
     const next = transform(lifecycle);
-    await this.prisma.senderIdentity.update({
-      where: { id: senderId },
-      data: { lifecycleJson: next as never },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE sender_identities SET config_json = $2::jsonb, updated_at = now() WHERE id = $1::uuid`,
+      senderId,
+      JSON.stringify(next),
+    );
     return this.getPlan(tenantId, senderId);
   }
 }

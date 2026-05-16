@@ -42,11 +42,21 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
-      const batch = await this.prisma.outboxRecord.findMany({
-        where: { status: 'PENDING' },
-        orderBy: { createdAt: 'asc' },
-        take: 100,
-      });
+      type OutboxRow = {
+        id: string;
+        topic: string;
+        aggregate: string;
+        aggregate_id: string;
+        payload_json: unknown;
+        attempts: number;
+      };
+      const batch = await this.prisma.$queryRawUnsafe<OutboxRow[]>(
+        `SELECT id, topic, aggregate, aggregate_id, payload_json, attempts
+         FROM outbox_records
+         WHERE status = 'PENDING'
+         ORDER BY created_at ASC
+         LIMIT 100`,
+      );
       if (batch.length === 0) return;
       for (const row of batch) {
         try {
@@ -56,41 +66,46 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
             ? row.topic.slice('com0.dispatch.'.length)
             : row.topic;
           // eslint-disable-next-line no-await-in-loop
-          await this.rabbit.publish(key, row.payloadJson as object);
+          await this.rabbit.publish(key, row.payload_json as object);
           // Mirror to Kafka event log.
           // eslint-disable-next-line no-await-in-loop
-          await this.kafka.publish(`com0.events.${row.aggregate}.v1`, row.aggregateId, {
-            ...(row.payloadJson as object),
+          await this.kafka.publish(`com0.events.${row.aggregate}.v1`, row.aggregate_id, {
+            ...(row.payload_json as object),
             outboxId: row.id,
             emittedAt: new Date().toISOString(),
           });
           // eslint-disable-next-line no-await-in-loop
-          await this.prisma.outboxRecord.update({
-            where: { id: row.id },
-            data: { status: 'PUBLISHED', publishedAt: new Date(), attempts: row.attempts + 1 },
-          });
+          await this.prisma.$executeRawUnsafe(
+            `UPDATE outbox_records
+             SET status = 'PUBLISHED', published_at = now(), attempts = attempts + 1, updated_at = now()
+             WHERE id = $1::uuid`,
+            row.id,
+          );
           // GraphQL subscription fan-out so the dashboard updates instantly.
-          // Skipped silently when the GraphQL module isn't wired (e.g. CLI).
           if (this.pubsub && row.aggregate === 'message') {
             // eslint-disable-next-line no-await-in-loop
-            const message = await this.prisma.message.findUnique({ where: { id: row.aggregateId } });
+            const msgRows = await this.prisma.$queryRawUnsafe<{ project_id: string }[]>(
+              `SELECT * FROM messages WHERE id = $1::uuid LIMIT 1`,
+              row.aggregate_id,
+            );
+            const message = msgRows[0];
             if (message) {
-              await this.pubsub.publish('message.updated', { projectId: message.projectId, message });
+              await this.pubsub.publish('message.updated', { projectId: message.project_id, message });
             }
           }
         } catch (err) {
           this.logger.warn(`outbox row ${row.id} publish failed: ${(err as Error).message}`);
           // eslint-disable-next-line no-await-in-loop
-          await this.prisma.outboxRecord.update({
-            where: { id: row.id },
-            data: {
-              attempts: row.attempts + 1,
-              lastError: (err as Error).message,
-              // 8 attempts then dead-letter. Production should expose a UI
-              // to inspect + manually retry.
-              status: row.attempts >= 7 ? 'FAILED' : 'PENDING',
-            },
-          });
+          await this.prisma.$executeRawUnsafe(
+            `UPDATE outbox_records
+             SET attempts = attempts + 1,
+                 last_error = $2,
+                 status = CASE WHEN attempts >= 7 THEN 'FAILED' ELSE 'PENDING' END,
+                 updated_at = now()
+             WHERE id = $1::uuid`,
+            row.id,
+            (err as Error).message,
+          );
         }
       }
     } finally {

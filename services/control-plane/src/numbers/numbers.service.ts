@@ -3,20 +3,13 @@
 //
 // 10DLC compliance is the chokepoint for US A2P SMS. The flow is:
 //
-//   1. Register a *brand* with TCR (The Campaign Registry) — your legal
-//      entity, with EIN, address, vetted website. Approval is async.
-//   2. Register one or more *campaigns* — each a use case (marketing,
-//      OTP, polling, etc) with sample messages, opt-in proof, and the
-//      TCR brand id linked. Approval is async.
-//   3. Assign campaign(s) to phone numbers (via your provider — Twilio,
-//      Vonage, etc). The number's `lifecycleJson.tcrCampaignId` is the
-//      contract: dispatchers refuse to send without one in production.
+//   1. Register a *brand* with TCR (The Campaign Registry).
+//   2. Register one or more *campaigns* with sample messages and opt-in proof.
+//   3. Assign campaign(s) to phone numbers.
 //
-// All TCR submissions are persisted on the SenderIdentity row's
-// `lifecycleJson` blob so the dashboard + dispatchers see the same
-// state. The actual TCR API calls happen in the dns-verifier-style
-// background worker; this service is the source of truth for the
-// dashboard.
+// All TCR submissions are stored in the tenant's `metadata_json` blob so
+// dispatchers and the dashboard see the same state without an extra table.
+// The actual TCR API calls are delegated to a background worker.
 
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
@@ -41,18 +34,13 @@ export interface CampaignRegistration {
   campaignId: string;
   brandId: string;
   useCase:
-    | 'MARKETING'
-    | 'ACCOUNT_NOTIFICATION'
-    | 'TWO_FACTOR_AUTH'
-    | 'CUSTOMER_CARE'
-    | 'DELIVERY_NOTIFICATION'
-    | 'POLLING_VOTING'
-    | 'PUBLIC_SERVICE';
+    | 'MARKETING' | 'ACCOUNT_NOTIFICATION' | 'TWO_FACTOR_AUTH'
+    | 'CUSTOMER_CARE' | 'DELIVERY_NOTIFICATION' | 'POLLING_VOTING' | 'PUBLIC_SERVICE';
   description: string;
-  sampleMessages: string[];                // 1–5 samples; TCR demands ≥ 1
+  sampleMessages: string[];
   optInWorkflow: string;
   helpMessage: string;
-  optOutKeywords: string[];                // STOP, UNSUBSCRIBE, CANCEL, …
+  optOutKeywords: string[];
   status: Status;
   rejectionReason: string | null;
   submittedAt: string | null;
@@ -60,14 +48,27 @@ export interface CampaignRegistration {
 
 export interface NumberRecord {
   id: string;
-  identifier: string;                      // E.164
+  address: string;
   countryCode: string | null;
-  displayName: string | null;
-  status: 'PENDING' | 'VERIFIED' | 'ACTIVE' | 'SUSPENDED' | 'PORTING_OUT';
+  displayName: string;
+  status: string;
   capabilities: string[];
   brandId: string | null;
   campaignId: string | null;
-  throughputTier: string | null;
+}
+
+interface TenantMetaRow {
+  metadata_json: unknown;
+}
+
+interface SenderRow {
+  id: string;
+  address: string;
+  country_code: string | null;
+  display_name: string;
+  status: string;
+  capabilities: string[];
+  config_json: unknown;
 }
 
 @Injectable()
@@ -78,50 +79,44 @@ export class NumbersService {
 
   async registerBrand(
     tenantId: string,
-    projectId: string,
+    _projectId: string,
     input: Omit<BrandRegistration, 'brandId' | 'status' | 'rejectionReason' | 'submittedAt'>,
   ): Promise<BrandRegistration> {
     const brandId = `BRAND_${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
-    const tenantMeta = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { metadataJson: true },
-    });
-    if (!tenantMeta) throw new NotFoundException('tenant not found');
-    const meta = (tenantMeta.metadataJson ?? {}) as Record<string, unknown>;
+    const [tenantRow] = await this.prisma.$queryRawUnsafe<TenantMetaRow[]>(
+      `SELECT metadata_json FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
+      tenantId,
+    );
+    if (!tenantRow) throw new NotFoundException('tenant not found');
+
+    const meta = (tenantRow.metadata_json ?? {}) as Record<string, unknown>;
     const tcr = (meta.tcr ?? {}) as Record<string, unknown>;
-    const brands = ((tcr.brands ?? {}) as Record<string, BrandRegistration>) ?? {};
+    const brands = ((tcr.brands ?? {}) as Record<string, BrandRegistration>);
 
     const next: BrandRegistration = {
       brandId,
-      legalName: input.legalName,
-      ein: input.ein,
-      website: input.website,
-      vertical: input.vertical,
-      contactEmail: input.contactEmail,
-      contactPhone: input.contactPhone,
+      ...input,
       status: 'SUBMITTED',
       rejectionReason: null,
       submittedAt: new Date().toISOString(),
     };
     brands[brandId] = next;
-    void projectId;
 
-    await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data: { metadataJson: { ...meta, tcr: { ...tcr, brands } } as any },
-    });
-
-    // In production, hand off to a TCR worker that polls until APPROVED.
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE tenants SET metadata_json = $2::jsonb, updated_at = now() WHERE id = $1`,
+      tenantId,
+      JSON.stringify({ ...meta, tcr: { ...tcr, brands } }),
+    );
     return next;
   }
 
   async listBrands(tenantId: string): Promise<BrandRegistration[]> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { metadataJson: true },
-    });
-    if (!tenant) return [];
-    const meta = (tenant.metadataJson ?? {}) as Record<string, unknown>;
+    const [row] = await this.prisma.$queryRawUnsafe<TenantMetaRow[]>(
+      `SELECT metadata_json FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
+      tenantId,
+    );
+    if (!row) return [];
+    const meta = (row.metadata_json ?? {}) as Record<string, unknown>;
     const tcr = (meta.tcr ?? {}) as Record<string, unknown>;
     const brands = (tcr.brands ?? {}) as Record<string, BrandRegistration>;
     return Object.values(brands).sort((a, b) =>
@@ -133,25 +128,26 @@ export class NumbersService {
 
   async registerCampaign(
     tenantId: string,
-    projectId: string,
+    _projectId: string,
     input: Omit<CampaignRegistration, 'campaignId' | 'status' | 'rejectionReason' | 'submittedAt'>,
   ): Promise<CampaignRegistration> {
     if (!input.sampleMessages?.length) {
       throw new BadRequestException('TCR requires at least one sample message');
     }
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { metadataJson: true },
-    });
-    if (!tenant) throw new NotFoundException('tenant not found');
-    const meta = (tenant.metadataJson ?? {}) as Record<string, unknown>;
+    const [row] = await this.prisma.$queryRawUnsafe<TenantMetaRow[]>(
+      `SELECT metadata_json FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
+      tenantId,
+    );
+    if (!row) throw new NotFoundException('tenant not found');
+
+    const meta = (row.metadata_json ?? {}) as Record<string, unknown>;
     const tcr = (meta.tcr ?? {}) as Record<string, unknown>;
     const brands = (tcr.brands ?? {}) as Record<string, BrandRegistration>;
 
     if (!brands[input.brandId]) {
       throw new BadRequestException(`brand ${input.brandId} not found — register a brand first`);
     }
-    const campaigns = ((tcr.campaigns ?? {}) as Record<string, CampaignRegistration>) ?? {};
+    const campaigns = ((tcr.campaigns ?? {}) as Record<string, CampaignRegistration>);
     const campaignId = `CMP_${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     const next: CampaignRegistration = {
       campaignId,
@@ -169,22 +165,22 @@ export class NumbersService {
       submittedAt: new Date().toISOString(),
     };
     campaigns[campaignId] = next;
-    void projectId;
 
-    await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data: { metadataJson: { ...meta, tcr: { ...tcr, campaigns } } as any },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE tenants SET metadata_json = $2::jsonb, updated_at = now() WHERE id = $1`,
+      tenantId,
+      JSON.stringify({ ...meta, tcr: { ...tcr, campaigns } }),
+    );
     return next;
   }
 
   async listCampaigns(tenantId: string): Promise<CampaignRegistration[]> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { metadataJson: true },
-    });
-    if (!tenant) return [];
-    const meta = (tenant.metadataJson ?? {}) as Record<string, unknown>;
+    const [row] = await this.prisma.$queryRawUnsafe<TenantMetaRow[]>(
+      `SELECT metadata_json FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
+      tenantId,
+    );
+    if (!row) return [];
+    const meta = (row.metadata_json ?? {}) as Record<string, unknown>;
     const tcr = (meta.tcr ?? {}) as Record<string, unknown>;
     const campaigns = (tcr.campaigns ?? {}) as Record<string, CampaignRegistration>;
     return Object.values(campaigns).sort((a, b) =>
@@ -195,22 +191,25 @@ export class NumbersService {
   // ---------- Numbers ------------------------------------------------------
 
   async listNumbers(tenantId: string, projectId: string): Promise<NumberRecord[]> {
-    const senders = await this.prisma.senderIdentity.findMany({
-      where: { tenantId, projectId, channel: 'SMS' },
-      orderBy: { createdAt: 'desc' },
-    });
-    return senders.map((s) => {
-      const lc = (s.lifecycleJson ?? {}) as Record<string, unknown>;
+    const rows = await this.prisma.$queryRawUnsafe<SenderRow[]>(
+      `SELECT id, address, country_code, display_name, status, capabilities, config_json
+       FROM sender_identities
+       WHERE tenant_id = $1 AND project_id = $2 AND kind LIKE 'SMS_%'
+       ORDER BY created_at DESC`,
+      tenantId,
+      projectId,
+    );
+    return rows.map((s) => {
+      const cfg = (s.config_json ?? {}) as Record<string, unknown>;
       return {
         id: s.id,
-        identifier: s.identifier,
-        countryCode: s.countryCode,
-        displayName: s.displayName,
-        status: s.status as NumberRecord['status'],
+        address: s.address,
+        countryCode: s.country_code,
+        displayName: s.display_name,
+        status: s.status,
         capabilities: s.capabilities,
-        brandId: typeof lc.tcrBrandId === 'string' ? lc.tcrBrandId : null,
-        campaignId: typeof lc.tcrCampaignId === 'string' ? lc.tcrCampaignId : null,
-        throughputTier: s.throughputTier,
+        brandId: typeof cfg.tcrBrandId === 'string' ? cfg.tcrBrandId : null,
+        campaignId: typeof cfg.tcrCampaignId === 'string' ? cfg.tcrCampaignId : null,
       };
     });
   }
@@ -221,7 +220,6 @@ export class NumbersService {
     senderId: string,
     campaignId: string,
   ): Promise<NumberRecord> {
-    // Verify campaign exists.
     const campaigns = await this.listCampaigns(tenantId);
     const campaign = campaigns.find((c) => c.campaignId === campaignId);
     if (!campaign) throw new BadRequestException('campaign not found');
@@ -229,35 +227,41 @@ export class NumbersService {
       throw new BadRequestException(`campaign is ${campaign.status}; not eligible for assignment`);
     }
 
-    const sender = await this.prisma.senderIdentity.findFirst({
-      where: { id: senderId, tenantId, projectId, channel: 'SMS' },
-    });
+    const [sender] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
+      `SELECT id, address, country_code, display_name, status, capabilities, config_json
+       FROM sender_identities
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND kind LIKE 'SMS_%'`,
+      senderId, tenantId, projectId,
+    );
     if (!sender) throw new NotFoundException('number not found');
 
-    const lc = (sender.lifecycleJson ?? {}) as Record<string, unknown>;
-    const updated = await this.prisma.senderIdentity.update({
-      where: { id: senderId },
-      data: {
-        lifecycleJson: {
-          ...lc,
-          tcrBrandId: campaign.brandId,
-          tcrCampaignId: campaignId,
-          tcrAssignedAt: new Date().toISOString(),
-        } as any,
-      },
-    });
+    const cfg = (sender.config_json ?? {}) as Record<string, unknown>;
+    const newCfg = {
+      ...cfg,
+      tcrBrandId: campaign.brandId,
+      tcrCampaignId: campaignId,
+      tcrAssignedAt: new Date().toISOString(),
+    };
 
-    const lcOut = (updated.lifecycleJson ?? {}) as Record<string, unknown>;
+    const [updated] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
+      `UPDATE sender_identities
+       SET config_json = $2::jsonb, updated_at = now()
+       WHERE id = $1
+       RETURNING id, address, country_code, display_name, status, capabilities, config_json`,
+      senderId,
+      JSON.stringify(newCfg),
+    );
+
+    const updCfg = (updated.config_json ?? {}) as Record<string, unknown>;
     return {
       id: updated.id,
-      identifier: updated.identifier,
-      countryCode: updated.countryCode,
-      displayName: updated.displayName,
-      status: updated.status as NumberRecord['status'],
+      address: updated.address,
+      countryCode: updated.country_code,
+      displayName: updated.display_name,
+      status: updated.status,
       capabilities: updated.capabilities,
-      brandId: typeof lcOut.tcrBrandId === 'string' ? lcOut.tcrBrandId : null,
-      campaignId: typeof lcOut.tcrCampaignId === 'string' ? lcOut.tcrCampaignId : null,
-      throughputTier: updated.throughputTier,
+      brandId: typeof updCfg.tcrBrandId === 'string' ? updCfg.tcrBrandId : null,
+      campaignId: typeof updCfg.tcrCampaignId === 'string' ? updCfg.tcrCampaignId : null,
     };
   }
 }

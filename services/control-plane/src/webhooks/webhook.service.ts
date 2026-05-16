@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 export interface CreateWebhookInput {
   tenantId: string;
@@ -12,116 +13,174 @@ export interface CreateWebhookInput {
   headers?: Record<string, string>;
 }
 
+interface WebhookRow {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  name: string;
+  url: string;
+  topics: string[];
+  signing_secret: string;
+  format: string;
+  headers_json: unknown;
+  enabled: boolean;
+  consecutive_fails: number;
+  circuit_open_until: Date | null;
+  last_delivery_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+interface DeliveryRow {
+  id: string;
+  webhook_id: string;
+  topic: string;
+  status: string;
+  attempts: number;
+  last_status_code: number | null;
+  last_response_ms: number | null;
+  next_attempt_at: Date | null;
+  succeeded_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
 @Injectable()
 export class WebhookService {
   constructor(private readonly prisma: PrismaService) {}
 
+  @Audit('webhook.create', { resourceType: 'Webhook' })
   async create(input: CreateWebhookInput) {
     const signingSecret = `whsec_${randomBytes(32).toString('base64url')}`;
-    return this.prisma.webhook.create({
-      data: {
-        tenantId: input.tenantId,
-        projectId: input.projectId,
-        name: input.name,
-        url: input.url,
-        topics: input.topics,
-        signingSecret,
-        format: input.format ?? 'JSON',
-        headersJson: input.headers ?? undefined,
-      },
-    });
+    const [row] = await this.prisma.$queryRawUnsafe<WebhookRow[]>(
+      `INSERT INTO webhooks
+         (tenant_id, project_id, name, url, topics, signing_secret, format, headers_json)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+       RETURNING *`,
+      input.tenantId,
+      input.projectId,
+      input.name,
+      input.url,
+      input.topics,
+      signingSecret,
+      input.format ?? 'JSON',
+      input.headers ? JSON.stringify(input.headers) : null,
+    );
+    return row;
   }
 
-  async list(tenantId: string, projectId: string) {
-    return this.prisma.webhook.findMany({
-      where: { tenantId, projectId },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        name: true,
-        url: true,
-        topics: true,
-        format: true,
-        enabled: true,
-        consecutiveFails: true,
-        circuitOpenUntil: true,
-        lastDeliveryAt: true,
-        createdAt: true,
-      },
-    });
+  list(tenantId: string, projectId: string) {
+    return this.prisma.$queryRawUnsafe<
+      Pick<WebhookRow, 'id' | 'name' | 'url' | 'topics' | 'format' | 'enabled'
+        | 'consecutive_fails' | 'circuit_open_until' | 'last_delivery_at' | 'created_at'>[]
+    >(
+      `SELECT id, name, url, topics, format, enabled,
+              consecutive_fails, circuit_open_until, last_delivery_at, created_at
+       FROM webhooks
+       WHERE tenant_id = $1 AND project_id = $2
+       ORDER BY created_at DESC`,
+      tenantId,
+      projectId,
+    );
   }
 
+  @Audit('webhook.rotate_secret', { resourceType: 'Webhook' })
   async rotateSecret(tenantId: string, projectId: string, id: string) {
-    const found = await this.prisma.webhook.findFirst({ where: { id, tenantId, projectId } });
-    if (!found) throw new NotFoundException('webhook not found');
     const signingSecret = `whsec_${randomBytes(32).toString('base64url')}`;
-    return this.prisma.webhook.update({ where: { id }, data: { signingSecret } });
+    const [row] = await this.prisma.$queryRawUnsafe<{ id: string; signing_secret: string }[]>(
+      `UPDATE webhooks SET signing_secret = $4, updated_at = now()
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       RETURNING id, signing_secret`,
+      id,
+      tenantId,
+      projectId,
+      signingSecret,
+    );
+    if (!row) throw new BadRequestException('webhook not found');
+    return row;
   }
 
+  @Audit('webhook.update', { resourceType: 'Webhook' })
   async update(
     tenantId: string,
     projectId: string,
     id: string,
     patch: { url?: string; topics?: string[]; enabled?: boolean; headers?: Record<string, string> },
   ) {
-    const found = await this.prisma.webhook.findFirst({ where: { id, tenantId, projectId } });
-    if (!found) throw new NotFoundException('webhook not found');
-    return this.prisma.webhook.update({
-      where: { id },
-      data: {
-        url: patch.url,
-        topics: patch.topics,
-        enabled: patch.enabled,
-        headersJson: patch.headers,
-      },
-    });
+    const [row] = await this.prisma.$queryRawUnsafe<WebhookRow[]>(
+      `UPDATE webhooks
+       SET url          = COALESCE($4, url),
+           topics       = COALESCE($5, topics),
+           enabled      = COALESCE($6::boolean, enabled),
+           headers_json = COALESCE($7::jsonb, headers_json),
+           updated_at   = now()
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       RETURNING *`,
+      id,
+      tenantId,
+      projectId,
+      patch.url ?? null,
+      patch.topics ?? null,
+      patch.enabled ?? null,
+      patch.headers ? JSON.stringify(patch.headers) : null,
+    );
+    if (!row) throw new BadRequestException('webhook not found');
+    return row;
   }
 
+  @Audit('webhook.delete', { resourceType: 'Webhook' })
   async delete(tenantId: string, projectId: string, id: string) {
-    const found = await this.prisma.webhook.findFirst({ where: { id, tenantId, projectId } });
-    if (!found) throw new NotFoundException('webhook not found');
-    await this.prisma.webhook.delete({ where: { id } });
+    const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `DELETE FROM webhooks
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       RETURNING id`,
+      id,
+      tenantId,
+      projectId,
+    );
+    if (!row) throw new BadRequestException('webhook not found');
   }
 
   async listDeliveries(tenantId: string, projectId: string, webhookId: string, limit = 50) {
-    const webhook = await this.prisma.webhook.findFirst({
-      where: { id: webhookId, tenantId, projectId },
-    });
-    if (!webhook) throw new NotFoundException('webhook not found');
-    return this.prisma.webhookDelivery.findMany({
-      where: { webhookId },
-      orderBy: { createdAt: 'desc' },
-      take: Math.min(limit, 200),
-      select: {
-        id: true,
-        topic: true,
-        status: true,
-        attempts: true,
-        lastStatusCode: true,
-        lastResponseMs: true,
-        nextAttemptAt: true,
-        succeededAt: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const [webhook] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM webhooks WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+      webhookId,
+      tenantId,
+      projectId,
+    );
+    if (!webhook) throw new BadRequestException('webhook not found');
+    return this.prisma.$queryRawUnsafe<DeliveryRow[]>(
+      `SELECT id, topic, status, attempts, last_status_code, last_response_ms,
+              next_attempt_at, succeeded_at, created_at, updated_at
+       FROM webhook_deliveries
+       WHERE webhook_id = $1
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      webhookId,
+      Math.min(limit, 200),
+    );
   }
 
+  @Audit('webhook.replay', { resourceType: 'WebhookDelivery' })
   async replayDelivery(tenantId: string, projectId: string, deliveryId: string) {
-    const found = await this.prisma.webhookDelivery.findFirst({
-      where: { id: deliveryId, webhook: { tenantId, projectId } },
-      include: { webhook: true },
-    });
-    if (!found) throw new NotFoundException('delivery not found');
-    // Reset to PENDING with attempt counter and let webhook-pump pick it up.
-    return this.prisma.webhookDelivery.update({
-      where: { id: deliveryId },
-      data: {
-        status: 'PENDING',
-        attempts: 0,
-        nextAttemptAt: new Date(),
-        lastResponseBody: null,
-      },
-    });
+    const [row] = await this.prisma.$queryRawUnsafe<DeliveryRow[]>(
+      `UPDATE webhook_deliveries wd
+       SET status          = 'PENDING',
+           attempts        = 0,
+           next_attempt_at = now(),
+           last_response_body = NULL,
+           updated_at      = now()
+       FROM webhooks w
+       WHERE wd.id = $1
+         AND wd.webhook_id = w.id
+         AND w.tenant_id   = $2
+         AND w.project_id  = $3
+       RETURNING wd.*`,
+      deliveryId,
+      tenantId,
+      projectId,
+    );
+    if (!row) throw new BadRequestException('delivery not found');
+    return row;
   }
 }

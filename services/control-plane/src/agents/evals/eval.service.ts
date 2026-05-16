@@ -432,17 +432,19 @@ export class AgentEvalService {
   }
 
   private async fingerprintAgent(agentId: string): Promise<string> {
-    const agent = await this.prisma.aIAgent.findUnique({
-      where: { id: agentId },
-      select: { systemPrompt: true, allowedTools: true, modelRef: true },
-    });
+    type Row = { system_prompt: string | null; tools_json: unknown; model: string | null };
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT system_prompt, tools_json, model FROM ai_agents WHERE id = $1::uuid LIMIT 1`,
+      agentId,
+    );
+    const agent = rows[0];
     if (!agent) return 'unknown';
     const hash = crypto
       .createHash('sha256')
-      .update(JSON.stringify({ p: agent.systemPrompt, t: agent.allowedTools, m: agent.modelRef }))
+      .update(JSON.stringify({ p: agent.system_prompt, t: agent.tools_json, m: agent.model }))
       .digest('hex')
       .slice(0, 16);
-    return `${agent.modelRef ?? 'agent'}:${hash}`;
+    return `${agent.model ?? 'agent'}:${hash}`;
   }
 }
 

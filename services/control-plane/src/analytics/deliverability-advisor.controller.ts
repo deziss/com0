@@ -47,20 +47,32 @@ export class DeliverabilityAdvisorController {
     @Param('tenantId') tenantId: string,
     @Param('projectId') projectId: string,
   ): Promise<AdvisorResponse> {
-    const [senders, channels, webhooks, suppressionCount] = await Promise.all([
-      this.prisma.senderIdentity.findMany({
-        where: { tenantId, projectId },
-      }),
-      this.prisma.projectChannel.findMany({
-        where: { projectId },
-        include: { providers: { where: { enabled: true } } },
-      }),
-      this.prisma.webhook.findMany({
-        where: { tenantId, projectId, enabled: true },
-        select: { id: true, consecutiveFails: true, circuitOpenUntil: true, topics: true },
-      }),
-      this.prisma.suppressionEntry.count({ where: { tenantId, projectId } }),
+    type SenderRow = { id: string; kind: string; status: string; address: string; config_json: unknown };
+    type ChannelRow = { id: string; kind: string; provider: string; is_enabled: boolean };
+    type WebhookRow = { id: string; consecutive_fails: number; circuit_open_until: Date | null; topics: string[] };
+    const [senders, channels, webhooks, suppCountRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<SenderRow[]>(
+        `SELECT id, kind, status, address, config_json FROM sender_identities
+         WHERE tenant_id = $1::uuid AND project_id = $2::uuid`,
+        tenantId, projectId,
+      ),
+      this.prisma.$queryRawUnsafe<ChannelRow[]>(
+        `SELECT id, kind, provider, is_enabled FROM channels
+         WHERE project_id = $1::uuid AND deleted_at IS NULL AND is_enabled = true`,
+        projectId,
+      ),
+      this.prisma.$queryRawUnsafe<WebhookRow[]>(
+        `SELECT id, consecutive_fails, circuit_open_until, topics FROM webhooks
+         WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND enabled = true`,
+        tenantId, projectId,
+      ),
+      this.prisma.$queryRawUnsafe<{ n: bigint }[]>(
+        `SELECT COUNT(*)::bigint AS n FROM suppression_entries
+         WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND removed_at IS NULL`,
+        tenantId, projectId,
+      ),
     ]);
+    const suppressionCount = Number(suppCountRows[0]?.n ?? 0n);
 
     const findings: Finding[] = [];
 
@@ -69,9 +81,9 @@ export class DeliverabilityAdvisorController {
       (s) => s.kind === 'EMAIL_DOMAIN' || s.kind === 'EMAIL_ADDRESS',
     );
     const verifiedEmail = emailSenders.find((s) => s.status === 'VERIFIED' || s.status === 'ACTIVE');
-    const emailChannel = channels.find((c) => c.channel === 'EMAIL');
+    const emailChannel = channels.find((c) => c.kind === 'EMAIL');
 
-    if (emailChannel && emailChannel.providers.length > 0 && !verifiedEmail) {
+    if (emailChannel && !verifiedEmail) {
       findings.push({
         id: 'email-no-verified-sender',
         severity: 'CRITICAL',
@@ -84,7 +96,7 @@ export class DeliverabilityAdvisorController {
     }
     for (const s of emailSenders) {
       if (s.kind !== 'EMAIL_DOMAIN') continue;
-      const lifecycle = (s.lifecycleJson ?? {}) as Record<string, unknown>;
+      const lifecycle = (s.config_json ?? {}) as Record<string, unknown>;
       const checks = (lifecycle.checks ?? {}) as Record<string, { ok?: boolean; reason?: string }>;
       if (s.status !== 'VERIFIED' && s.status !== 'ACTIVE') {
         const reason = checks.dkim?.reason ?? checks.spf?.reason ?? 'DNS records not yet detected';
@@ -92,7 +104,7 @@ export class DeliverabilityAdvisorController {
           id: `email-dns-${s.id}`,
           severity: 'WARNING',
           channel: 'EMAIL',
-          title: `${s.identifier} is awaiting DNS verification`,
+          title: `${s.address} is awaiting DNS verification`,
           detail: reason,
           nextStep: { label: 'View DNS records', href: '/channels' },
         });
@@ -101,10 +113,10 @@ export class DeliverabilityAdvisorController {
           id: `email-dmarc-${s.id}`,
           severity: 'INFO',
           channel: 'EMAIL',
-          title: `${s.identifier} has no DMARC record`,
+          title: `${s.address} has no DMARC record`,
           detail:
             'DMARC isn\'t required, but it tightens deliverability and prevents spoofing of your domain. Start with `v=DMARC1; p=none; rua=mailto:dmarc@' +
-            s.identifier +
+            s.address +
             '`.',
           nextStep: { label: 'View DNS records', href: '/channels' },
         });
@@ -112,10 +124,10 @@ export class DeliverabilityAdvisorController {
     }
 
     // --- SMS channel checks ------------------------------------------------
-    const smsSenders = senders.filter((s) => s.channel === 'SMS');
-    const usSmsSender = smsSenders.find((s) => s.countryCode === 'US' || s.countryCode === null);
+    const smsSenders = senders.filter((s) => s.kind.startsWith('SMS_'));
+    const usSmsSender = smsSenders[0];
     if (usSmsSender) {
-      const lifecycle = (usSmsSender.lifecycleJson ?? {}) as Record<string, unknown>;
+      const lifecycle = (usSmsSender.config_json ?? {}) as Record<string, unknown>;
       if (!lifecycle.tcrBrandId) {
         findings.push({
           id: 'sms-no-10dlc',
@@ -130,7 +142,7 @@ export class DeliverabilityAdvisorController {
     }
 
     // --- Suppression list check -------------------------------------------
-    if (suppressionCount === 0 && (emailChannel || channels.find((c) => c.channel === 'SMS'))) {
+    if (suppressionCount === 0 && (emailChannel || channels.find((c) => c.kind === 'SMS'))) {
       findings.push({
         id: 'no-suppression-data',
         severity: 'INFO',
@@ -143,7 +155,7 @@ export class DeliverabilityAdvisorController {
 
     // --- Webhooks ----------------------------------------------------------
     const unhealthyWebhooks = webhooks.filter(
-      (w) => w.consecutiveFails > 5 || w.circuitOpenUntil !== null,
+      (w) => w.consecutive_fails > 5 || w.circuit_open_until !== null,
     );
     if (unhealthyWebhooks.length > 0) {
       findings.push({

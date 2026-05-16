@@ -66,10 +66,11 @@ export class ResidencyMigrationService {
     destinationRegion: string;
     requestedBy: string;
   }): Promise<ResidencyMigration> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: input.tenantId },
-      select: { id: true, region: true },
-    });
+    const tenantRows = await this.prisma.$queryRawUnsafe<{ id: string; region: string }[]>(
+      `SELECT id, region FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      input.tenantId,
+    );
+    const tenant = tenantRows[0];
     if (!tenant) throw new NotFoundException('tenant not found');
     if (tenant.region === input.destinationRegion) {
       throw new BadRequestException('tenant already lives in this region');
@@ -151,10 +152,11 @@ export class ResidencyMigrationService {
     // regulatory window and we flip the canonical tenant.region. The
     // worker calls advance(COMPLETED) only after the drop.
     if (input.nextPhase === 'COMPLETED') {
-      await this.prisma.tenant.update({
-        where: { id: input.tenantId },
-        data: { region: current.destinationRegion },
-      });
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE tenants SET region = $2, updated_at = now() WHERE id = $1::uuid`,
+        input.tenantId,
+        current.destinationRegion,
+      );
     }
 
     return this.get(input.tenantId, input.id);

@@ -180,10 +180,10 @@ export class WebhookRotationService {
   }
 
   private async assertWebhook(tenantId: string, webhookId: string): Promise<void> {
-    const webhook = await this.prisma.webhook.findFirst({
-      where: { id: webhookId, tenantId },
-      select: { id: true },
-    });
-    if (!webhook) throw new NotFoundException('webhook not found');
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM webhooks WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1`,
+      webhookId, tenantId,
+    );
+    if (!rows[0]) throw new NotFoundException('webhook not found');
   }
 }

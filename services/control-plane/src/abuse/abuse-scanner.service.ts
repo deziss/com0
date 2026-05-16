@@ -29,6 +29,7 @@
 // every override on the audit page.
 
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
 
 export type AbuseVerdict = 'ALLOW' | 'FLAG' | 'BLOCK';
@@ -212,12 +213,12 @@ export class AbuseScannerService {
   // ---------- Tenant overrides ------------------------------------------
 
   private async tenantOverrides(tenantId: string): Promise<Record<string, AbuseVerdict>> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { metadataJson: true },
-    });
-    if (!tenant) return {};
-    const meta = (tenant.metadataJson ?? {}) as Record<string, unknown>;
+    const rows = await this.prisma.$queryRawUnsafe<{ metadata_json: unknown }[]>(
+      `SELECT metadata_json FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      tenantId,
+    );
+    if (!rows[0]) return {};
+    const meta = (rows[0].metadata_json ?? {}) as Record<string, unknown>;
     const compliance = (meta.compliance ?? {}) as Record<string, unknown>;
     return ((compliance.abuseOverrides ?? {}) as Record<string, AbuseVerdict>) ?? {};
   }
@@ -231,30 +232,28 @@ export class AbuseScannerService {
     verdict: AbuseVerdict,
     hits: AbuseRuleHit[],
   ): Promise<void> {
-    await this.prisma.auditEvent.create({
-      data: {
-        tenantId,
-        actorId: null,
-        actorKind: 'SYSTEM',
-        action: verdict === 'BLOCK' ? 'abuse.blocked' : 'abuse.flagged',
-        resourceType: 'Message',
-        resourceId: null,
-        metadataJson: {
-          projectId,
-          channel,
-          verdict,
-          hits: hits.map((h) => ({
-            ruleId: h.ruleId,
-            ruleClass: h.ruleClass,
-            severity: h.severity,
-            // We deliberately persist the excerpt, not the body, so the
-            // audit row doesn't accumulate a copy of every flagged body.
-            excerpt: h.excerpt,
-          })),
-        } as Record<string, unknown>,
-        hash: 'abuse-scanner',     // chained downstream; placeholder here
-      } as never,
-    });
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO audit_events
+         (tenant_id, actor_kind, actor_id, action, resource_type, resource_id,
+          outcome, metadata_json, prev_hash, row_hash, occurred_at)
+       VALUES ($1,'SYSTEM',NULL,$2,'Message',NULL,'SUCCESS',$3::jsonb,NULL,$4,now())`,
+      tenantId,
+      verdict === 'BLOCK' ? 'abuse.blocked' : 'abuse.flagged',
+      JSON.stringify({
+        projectId,
+        channel,
+        verdict,
+        hits: hits.map((h) => ({
+          ruleId: h.ruleId,
+          ruleClass: h.ruleClass,
+          severity: h.severity,
+          // We deliberately persist the excerpt, not the body, so the
+          // audit row doesn't accumulate a copy of every flagged body.
+          excerpt: h.excerpt,
+        })),
+      }),
+      createHash('sha256').update(`abuse:${tenantId}:${verdict}:${Date.now()}`).digest('hex'),
+    );
   }
 }
 

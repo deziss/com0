@@ -200,11 +200,12 @@ export class ApiKeyActivityService {
   }
 
   private async assertKey(tenantId: string, apiKeyId: string): Promise<void> {
-    const row = await this.prisma.apiKey.findFirst({
-      where: { id: apiKeyId, tenantId },
-      select: { id: true },
-    });
-    if (!row) throw new NotFoundException('api key not found');
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM api_keys WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1`,
+      apiKeyId,
+      tenantId,
+    );
+    if (rows.length === 0) throw new NotFoundException('api key not found');
   }
 }
 

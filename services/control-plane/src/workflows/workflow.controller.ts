@@ -70,32 +70,46 @@ export class WorkflowController {
     @Param('projectId') projectId: string,
     @Body() dto: CreateWorkflowDto,
   ) {
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, tenantId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!project) throw new BadRequestException('project not found in tenant');
+    const projectRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM projects
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL LIMIT 1`,
+      projectId, tenantId,
+    );
+    if (!projectRows[0]) throw new BadRequestException('project not found in tenant');
 
     return this.prisma.$transaction(async (tx) => {
-      const wf = await tx.workflow.create({
-        data: {
-          tenantId,
-          projectId,
-          slug: dto.slug,
-          name: dto.name,
-          description: dto.description,
-          status: 'DRAFT',
-          triggersJson: (dto.triggers as object) ?? undefined,
-        },
-      });
-      const version = await tx.workflowVersion.create({
-        data: { workflowId: wf.id, version: 1, dslJson: dto.dsl as object },
-      });
-      return tx.workflow.update({
-        where: { id: wf.id },
-        data: { activeVersionId: version.id },
-        include: { versions: true },
-      });
+      const [wf] = await tx.$queryRawUnsafe<{ id: string }[]>(
+        `INSERT INTO workflows
+           (tenant_id, project_id, slug, name, description, status, triggers_json)
+         VALUES ($1::uuid, $2::uuid, $3, $4, $5, 'DRAFT', $6::jsonb)
+         RETURNING id`,
+        tenantId,
+        projectId,
+        dto.slug,
+        dto.name,
+        dto.description ?? null,
+        dto.triggers ? JSON.stringify(dto.triggers) : null,
+      );
+      const [version] = await tx.$queryRawUnsafe<{ id: string }[]>(
+        `INSERT INTO workflow_versions (workflow_id, version, dsl_json)
+         VALUES ($1::uuid, 1, $2::jsonb)
+         RETURNING id`,
+        wf!.id,
+        JSON.stringify(dto.dsl),
+      );
+      await tx.$executeRawUnsafe(
+        `UPDATE workflows SET active_version_id = $2::uuid, updated_at = now() WHERE id = $1::uuid`,
+        wf!.id,
+        version!.id,
+      );
+      return tx.$queryRawUnsafe(
+        `SELECT w.*, COALESCE(
+           (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+            FROM workflow_versions v WHERE v.workflow_id = w.id), '[]'::jsonb
+         ) AS versions
+         FROM workflows w WHERE w.id = $1::uuid`,
+        wf!.id,
+      );
     });
   }
 
@@ -105,11 +119,23 @@ export class WorkflowController {
     @Param('projectId') projectId: string,
     @Query('status') status?: string,
   ) {
-    return this.prisma.workflow.findMany({
-      where: { tenantId, projectId, ...(status ? { status: status as never } : {}) },
-      orderBy: { updatedAt: 'desc' },
-      include: { versions: { orderBy: { version: 'desc' }, take: 5 } },
-    });
+    const params: unknown[] = [tenantId, projectId];
+    let statusClause = '';
+    if (status) {
+      params.push(status);
+      statusClause = ` AND status = $${params.length}`;
+    }
+    return this.prisma.$queryRawUnsafe(
+      `SELECT w.*, COALESCE(
+         (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+          FROM (SELECT * FROM workflow_versions WHERE workflow_id = w.id
+                ORDER BY version DESC LIMIT 5) v), '[]'::jsonb
+       ) AS versions
+       FROM workflows w
+       WHERE w.tenant_id = $1::uuid AND w.project_id = $2::uuid${statusClause}
+       ORDER BY w.updated_at DESC`,
+      ...params,
+    );
   }
 
   @Get(':id')
@@ -118,12 +144,17 @@ export class WorkflowController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const wf = await this.prisma.workflow.findFirst({
-      where: { id, tenantId, projectId },
-      include: { versions: { orderBy: { version: 'desc' } } },
-    });
-    if (!wf) throw new BadRequestException('workflow not found');
-    return wf;
+    const rows = await this.prisma.$queryRawUnsafe<Record<string, unknown>[]>(
+      `SELECT w.*, COALESCE(
+         (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
+          FROM workflow_versions v WHERE v.workflow_id = w.id), '[]'::jsonb
+       ) AS versions
+       FROM workflows w
+       WHERE w.id = $1::uuid AND w.tenant_id = $2::uuid AND w.project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('workflow not found');
+    return rows[0];
   }
 
   @Patch(':id')
@@ -134,31 +165,52 @@ export class WorkflowController {
     @Param('id') id: string,
     @Body() dto: UpdateWorkflowDto,
   ) {
-    const existing = await this.prisma.workflow.findFirst({
-      where: { id, tenantId, projectId },
-      include: { versions: { orderBy: { version: 'desc' }, take: 1 } },
-    });
+    type ExistingRow = {
+      id: string; name: string; description: string | null; status: string;
+      active_version_id: string | null; latest_version: number | null;
+    };
+    const existingRows = await this.prisma.$queryRawUnsafe<ExistingRow[]>(
+      `SELECT w.id, w.name, w.description, w.status, w.active_version_id,
+              (SELECT MAX(version) FROM workflow_versions WHERE workflow_id = w.id) AS latest_version
+       FROM workflows w
+       WHERE w.id = $1::uuid AND w.tenant_id = $2::uuid AND w.project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    const existing = existingRows[0];
     if (!existing) throw new BadRequestException('workflow not found');
 
     return this.prisma.$transaction(async (tx) => {
-      let activeVersionId = existing.activeVersionId;
+      let activeVersionId = existing.active_version_id;
       if (dto.dsl) {
-        const next = (existing.versions[0]?.version ?? 0) + 1;
-        const version = await tx.workflowVersion.create({
-          data: { workflowId: existing.id, version: next, dslJson: dto.dsl as object },
-        });
-        if (dto.activate !== false) activeVersionId = version.id;
+        const next = (existing.latest_version ?? 0) + 1;
+        const [version] = await tx.$queryRawUnsafe<{ id: string }[]>(
+          `INSERT INTO workflow_versions (workflow_id, version, dsl_json)
+           VALUES ($1::uuid, $2, $3::jsonb) RETURNING id`,
+          existing.id, next, JSON.stringify(dto.dsl),
+        );
+        if (dto.activate !== false) activeVersionId = version!.id;
       }
-      return tx.workflow.update({
-        where: { id },
-        data: {
-          name: dto.name ?? existing.name,
-          description: dto.description ?? existing.description,
-          triggersJson: (dto.triggers as object) ?? undefined,
-          status: dto.status ?? existing.status,
-          activeVersionId,
-        },
-      });
+      await tx.$executeRawUnsafe(
+        `UPDATE workflows
+         SET name = COALESCE($2, name),
+             description = COALESCE($3, description),
+             triggers_json = COALESCE($4::jsonb, triggers_json),
+             status = COALESCE($5, status),
+             active_version_id = $6::uuid,
+             updated_at = now()
+         WHERE id = $1::uuid`,
+        id,
+        dto.name ?? null,
+        dto.description ?? null,
+        dto.triggers ? JSON.stringify(dto.triggers) : null,
+        dto.status ?? null,
+        activeVersionId,
+      );
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT * FROM workflows WHERE id = $1::uuid`,
+        id,
+      );
+      return (rows as unknown[])[0];
     });
   }
 
@@ -170,9 +222,16 @@ export class WorkflowController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    const wf = await this.prisma.workflow.findFirst({ where: { id, tenantId, projectId } });
-    if (!wf) throw new BadRequestException('workflow not found');
-    await this.prisma.workflow.update({ where: { id }, data: { status: 'ARCHIVED' } });
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM workflows
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('workflow not found');
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE workflows SET status = 'ARCHIVED', updated_at = now() WHERE id = $1::uuid`,
+      id,
+    );
   }
 
   @Post(':id/trigger')
@@ -188,24 +247,30 @@ export class WorkflowController {
     @Param('id') id: string,
     @Body() dto: TriggerDto,
   ) {
-    const wf = await this.prisma.workflow.findFirst({
-      where: { id, tenantId, projectId, status: 'PUBLISHED' },
-    });
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string; active_version_id: string | null }[]>(
+      `SELECT id, active_version_id FROM workflows
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
+         AND status = 'PUBLISHED' LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    const wf = rows[0];
     if (!wf) throw new BadRequestException('workflow not found or not published');
     const tempID = `wf-${id}-${Date.now()}`;
-    return this.prisma.workflowRun.create({
-      data: {
-        tenantId,
-        projectId,
-        workflowId: id,
-        workflowVersionId: wf.activeVersionId,
-        temporalWorkflowId: tempID,
-        status: 'RUNNING',
-        triggerSource: dto.triggerSource ?? 'manual',
-        triggerJson: dto.input as object,
-        inputJson: dto.input as object,
-      },
-    });
+    const inserted = await this.prisma.$queryRawUnsafe(
+      `INSERT INTO workflow_runs
+         (tenant_id, project_id, workflow_id, workflow_version_id, temporal_workflow_id,
+          status, trigger_source, trigger_json, input_json)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, 'RUNNING', $6, $7::jsonb, $7::jsonb)
+       RETURNING *`,
+      tenantId,
+      projectId,
+      id,
+      wf.active_version_id,
+      tempID,
+      dto.triggerSource ?? 'manual',
+      JSON.stringify(dto.input ?? {}),
+    );
+    return (inserted as unknown[])[0];
   }
 
   @Get(':id/runs')
@@ -216,10 +281,12 @@ export class WorkflowController {
     @Query('limit') limitRaw?: string,
   ) {
     const limit = Math.min(Math.max(Number(limitRaw ?? 50), 1), 200);
-    return this.prisma.workflowRun.findMany({
-      where: { workflowId: id, tenantId, projectId },
-      orderBy: { startedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM workflow_runs
+       WHERE workflow_id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
+       ORDER BY started_at DESC
+       LIMIT $4`,
+      id, tenantId, projectId, limit,
+    );
   }
 }

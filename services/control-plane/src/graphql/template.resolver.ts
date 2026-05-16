@@ -44,26 +44,36 @@ export class TemplateResolver {
 
   @Query(() => [MessageTemplateGql])
   async templates(@Args('projectId') projectId: string) {
-    return this.prisma.messageTemplate.findMany({
-      where: { projectId, deletedAt: null },
-      orderBy: { updatedAt: 'desc' },
-      include: {
-        versions: {
-          orderBy: { version: 'desc' },
-          take: 5,
-          select: { id: true, version: true, engine: true, aiGenerated: true, createdAt: true },
-        },
-      },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT mt.*, COALESCE(
+         (SELECT jsonb_agg(jsonb_build_object(
+            'id', v.id, 'version', v.version,
+            'aiGenerated', false, 'createdAt', v.created_at
+          ) ORDER BY v.version DESC)
+          FROM (SELECT * FROM template_versions WHERE template_id = mt.id
+                ORDER BY version DESC LIMIT 5) v), '[]'::jsonb
+       ) AS versions
+       FROM message_templates mt
+       WHERE mt.project_id = $1::uuid AND mt.deleted_at IS NULL
+       ORDER BY mt.updated_at DESC`,
+      projectId,
+    );
   }
 
   @Query(() => MessageTemplateGql, { nullable: true })
   async template(@Args('id') id: string) {
-    return this.prisma.messageTemplate.findUnique({
-      where: { id },
-      include: {
-        versions: { orderBy: { version: 'desc' } },
-      },
-    });
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT mt.*, COALESCE(
+         (SELECT jsonb_agg(jsonb_build_object(
+            'id', v.id, 'version', v.version,
+            'aiGenerated', false, 'createdAt', v.created_at
+          ) ORDER BY v.version DESC)
+          FROM template_versions v WHERE v.template_id = mt.id), '[]'::jsonb
+       ) AS versions
+       FROM message_templates mt
+       WHERE mt.id = $1::uuid LIMIT 1`,
+      id,
+    );
+    return rows[0] ?? null;
   }
 }

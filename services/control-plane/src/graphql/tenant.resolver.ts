@@ -11,24 +11,35 @@ export class TenantResolver {
 
   @Query(() => [TenantGql])
   async tenants() {
-    return this.prisma.tenant.findMany({ where: { deletedAt: null }, orderBy: { createdAt: 'desc' } });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM tenants WHERE deleted_at IS NULL ORDER BY created_at DESC`,
+    );
   }
 
   @Query(() => TenantGql, { nullable: true })
   async tenant(@Args('slug') slug: string) {
-    return this.prisma.tenant.findUnique({ where: { slug } });
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT * FROM tenants WHERE slug = $1 AND deleted_at IS NULL LIMIT 1`,
+      slug,
+    );
+    return rows[0] ?? null;
   }
 
   @Query(() => [ProjectGql])
   async projects(@Args('tenantId') tenantId: string) {
-    return this.prisma.project.findMany({
-      where: { tenantId, deletedAt: null },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT * FROM projects WHERE tenant_id = $1::uuid AND deleted_at IS NULL
+       ORDER BY created_at DESC`,
+      tenantId,
+    );
   }
 
   @Query(() => ProjectGql, { nullable: true })
   async project(@Args('tenantId') tenantId: string, @Args('slug') slug: string) {
-    return this.prisma.project.findFirst({ where: { tenantId, slug, deletedAt: null } });
+    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+      `SELECT * FROM projects WHERE tenant_id = $1::uuid AND slug = $2 AND deleted_at IS NULL LIMIT 1`,
+      tenantId, slug,
+    );
+    return rows[0] ?? null;
   }
 }

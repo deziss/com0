@@ -227,28 +227,27 @@ export class ProxyService {
   // rows tagged with capability="proxy". For dev we fall back to the
   // first SMS sender or a synthesised placeholder.
   private async pickProxyNumber(tenantId: string, projectId: string): Promise<string> {
-    const senders = await this.prisma.senderIdentity.findMany({
-      where: {
-        tenantId,
-        projectId,
-        channel: 'SMS',
-        status: { in: ['ACTIVE', 'VERIFIED'] },
-        capabilities: { has: 'proxy' },
-      },
-      select: { identifier: true },
-    });
+    const senders = await this.prisma.$queryRawUnsafe<{ address: string }[]>(
+      `SELECT address FROM sender_identities
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+         AND kind LIKE 'SMS%' AND status = 'ACTIVE'
+         AND 'proxy' = ANY(capabilities)`,
+      tenantId, projectId,
+    );
     if (senders.length === 0) {
       // Fallback for dev: pick any SMS sender; flag the assignment in metadata.
-      const any = await this.prisma.senderIdentity.findFirst({
-        where: { tenantId, projectId, channel: 'SMS' },
-        select: { identifier: true },
-      });
-      if (any) return any.identifier;
+      const fallback = await this.prisma.$queryRawUnsafe<{ address: string }[]>(
+        `SELECT address FROM sender_identities
+         WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND kind LIKE 'SMS%'
+         LIMIT 1`,
+        tenantId, projectId,
+      );
+      if (fallback[0]) return fallback[0].address;
       throw new BadRequestException(
         'no SMS sender available for proxy session — add a number with the "proxy" capability',
       );
     }
-    return senders[Math.floor(Math.random() * senders.length)].identifier;
+    return senders[Math.floor(Math.random() * senders.length)]!.address;
   }
 }
 

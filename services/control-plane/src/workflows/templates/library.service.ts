@@ -339,19 +339,19 @@ export class WorkflowTemplateLibraryService {
 
     const workflowId = crypto.randomUUID();
     try {
-      await this.prisma.workflow.create({
-        data: {
-          id: workflowId,
-          tenantId: input.tenantId,
-          projectId: input.projectId,
-          name: input.nameOverride ?? spec.name,
-          description: spec.longDescription,
-          status: 'DRAFT' as never,
-          dslJson: { nodes, edges, source: spec.id } as never,
-        } as never,
-      });
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO workflows
+           (id, tenant_id, project_id, name, description, status, dsl_json)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, 'DRAFT', $6::jsonb)`,
+        workflowId,
+        input.tenantId,
+        input.projectId,
+        input.nameOverride ?? spec.name,
+        spec.longDescription,
+        JSON.stringify({ nodes, edges, source: spec.id }),
+      );
     } catch (err) {
-      // The Workflow model may not exist in dev — surface a clean error
+      // The workflows table may not exist in dev — surface a clean error
       // so the dashboard can render a friendlier message.
       throw new BadRequestException(
         `failed to clone template: ${err instanceof Error ? err.message : String(err)}`,

@@ -286,40 +286,52 @@ export class OnboardingSequenceService {
   }
 
   private async collectSignals(tenantId: string): Promise<TenantSignals> {
-    const [senderCount, outboundMessageCount, webhookCount, memberCount, agentCount, sub] =
-      await Promise.all([
-        this.prisma.senderIdentity.count({ where: { tenantId } }).catch(() => 0),
-        this.prisma.message
-          .count({ where: { tenantId, direction: 'OUTBOUND' } })
-          .catch(() => 0),
-        this.prisma.webhook.count({ where: { tenantId, enabled: true } }).catch(() => 0),
-        this.prisma.tenantMember
-          .count({ where: { tenantId, acceptedAt: { not: null } } })
-          .catch(() => 0),
-        this.prisma.aIAgent.count({ where: { tenantId } }).catch(() => 0),
-        this.prisma.subscription
-          .findFirst({
-            where: { tenantId, status: { in: ['ACTIVE', 'TRIALING'] } as never },
-            include: { plan: { select: { tier: true } } },
-          })
-          .catch(() => null),
-      ]);
-    const paidPlanActive = !!sub && sub.plan?.tier !== 'FREE';
+    type CountRow = { n: bigint };
+    type SubRow = { tier: string };
+    const [senders, messages, webhooks, members, agents, subRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<CountRow[]>(
+        `SELECT COUNT(*)::bigint AS n FROM sender_identities WHERE tenant_id = $1::uuid`,
+        tenantId,
+      ).catch(() => [{ n: 0n }] as CountRow[]),
+      this.prisma.$queryRawUnsafe<CountRow[]>(
+        `SELECT COUNT(*)::bigint AS n FROM messages WHERE tenant_id = $1::uuid AND direction = 'OUTBOUND'`,
+        tenantId,
+      ).catch(() => [{ n: 0n }] as CountRow[]),
+      this.prisma.$queryRawUnsafe<CountRow[]>(
+        `SELECT COUNT(*)::bigint AS n FROM webhooks WHERE tenant_id = $1::uuid AND enabled = true`,
+        tenantId,
+      ).catch(() => [{ n: 0n }] as CountRow[]),
+      this.prisma.$queryRawUnsafe<CountRow[]>(
+        `SELECT COUNT(*)::bigint AS n FROM tenant_members WHERE tenant_id = $1::uuid AND accepted_at IS NOT NULL`,
+        tenantId,
+      ).catch(() => [{ n: 0n }] as CountRow[]),
+      this.prisma.$queryRawUnsafe<CountRow[]>(
+        `SELECT COUNT(*)::bigint AS n FROM ai_agents WHERE tenant_id = $1::uuid AND deleted_at IS NULL`,
+        tenantId,
+      ).catch(() => [{ n: 0n }] as CountRow[]),
+      this.prisma.$queryRawUnsafe<SubRow[]>(
+        `SELECT p.tier FROM subscriptions s
+         JOIN plans p ON p.id = s.plan_id
+         WHERE s.tenant_id = $1::uuid AND s.status IN ('ACTIVE','TRIALING')
+         LIMIT 1`,
+        tenantId,
+      ).catch(() => [] as SubRow[]),
+    ]);
     return {
-      senderCount,
-      outboundMessageCount,
-      webhookCount,
-      memberCount,
-      agentCount,
-      paidPlanActive,
+      senderCount: Number(senders[0]?.n ?? 0n),
+      outboundMessageCount: Number(messages[0]?.n ?? 0n),
+      webhookCount: Number(webhooks[0]?.n ?? 0n),
+      memberCount: Number(members[0]?.n ?? 0n),
+      agentCount: Number(agents[0]?.n ?? 0n),
+      paidPlanActive: subRows.length > 0 && subRows[0]!.tier !== 'FREE',
     };
   }
 
   private async tenantName(tenantId: string): Promise<string> {
-    const t = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { name: true },
-    });
-    return t?.name ?? 'your team';
+    const rows = await this.prisma.$queryRawUnsafe<{ name: string }[]>(
+      `SELECT name FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      tenantId,
+    );
+    return rows[0]?.name ?? 'your team';
   }
 }

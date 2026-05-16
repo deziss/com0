@@ -57,9 +57,11 @@ export class TenantCloneService {
     // Refuse to clone *into* a non-empty tenant — staging clones should
     // hit a freshly-created destination so we don't merge two
     // customer datasets.
-    const dest = await this.prisma.message.count({
-      where: { tenantId: input.destinationTenantId },
-    });
+    const destRows = await this.prisma.$queryRawUnsafe<{ n: bigint }[]>(
+      `SELECT COUNT(*)::bigint AS n FROM messages WHERE tenant_id = $1::uuid`,
+      input.destinationTenantId,
+    );
+    const dest = Number(destRows[0]?.n ?? 0);
     if (dest > 0) {
       throw new BadRequestException(
         'destination tenant already has data; clones must target a fresh tenant',

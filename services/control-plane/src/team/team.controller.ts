@@ -59,22 +59,22 @@ export class TeamController {
 
   @Get()
   list(@Param('tenantId') tenantId: string) {
-    return this.prisma.tenantMember.findMany({
-      where: { tenantId },
-      orderBy: { createdAt: 'asc' },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            fullName: true,
-            avatarUrl: true,
-            lastLoginAt: true,
-            createdAt: true,
-          },
-        },
-      },
-    });
+    return this.prisma.$queryRawUnsafe(
+      `SELECT m.*,
+              jsonb_build_object(
+                'id', u.id,
+                'email', u.email,
+                'fullName', u.full_name,
+                'avatarUrl', u.avatar_url,
+                'lastLoginAt', u.last_login_at,
+                'createdAt', u.created_at
+              ) AS user
+       FROM tenant_members m
+       JOIN users u ON u.id = m.user_id
+       WHERE m.tenant_id = $1::uuid
+       ORDER BY m.created_at ASC`,
+      tenantId,
+    );
   }
 
   @Post('invites')
@@ -85,28 +85,47 @@ export class TeamController {
       'in dev mode so an admin can hand it over without setting up email.',
   })
   async invite(@Param('tenantId') tenantId: string, @Body() dto: InviteDto) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
-    if (!tenant) throw new BadRequestException('tenant not found');
+    const tenantRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM tenants WHERE id = $1::uuid LIMIT 1`,
+      tenantId,
+    );
+    if (!tenantRows[0]) throw new BadRequestException('tenant not found');
 
-    let user = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (!user) {
-      user = await this.prisma.user.create({
-        data: { email: dto.email, fullName: dto.fullName, emailVerified: false },
-      });
+    let userRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM users WHERE email = $1 LIMIT 1`,
+      dto.email,
+    );
+    let userId = userRows[0]?.id;
+    if (!userId) {
+      const inserted = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `INSERT INTO users (email, full_name, email_verified)
+         VALUES ($1, $2, FALSE) RETURNING id`,
+        dto.email, dto.fullName,
+      );
+      userId = inserted[0]!.id;
     }
-    const existing = await this.prisma.tenantMember.findUnique({
-      where: { tenantId_userId: { tenantId, userId: user.id } },
-    });
-    if (existing) throw new BadRequestException('user already in this tenant');
+    const existing = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM tenant_members WHERE tenant_id = $1::uuid AND user_id = $2::uuid LIMIT 1`,
+      tenantId, userId,
+    );
+    if (existing[0]) throw new BadRequestException('user already in this tenant');
 
-    const member = await this.prisma.tenantMember.create({
-      data: { tenantId, userId: user.id, role: dto.role },
-      include: { user: { select: { id: true, email: true, fullName: true } } },
-    });
+    const memberRows = await this.prisma.$queryRawUnsafe<Record<string, unknown>[]>(
+      `WITH inserted AS (
+         INSERT INTO tenant_members (tenant_id, user_id, role)
+         VALUES ($1::uuid, $2::uuid, $3)
+         RETURNING *
+       )
+       SELECT i.*,
+              jsonb_build_object('id', u.id, 'email', u.email, 'fullName', u.full_name) AS user
+       FROM inserted i JOIN users u ON u.id = i.user_id`,
+      tenantId, userId, dto.role,
+    );
+    const member = memberRows[0];
 
     // Mint a real claim token. Production sends this URL via the email
     // channel; in dev we hand it back so an admin can copy-paste.
-    const issued = await this.invites.issueForMember(tenantId, user.id);
+    const issued = await this.invites.issueForMember(tenantId, userId);
     return { member, claimUrl: issued.url, expiresAt: issued.expiresAt };
   }
 
@@ -117,32 +136,42 @@ export class TeamController {
     @Param('userId') userId: string,
     @Body() dto: RoleDto,
   ) {
-    const found = await this.prisma.tenantMember.findUnique({
-      where: { tenantId_userId: { tenantId, userId } },
-    });
-    if (!found) throw new BadRequestException('member not found');
-    return this.prisma.tenantMember.update({
-      where: { tenantId_userId: { tenantId, userId } },
-      data: { role: dto.role },
-    });
+    const foundRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM tenant_members WHERE tenant_id = $1::uuid AND user_id = $2::uuid LIMIT 1`,
+      tenantId, userId,
+    );
+    if (!foundRows[0]) throw new BadRequestException('member not found');
+    const updated = await this.prisma.$queryRawUnsafe(
+      `UPDATE tenant_members SET role = $3, updated_at = now()
+       WHERE tenant_id = $1::uuid AND user_id = $2::uuid
+       RETURNING *`,
+      tenantId, userId, dto.role,
+    );
+    return (updated as unknown[])[0];
   }
 
   @Delete(':userId')
   @HttpCode(204)
   @Audit('team.remove', { resourceType: 'TenantMember', resourceIdParam: 'userId' })
   async remove(@Param('tenantId') tenantId: string, @Param('userId') userId: string) {
-    const remaining = await this.prisma.tenantMember.count({
-      where: { tenantId, role: 'SUPERADMIN' },
-    });
-    const target = await this.prisma.tenantMember.findUnique({
-      where: { tenantId_userId: { tenantId, userId } },
-    });
+    const remainingRows = await this.prisma.$queryRawUnsafe<{ n: bigint }[]>(
+      `SELECT COUNT(*)::bigint AS n FROM tenant_members
+       WHERE tenant_id = $1::uuid AND role = 'SUPERADMIN'`,
+      tenantId,
+    );
+    const remaining = Number(remainingRows[0]?.n ?? 0n);
+    const targetRows = await this.prisma.$queryRawUnsafe<{ role: string }[]>(
+      `SELECT role FROM tenant_members WHERE tenant_id = $1::uuid AND user_id = $2::uuid LIMIT 1`,
+      tenantId, userId,
+    );
+    const target = targetRows[0];
     if (!target) throw new BadRequestException('member not found');
     if (target.role === 'SUPERADMIN' && remaining <= 1) {
       throw new BadRequestException('cannot remove the last SUPERADMIN');
     }
-    await this.prisma.tenantMember.delete({
-      where: { tenantId_userId: { tenantId, userId } },
-    });
+    await this.prisma.$executeRawUnsafe(
+      `DELETE FROM tenant_members WHERE tenant_id = $1::uuid AND user_id = $2::uuid`,
+      tenantId, userId,
+    );
   }
 }
