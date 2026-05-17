@@ -93,8 +93,8 @@ export class WarmupService {
 
     return {
       senderId: sender.id,
-      identifier: sender.identifier,
-      channel: sender.channel,
+      identifier: sender.address,
+      channel: senderChannel,
       status: status === 'ACTIVE' && day > DEFAULT_CURVE.length ? 'COMPLETED' : status,
       day: Math.min(day, DEFAULT_CURVE.length),
       dailyCap,

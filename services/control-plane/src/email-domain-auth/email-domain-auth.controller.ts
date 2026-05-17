@@ -7,8 +7,8 @@ import { IsString } from 'class-validator';
 import { EmailDomainAuthService } from './email-domain-auth.service.js';
 
 class AddDomainDto {
-  @IsString() domain: string;
-  @IsString() tenantId: string;
+  @IsString() domain!: string;
+  @IsString() tenantId!: string;
 }
 
 @UseGuards(AuthGuard('jwt'))

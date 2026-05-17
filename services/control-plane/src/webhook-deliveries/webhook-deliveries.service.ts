@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
-import { PrismaService } from '../common/prisma.module.js';
+import { PrismaService } from '../common/prisma.service.js';
 
 const MAX_ATTEMPTS = 10;
 const BACKOFF_BASE_MS = 1_000;

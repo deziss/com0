@@ -201,6 +201,60 @@ export class ContactService {
     if (!row) throw new BadRequestException('contact not found');
   }
 
+  @Audit('contact.update', { resourceType: 'Contact' })
+  async update(tenantId: string, projectId: string, id: string, input: UpsertContactInput) {
+    await this.get(tenantId, projectId, id);
+    const [row] = await this.prisma.$queryRawUnsafe<ContactRow[]>(
+      `UPDATE contacts
+       SET external_id      = COALESCE($2, external_id),
+           email            = COALESCE($3, email),
+           phone_e164       = COALESCE($4, phone_e164),
+           whatsapp_e164    = COALESCE($5, whatsapp_e164),
+           first_name       = COALESCE($6, first_name),
+           last_name        = COALESCE($7, last_name),
+           locale           = COALESCE($8, locale),
+           timezone         = COALESCE($9, timezone),
+           attributes_json  = CASE WHEN $10::jsonb IS NOT NULL
+                                   THEN COALESCE(attributes_json, '{}'::jsonb) || $10::jsonb
+                                   ELSE attributes_json END,
+           consent_email    = COALESCE($11::boolean, consent_email),
+           consent_sms      = COALESCE($12::boolean, consent_sms),
+           consent_whatsapp = COALESCE($13::boolean, consent_whatsapp),
+           consent_push     = COALESCE($14::boolean, consent_push),
+           consent_voice    = COALESCE($15::boolean, consent_voice),
+           updated_at       = now()
+       WHERE id = $1 AND deleted_at IS NULL
+       RETURNING *`,
+      id,
+      input.externalId ?? null,
+      input.email?.toLowerCase() ?? null,
+      input.phoneE164 ?? null,
+      input.whatsappE164 ?? null,
+      input.firstName ?? null,
+      input.lastName ?? null,
+      input.locale ?? null,
+      input.timezone ?? null,
+      input.attributes ? JSON.stringify(input.attributes) : null,
+      input.consent?.email ?? null,
+      input.consent?.sms ?? null,
+      input.consent?.whatsapp ?? null,
+      input.consent?.push ?? null,
+      input.consent?.voice ?? null,
+    );
+    return row;
+  }
+
+  @Audit('contact.suppress', { resourceType: 'Contact' })
+  async suppress(tenantId: string, projectId: string, channel: string, identifier: string, reason: string) {
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO project_suppressions (project_id, channel, identifier, reason)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (project_id, channel, identifier) DO UPDATE SET reason = EXCLUDED.reason`,
+      projectId, channel, identifier, reason
+    );
+    return { success: true };
+  }
+
   bulkCount(tenantId: string, projectId: string) {
     return this.prisma.$queryRawUnsafe<{ total: bigint }[]>(
       `SELECT COUNT(*)::bigint AS total

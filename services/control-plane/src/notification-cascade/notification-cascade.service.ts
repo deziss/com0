@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 const VALID_CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP', 'PUSH', 'IN_APP', 'RCS', 'VOICE'] as const;
 
@@ -34,7 +34,7 @@ export class NotificationCascadeService {
     return { ...rs, steps };
   }
 
-  @Audit('CASCADE_RULE_SET_CREATE')
+  @Audit('CASCADE_RULE_SET_CREATE', { resourceType: 'CASCADE_RULE_SET' })
   async createRuleSet(projectId: string, input: {
     name: string; description?: string; isDefault?: boolean;
   }) {
@@ -51,7 +51,7 @@ export class NotificationCascadeService {
     return row;
   }
 
-  @Audit('CASCADE_RULE_SET_UPDATE')
+  @Audit('CASCADE_RULE_SET_UPDATE', { resourceType: 'CASCADE_RULE_SET' })
   async updateRuleSet(id: string, projectId: string, input: {
     name?: string; description?: string; isDefault?: boolean; isActive?: boolean;
   }) {

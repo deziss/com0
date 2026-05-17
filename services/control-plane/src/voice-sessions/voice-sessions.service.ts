@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
+import { PrismaService } from '../common/prisma.service.js';
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   INITIATED:    ['RINGING', 'FAILED', 'CANCELLED'],

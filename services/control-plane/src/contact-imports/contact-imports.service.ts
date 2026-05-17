@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 const MAX_ERROR_ROWS = 1_000;
 
@@ -57,7 +57,7 @@ export class ContactImportsService {
     return row;
   }
 
-  @Audit('CONTACT_IMPORT_CREATE')
+  @Audit('CONTACT_IMPORT_CREATE', { resourceType: 'CONTACT_IMPORT' })
   async createJob(projectId: string, tenantId: string, createdBy: string, input: {
     name: string; fileKey: string; fileSizeBytes?: number;
     columnMapping?: Record<string, string>; optionsJson?: Record<string, any>;

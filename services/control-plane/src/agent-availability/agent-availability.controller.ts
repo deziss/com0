@@ -9,20 +9,20 @@ import { AgentAvailabilityService } from './agent-availability.service.js';
 const STATUSES = ['ONLINE', 'BUSY', 'AWAY', 'OFFLINE', 'DO_NOT_DISTURB'] as const;
 
 class SetStatusDto {
-  @IsIn(STATUSES) status: string;
+  @IsIn(STATUSES) status!: string;
   @IsOptional() @IsString() statusMessage?: string;
   @IsOptional() @IsArray() channelMask?: string[];
   @IsOptional() @IsInt() @Min(1) maxConcurrent?: number;
 }
 
 class UpsertSkillDto {
-  @IsString() skill: string;
-  @IsInt() @Min(1) @Max(5) level: number;
+  @IsString() skill!: string;
+  @IsInt() @Min(1) @Max(5) level!: number;
 }
 
 class AssignDto {
-  @IsString() conversationId: string;
-  @IsString() agentId: string;
+  @IsString() conversationId!: string;
+  @IsString() agentId!: string;
   @IsOptional() @IsString() assignedBy?: string;
   @IsOptional() @IsString() channel?: string;
 }

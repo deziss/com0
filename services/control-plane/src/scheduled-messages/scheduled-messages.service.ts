@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 const VALID_CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP', 'PUSH', 'IN_APP', 'RCS', 'VOICE'] as const;
 
@@ -37,7 +37,7 @@ export class ScheduledMessagesService {
     return row;
   }
 
-  @Audit('SCHEDULED_MESSAGE_CREATE')
+  @Audit('SCHEDULED_MESSAGE_CREATE', { resourceType: 'SCHEDULED_MESSAGE' })
   async schedule(projectId: string, tenantId: string, createdBy: string, input: {
     channel: string; toAddress: string; contactId?: string;
     templateId?: string; payloadJson?: Record<string, any>;
@@ -69,7 +69,7 @@ export class ScheduledMessagesService {
     return row;
   }
 
-  @Audit('SCHEDULED_MESSAGE_CANCEL')
+  @Audit('SCHEDULED_MESSAGE_CANCEL', { resourceType: 'SCHEDULED_MESSAGE' })
   async cancel(id: string, projectId: string, reason?: string) {
     const [row] = await this.prisma.$queryRawUnsafe<any[]>(
       `UPDATE scheduled_messages

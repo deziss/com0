@@ -7,10 +7,10 @@ import { IsString, IsOptional, IsDateString, IsArray } from 'class-validator';
 import { WebhookDeliveriesService } from './webhook-deliveries.service.js';
 
 class CreateReplayDto {
-  @IsDateString() fromTime: string;
-  @IsDateString() toTime: string;
+  @IsDateString() fromTime!: string;
+  @IsDateString() toTime!: string;
   @IsOptional() @IsArray() eventTypes?: string[];
-  @IsString() requestedBy: string;
+  @IsString() requestedBy!: string;
 }
 
 @UseGuards(AuthGuard('jwt'))

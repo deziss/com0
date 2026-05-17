@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 @Injectable()
 export class StirShakenService {
@@ -45,7 +45,7 @@ export class StirShakenService {
     return row;
   }
 
-  @Audit('STIR_SHAKEN_CERT_ACTIVATE')
+  @Audit('STIR_SHAKEN_CERT_ACTIVATE', { resourceType: 'STIR_SHAKEN_CERT' })
   async activateCertificate(id: string, input: {
     certUrl: string; certFingerprint: string; expiresAt: Date;
   }) {
@@ -61,7 +61,7 @@ export class StirShakenService {
     return row;
   }
 
-  @Audit('STIR_SHAKEN_CERT_REVOKE')
+  @Audit('STIR_SHAKEN_CERT_REVOKE', { resourceType: 'STIR_SHAKEN_CERT' })
   async revokeCertificate(id: string, reason: string) {
     const [row] = await this.prisma.$queryRawUnsafe<any[]>(
       `UPDATE stir_shaken_certificates
@@ -119,7 +119,7 @@ export class StirShakenService {
     );
   }
 
-  @Audit('CNAM_REGISTER')
+  @Audit('CNAM_REGISTER', { resourceType: 'CNAM' })
   async registerCnam(tenantId: string, input: {
     numberId: string; displayName: string; provider?: string;
   }) {
@@ -162,7 +162,7 @@ export class StirShakenService {
     );
   }
 
-  @Audit('ROBOCALL_MITIGATION_REGISTER')
+  @Audit('ROBOCALL_MITIGATION_REGISTER', { resourceType: 'ROBOCALL_MITIGATION' })
   async registerRobocallMitigation(tenantId: string, input: {
     companyName: string; fccFilerId?: string;
     mitigationProgram: string; certificationText: string;

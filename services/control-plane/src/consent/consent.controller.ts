@@ -7,17 +7,17 @@ import { IsString, IsOptional, IsIn, IsBoolean, IsDateString } from 'class-valid
 import { ConsentService } from './consent.service.js';
 
 class CreateDefinitionDto {
-  @IsString() name: string;
-  @IsString() channel: string;
-  @IsIn(['MARKETING','TRANSACTIONAL','SERVICE','RESEARCH']) purpose: string;
-  @IsString() description: string;
+  @IsString() name!: string;
+  @IsString() channel!: string;
+  @IsIn(['MARKETING','TRANSACTIONAL','SERVICE','RESEARCH']) purpose!: string;
+  @IsString() description!: string;
   @IsOptional() @IsIn(['CONSENT','LEGITIMATE_INTEREST','CONTRACT','LEGAL_OBLIGATION']) legalBasis?: string;
   @IsOptional() @IsString() locale?: string;
 }
 
 class RecordConsentDto {
-  @IsString() definitionId: string;
-  @IsIn(['GRANT','REVOKE','WITHDRAW','EXPIRE']) action: 'GRANT' | 'REVOKE' | 'WITHDRAW' | 'EXPIRE';
+  @IsString() definitionId!: string;
+  @IsIn(['GRANT','REVOKE','WITHDRAW','EXPIRE']) action!: 'GRANT' | 'REVOKE' | 'WITHDRAW' | 'EXPIRE';
   @IsOptional() @IsString() channel?: string;
   @IsOptional() @IsString() captureUrl?: string;
   @IsOptional() @IsString() formId?: string;

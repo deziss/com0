@@ -8,7 +8,12 @@
     "start": "next start -p 3001",
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
-    "gql:codegen": "graphql-codegen --config codegen.ts"
+    "gql:codegen": "graphql-codegen --config codegen.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:a11y": "playwright test --config=tests/a11y/playwright.config.ts",
+    "lhci": "lhci autorun"
   },
   "dependencies": {
     "@apollo/client": "3.12.3",
@@ -54,16 +59,25 @@
     "zustand": "5.0.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
     "@graphql-codegen/cli": "5.0.3",
     "@graphql-codegen/client-preset": "4.5.1",
+    "@lhci/cli": "0.14.0",
+    "@playwright/test": "1.49.1",
     "@tanstack/react-query-devtools": "5.62.8",
+    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/react": "16.1.0",
+    "@testing-library/user-event": "14.5.2",
     "@types/node": "22.10.2",
     "@types/react": "19.0.1",
     "@types/react-dom": "19.0.2",
     "@vitejs/plugin-react": "4.3.4",
+    "@vitest/coverage-v8": "2.1.8",
     "autoprefixer": "10.4.20",
+    "jsdom": "25.0.1",
     "tailwindcss": "4.0.0-beta.7",
     "@tailwindcss/postcss": "4.0.0-beta.7",
-    "typescript": "5.7.2"
+    "typescript": "5.7.2",
+    "vitest": "2.1.8"
   }
 }

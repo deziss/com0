@@ -11,22 +11,22 @@ import { ScheduledMessagesService } from './scheduled-messages.service.js';
 const CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP', 'PUSH', 'IN_APP', 'RCS', 'VOICE'] as const;
 
 class ScheduleDto {
-  @IsIn(CHANNELS) channel: string;
-  @IsString() toAddress: string;
+  @IsIn(CHANNELS) channel!: string;
+  @IsString() toAddress!: string;
   @IsOptional() @IsString() contactId?: string;
   @IsOptional() @IsString() templateId?: string;
   @IsOptional() @IsObject() payloadJson?: Record<string, any>;
-  @IsDateString() sendAt: string;
+  @IsDateString() sendAt!: string;
   @IsOptional() @IsString() timezone?: string;
   @IsOptional() @IsString() idempotencyKey?: string;
   @IsOptional() @IsString() recurrenceRule?: string;
   @IsOptional() @IsInt() @Min(1) maxOccurrences?: number;
-  @IsString() createdBy: string;
-  @IsString() tenantId: string;
+  @IsString() createdBy!: string;
+  @IsString() tenantId!: string;
 }
 
 class RescheduleDto {
-  @IsDateString() sendAt: string;
+  @IsDateString() sendAt!: string;
 }
 
 @UseGuards(AuthGuard('jwt'))

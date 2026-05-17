@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 @Injectable()
 export class PushTokensService {
@@ -16,7 +16,7 @@ export class PushTokensService {
     );
   }
 
-  @Audit('PUSH_CREDENTIAL_CREATE')
+  @Audit('PUSH_CREDENTIAL_CREATE', { resourceType: 'PUSH_CREDENTIAL' })
   async createCredential(projectId: string, input: {
     appId: string; platform: string; credentialsEnc: Buffer;
   }) {

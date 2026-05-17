@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
+import { PrismaService } from '../common/prisma.service.js';
 
 const VALID_STATUSES = ['ONLINE', 'BUSY', 'AWAY', 'OFFLINE', 'DO_NOT_DISTURB'] as const;
 

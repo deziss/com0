@@ -109,7 +109,7 @@ export class WhatsAppHSMService {
 
     if (!wabaID || !accessToken) {
       this.log.warn('Meta credentials not configured; submission stays in PENDING locally');
-      await this.upsertWaTemplate(tenantId, projectId, 'local', wa.template, row.category, 'PENDING', null);
+      await this.upsertWaTemplate(tenantId, projectId, 'local', wa.template as { name: string; language?: string; components?: MetaTemplateComponent[] }, row.category, 'PENDING', null);
       return { status: 'PENDING_APPROVAL' as const, metaTemplateId: null };
     }
 
@@ -128,7 +128,7 @@ export class WhatsAppHSMService {
     }
     const parsed = (await res.json()) as MetaSubmitResp;
 
-    await this.upsertWaTemplate(tenantId, projectId, wabaID, wa.template, row.category, 'PENDING', parsed.id);
+    await this.upsertWaTemplate(tenantId, projectId, wabaID, wa.template as { name: string; language?: string; components?: MetaTemplateComponent[] }, row.category, 'PENDING', parsed.id);
     return { status: 'PENDING_APPROVAL' as const, metaTemplateId: parsed.id };
   }
 

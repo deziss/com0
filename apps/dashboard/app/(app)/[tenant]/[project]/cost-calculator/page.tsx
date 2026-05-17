@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Calculator, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
+import { MessageCostDrilldown } from '@/components/cost/message-cost-drilldown';
 import { api } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
@@ -41,7 +42,7 @@ export default function CostCalculatorPage({
 }: {
   params: Promise<{ tenant: string; project: string }>;
 }) {
-  const { tenant } = use(params);
+  const { tenant, project } = use(params);
   const tenantId = tenant;
   const [channel, setChannel] = useState<Channel>('SMS');
   const [countryCode, setCountryCode] = useState('US');
@@ -203,6 +204,8 @@ export default function CostCalculatorPage({
           </footer>
         </section>
       ) : null}
+
+      <MessageCostDrilldown tenantId={tenant} projectId={project} />
     </div>
   );
 }

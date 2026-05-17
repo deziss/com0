@@ -52,8 +52,8 @@ class UpdateSenderDto {
   @IsOptional() @IsString() displayName?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) capabilities?: string[];
   @IsOptional() @IsString() throughputTier?: string;
-  @IsOptional() @IsIn(['PENDING', 'VERIFYING', 'VERIFIED', 'ACTIVE', 'SUSPENDED', 'FAILED'])
-  status?: 'PENDING' | 'VERIFYING' | 'VERIFIED' | 'ACTIVE' | 'SUSPENDED' | 'FAILED';
+  @IsOptional() @IsIn(['PENDING', 'VERIFYING', 'VERIFIED', 'ACTIVE', 'SUSPENDED'])
+  status?: 'PENDING' | 'VERIFYING' | 'VERIFIED' | 'ACTIVE' | 'SUSPENDED';
 }
 
 @ApiTags('senders')
@@ -79,7 +79,13 @@ export class SenderIdentityController {
       projectId, tenantId,
     );
     if (!rows[0]) throw new BadRequestException('project not found in tenant');
-    return this.senders.create({ ...dto, tenantId, projectId });
+    return this.senders.create({
+      ...dto,
+      displayName: dto.displayName ?? dto.identifier,
+      address: dto.identifier,
+      tenantId,
+      projectId,
+    });
   }
 
   @Get()

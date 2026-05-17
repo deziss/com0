@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AgentForm, emptyValues, type AgentFormValues } from '@/components/compose/agent-form';
+import { AgentGraphCanvas } from '@/components/workflow/agent-graph-canvas';
 import { api, Com0Error } from '@/lib/api/client';
 
 interface AgentRow {
@@ -124,6 +125,17 @@ export default function EditAgentPage({
         slugLocked
         onChange={(v, ok) => { setValues(v); setValid(ok); }}
       />
+
+      <section className="space-y-2">
+        <header>
+          <h2 className="text-lg font-semibold">Reasoning graph</h2>
+          <p className="text-sm text-(--color-fg-muted)">
+            Visual editor for the LangGraph state-graph driving this agent. Double-click a node
+            to mark it as the entry point.
+          </p>
+        </header>
+        <AgentGraphCanvas tenantId={tenant} projectId={project} agentId={id} />
+      </section>
     </div>
   );
 }

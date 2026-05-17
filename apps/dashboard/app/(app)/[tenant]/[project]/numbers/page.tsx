@@ -10,6 +10,7 @@ import { Input, Label, Textarea } from '@/components/ui/input';
 import { api, Com0Error } from '@/lib/api/client';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 import { cn } from '@/lib/utils';
+import { NumberSearchPanel } from '@/components/numbers/number-search-panel';
 
 type Status = 'PENDING' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 
@@ -150,12 +151,17 @@ export default function NumbersPage({
       </nav>
 
       {tab === 'numbers' ? (
-        <NumbersTable
-          rows={numbers.data ?? []}
-          campaigns={campaigns.data ?? []}
-          loading={numbers.isLoading}
-          onAssign={(senderId, campaignId) => assign.mutate({ senderId, campaignId })}
-        />
+        <div className="space-y-6">
+          {projectId ? (
+            <NumberSearchPanel tenantId={tenantId} projectId={projectId} />
+          ) : null}
+          <NumbersTable
+            rows={numbers.data ?? []}
+            campaigns={campaigns.data ?? []}
+            loading={numbers.isLoading}
+            onAssign={(senderId, campaignId) => assign.mutate({ senderId, campaignId })}
+          />
+        </div>
       ) : tab === 'brands' ? (
         <BrandsTab
           tenantId={tenantId}

@@ -33,9 +33,9 @@ interface ProviderCredRow {
   project_id: string;
   provider: string;
   name: string;
-  creds_cipher: string;
-  creds_iv: string;
-  creds_tag: string;
+  creds_cipher: Buffer;
+  creds_iv: Buffer;
+  creds_tag: Buffer;
   creds_kid: string;
   enabled: boolean;
   created_at: Date;
@@ -80,7 +80,7 @@ export class ProviderConfigService {
       credName,
       blob.cipher,
       blob.iv,
-      blob.tag ?? '',
+      blob.authTag,
       blob.kid,
     );
 
@@ -129,9 +129,9 @@ export class ProviderConfigService {
     channelId: string,
   ): Promise<Record<string, unknown>> {
     const [row] = await this.prisma.$queryRawUnsafe<{
-      creds_cipher: string;
-      creds_iv: string;
-      creds_tag: string;
+      creds_cipher: Buffer;
+      creds_iv: Buffer;
+      creds_tag: Buffer;
       creds_kid: string;
     }[]>(
       `SELECT pc.creds_cipher, pc.creds_iv, pc.creds_tag, pc.creds_kid
@@ -144,7 +144,7 @@ export class ProviderConfigService {
     const buf = await this.secrets.decryptForTenant(tenantId, {
       cipher: row.creds_cipher,
       iv: row.creds_iv,
-      authTag: Buffer.from(row.creds_tag, 'hex'),
+      authTag: row.creds_tag,
       kid: row.creds_kid,
     });
     return JSON.parse(buf.toString('utf8')) as Record<string, unknown>;

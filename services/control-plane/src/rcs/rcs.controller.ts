@@ -7,8 +7,8 @@ import { IsString, IsOptional, IsBoolean, IsUrl, IsIn, IsArray } from 'class-val
 import { RcsService } from './rcs.service.js';
 
 class CreateRcsAccountDto {
-  @IsString() agentId: string;
-  @IsString() displayName: string;
+  @IsString() agentId!: string;
+  @IsString() displayName!: string;
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsUrl() logoUrl?: string;
   @IsOptional() @IsString() brandColor?: string;
@@ -26,7 +26,7 @@ class UpdateRcsAccountDto {
 }
 
 class CreateRichCardDto {
-  @IsString() name: string;
+  @IsString() name!: string;
   @IsOptional() @IsIn(['STANDALONE', 'CAROUSEL']) cardType?: string;
   @IsOptional() @IsIn(['SMALL', 'MEDIUM']) cardWidth?: string;
   @IsOptional() @IsString() mediaUrl?: string;

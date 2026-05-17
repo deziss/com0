@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 const PLATFORMS = ['INSTAGRAM', 'MESSENGER', 'TELEGRAM', 'LINE', 'X', 'DISCORD', 'SLACK_CONNECT'] as const;
 
@@ -31,7 +31,7 @@ export class SocialDmService {
     return row;
   }
 
-  @Audit('SOCIAL_DM_ACCOUNT_CONNECT')
+  @Audit('SOCIAL_DM_ACCOUNT_CONNECT', { resourceType: 'SOCIAL_DM_ACCOUNT' })
   async connectAccount(projectId: string, input: {
     platform: string; displayName: string; platformAccountId: string;
     credentialsEnc?: Buffer; webhookSecret?: string; scopes?: string[];

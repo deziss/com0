@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as crypto from 'node:crypto';
-import { PrismaService } from '../common/prisma.module.js';
+import { PrismaService } from '../common/prisma.service.js';
 
 const HARD_BOUNCE_SUBTYPES = ['GENERAL', 'NOEMAIL', 'SUPPRESSED'];
 const AUTO_SUPPRESS_ON = new Set(['HARD_BOUNCE', 'COMPLAINT', 'SPAM_REPORT']);

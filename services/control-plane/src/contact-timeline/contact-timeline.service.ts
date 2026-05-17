@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
+import { PrismaService } from '../common/prisma.service.js';
 
 export type TimelineActorType = 'SYSTEM' | 'AGENT' | 'CONTACT' | 'AUTOMATION';
 

@@ -9,9 +9,9 @@ import { PushTokensService } from './push-tokens.service.js';
 const PLATFORMS = ['FCM_ANDROID', 'FCM_WEB', 'APNS_IOS', 'APNS_MACOS', 'HMS', 'SAFARI', 'WEBPUSH'] as const;
 
 class RegisterTokenDto {
-  @IsIn(PLATFORMS) platform: string;
-  @IsString() token: string;
-  @IsString() appId: string;
+  @IsIn(PLATFORMS) platform!: string;
+  @IsString() token!: string;
+  @IsString() appId!: string;
   @IsOptional() @IsString() contactId?: string;
   @IsOptional() @IsIn(['PRODUCTION', 'SANDBOX']) environment?: string;
   @IsOptional() @IsString() deviceId?: string;

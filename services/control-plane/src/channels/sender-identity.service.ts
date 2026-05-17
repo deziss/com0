@@ -3,14 +3,9 @@ import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
 
-export type SenderKind =
-  | 'SMS_LONG_CODE' | 'SMS_SHORT_CODE' | 'SMS_TOLL_FREE' | 'SMS_SENDER_ID'
-  | 'EMAIL_ADDRESS' | 'EMAIL_DOMAIN'
-  | 'WHATSAPP_NUMBER' | 'RCS_AGENT'
-  | 'PUSH_FCM' | 'PUSH_APNS'
-  | 'SOCIAL_INSTAGRAM' | 'SOCIAL_TELEGRAM';
+import type { SenderKind } from '@com0/prisma';
 
-export type SenderStatus = 'PENDING' | 'VERIFYING' | 'ACTIVE' | 'SUSPENDED' | 'RETIRED' | 'REJECTED';
+export type SenderStatus = 'PENDING' | 'VERIFYING' | 'VERIFIED' | 'ACTIVE' | 'SUSPENDED' | 'RETIRED' | 'REJECTED';
 
 export interface CreateSenderInput {
   tenantId: string;

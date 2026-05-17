@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 const VALID_CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP', 'VOICE', 'PUSH', 'RCS'] as const;
 const CB_OPEN_THRESHOLD = 5;   // failures before opening circuit
@@ -36,7 +36,7 @@ export class ProviderFailoverService {
     return { ...chain, slots };
   }
 
-  @Audit('ROUTING_CHAIN_CREATE')
+  @Audit('ROUTING_CHAIN_CREATE', { resourceType: 'ROUTING_CHAIN' })
   async createChain(projectId: string, input: {
     channel: string; name: string; isDefault?: boolean;
   }) {

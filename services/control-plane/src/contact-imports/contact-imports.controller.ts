@@ -7,13 +7,13 @@ import { IsString, IsOptional, IsInt, IsObject, Min } from 'class-validator';
 import { ContactImportsService } from './contact-imports.service.js';
 
 class CreateImportJobDto {
-  @IsString() name: string;
-  @IsString() fileKey: string;
+  @IsString() name!: string;
+  @IsString() fileKey!: string;
   @IsOptional() @IsInt() fileSizeBytes?: number;
   @IsOptional() @IsObject() columnMapping?: Record<string, string>;
   @IsOptional() @IsObject() optionsJson?: Record<string, any>;
-  @IsString() createdBy: string;
-  @IsString() tenantId: string;
+  @IsString() createdBy!: string;
+  @IsString() tenantId!: string;
 }
 
 @UseGuards(AuthGuard('jwt'))

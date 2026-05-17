@@ -9,9 +9,9 @@ import { SocialDmService } from './social-dm.service.js';
 const PLATFORMS = ['INSTAGRAM', 'MESSENGER', 'TELEGRAM', 'LINE', 'X', 'DISCORD', 'SLACK_CONNECT'] as const;
 
 class ConnectAccountDto {
-  @IsIn(PLATFORMS) platform: string;
-  @IsString() displayName: string;
-  @IsString() platformAccountId: string;
+  @IsIn(PLATFORMS) platform!: string;
+  @IsString() displayName!: string;
+  @IsString() platformAccountId!: string;
   @IsOptional() @IsArray() scopes?: string[];
 }
 

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
-import { PrismaService } from '../common/prisma.module.js';
-import { Audit } from '../audit/audit.decorator.js';
+import { PrismaService } from '../common/prisma.service.js';
+import { Audit } from '../audit/audit.interceptor.js';
 
 @Injectable()
 export class EmailDomainAuthService {
@@ -36,7 +36,7 @@ export class EmailDomainAuthService {
     return { ...domain, records };
   }
 
-  @Audit('EMAIL_DOMAIN_ADD')
+  @Audit('EMAIL_DOMAIN_ADD', { resourceType: 'EMAIL_DOMAIN' })
   async addDomain(projectId: string, tenantId: string, domain: string) {
     domain = domain.toLowerCase().trim();
     const [row] = await this.prisma.$queryRawUnsafe<any[]>(

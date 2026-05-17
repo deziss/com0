@@ -4,16 +4,16 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { IsString, IsOptional, IsInt, Min, Max } from 'class-validator';
-import { ContactTimelineService } from './contact-timeline.service.js';
+import { ContactTimelineService, TimelineActorType } from './contact-timeline.service.js';
 
 class AppendEventDto {
-  @IsString() eventType: string;
+  @IsString() eventType!: string;
   @IsOptional() @IsString() channel?: string;
   @IsOptional() @IsString() messageId?: string;
   @IsOptional() @IsString() conversationId?: string;
   @IsOptional() @IsString() actorType?: string;
   @IsOptional() @IsString() actorId?: string;
-  @IsString() summary: string;
+  @IsString() summary!: string;
   @IsOptional() metadataJson?: Record<string, any>;
 }
 
@@ -97,6 +97,7 @@ export class ContactTimelineInternalController {
   }) {
     return this.svc.append(body.projectId, body.contactId, {
       ...body,
+      actorType: body.actorType as TimelineActorType | undefined,
       occurredAt: body.occurredAt ? new Date(body.occurredAt) : undefined,
     });
   }

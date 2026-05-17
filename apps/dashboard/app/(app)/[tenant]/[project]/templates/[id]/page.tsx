@@ -7,6 +7,7 @@ import { Eye, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { JsonEditor } from '@/components/compose/json-editor';
+import { HSMStatusPanel } from '@/components/templates/hsm-status-panel';
 import { api, Com0Error } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
@@ -232,6 +233,10 @@ export default function TemplateEditorPage({
         </section>
 
         <aside className="space-y-4">
+          {tpl.data && hasWhatsAppVariant(active?.variantsJson ?? {}) ? (
+            <HSMStatusPanel tenantId={tenant} projectId={project} templateId={id} />
+          ) : null}
+
           <section className="rounded-xl border border-(--color-border) bg-(--color-bg-elevated) p-4 space-y-3">
             <header>
               <h2 className="text-sm font-semibold">Preview</h2>

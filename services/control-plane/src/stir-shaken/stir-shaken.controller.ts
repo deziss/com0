@@ -7,34 +7,34 @@ import { IsString, IsOptional, IsIn, IsDateString } from 'class-validator';
 import { StirShakenService } from './stir-shaken.service.js';
 
 class RequestCertificateDto {
-  @IsString() numberId: string;
-  @IsIn(['A', 'B', 'C']) attestationLevel: 'A' | 'B' | 'C';
+  @IsString() numberId!: string;
+  @IsIn(['A', 'B', 'C']) attestationLevel!: 'A' | 'B' | 'C';
   @IsOptional() @IsIn(['TRANSNEXUS', 'NEUSTAR', 'ICONECTIV', 'INTERNAL']) provider?: string;
   @IsOptional() @IsString() originationId?: string;
 }
 
 class ActivateCertificateDto {
-  @IsString() certUrl: string;
-  @IsString() certFingerprint: string;
-  @IsDateString() expiresAt: string;
+  @IsString() certUrl!: string;
+  @IsString() certFingerprint!: string;
+  @IsDateString() expiresAt!: string;
 }
 
 class RegisterCnamDto {
-  @IsString() numberId: string;
-  @IsString() displayName: string;
+  @IsString() numberId!: string;
+  @IsString() displayName!: string;
   @IsOptional() @IsIn(['TRANSNEXUS', 'BANDWIDTH', 'NEUSTAR']) provider?: string;
 }
 
 class UpdateCnamStatusDto {
-  @IsIn(['PENDING', 'ACTIVE', 'REJECTED', 'CANCELLED']) status: string;
+  @IsIn(['PENDING', 'ACTIVE', 'REJECTED', 'CANCELLED']) status!: string;
   @IsOptional() @IsString() reason?: string;
 }
 
 class RegisterRobocallDto {
-  @IsString() companyName: string;
+  @IsString() companyName!: string;
   @IsOptional() @IsString() fccFilerId?: string;
-  @IsString() mitigationProgram: string;
-  @IsString() certificationText: string;
+  @IsString() mitigationProgram!: string;
+  @IsString() certificationText!: string;
 }
 
 @UseGuards(AuthGuard('jwt'))

@@ -9,14 +9,14 @@ import { ProviderFailoverService } from './provider-failover.service.js';
 const CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP', 'VOICE', 'PUSH', 'RCS'] as const;
 
 class CreateChainDto {
-  @IsIn(CHANNELS) channel: string;
-  @IsString() name: string;
+  @IsIn(CHANNELS) channel!: string;
+  @IsString() name!: string;
   @IsOptional() @IsBoolean() isDefault?: boolean;
 }
 
 class AddSlotDto {
-  @IsInt() @Min(0) slotOrder: number;
-  @IsString() provider: string;
+  @IsInt() @Min(0) slotOrder!: number;
+  @IsString() provider!: string;
   @IsOptional() @IsInt() @Min(1) weight?: number;
   @IsOptional() @IsString() destinationFilter?: string;
   @IsOptional() @IsInt() maxRps?: number;

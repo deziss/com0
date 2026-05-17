@@ -11,7 +11,7 @@ import { NotificationCascadeService } from './notification-cascade.service.js';
 const CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP', 'PUSH', 'IN_APP', 'RCS', 'VOICE'] as const;
 
 class CreateRuleSetDto {
-  @IsString() name: string;
+  @IsString() name!: string;
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsBoolean() isDefault?: boolean;
 }
@@ -24,8 +24,8 @@ class UpdateRuleSetDto {
 }
 
 class AddStepDto {
-  @IsInt() @Min(0) stepOrder: number;
-  @IsIn(CHANNELS) channel: string;
+  @IsInt() @Min(0) stepOrder!: number;
+  @IsIn(CHANNELS) channel!: string;
   @IsOptional() @IsString() templateId?: string;
   @IsOptional() @IsInt() @Min(0) delaySeconds?: number;
   @IsOptional() @IsBoolean() stopOnRead?: boolean;
@@ -34,8 +34,8 @@ class AddStepDto {
 }
 
 class UpsertPreferenceDto {
-  @IsIn(CHANNELS) channel: string;
-  @IsBoolean() optIn: boolean;
+  @IsIn(CHANNELS) channel!: string;
+  @IsBoolean() optIn!: boolean;
   @IsOptional() @IsString() quietHoursStart?: string;
   @IsOptional() @IsString() quietHoursEnd?: string;
   @IsOptional() @IsInt() @Min(0) frequencyCapPerDay?: number;

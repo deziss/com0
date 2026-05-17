@@ -6,6 +6,8 @@ import { Activity, Copy, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
+import { StreamTokensPanel } from '@/components/streams/stream-tokens-panel';
+import { ReplicationStatusCard } from '@/components/streams/replication-status-card';
 
 type Topic = 'messages' | 'audit' | 'agent-runs';
 
@@ -81,6 +83,10 @@ export default function StreamsPage({
           endpoint with a cursor — events are replayable for the topic's retention window.
         </p>
       </header>
+
+      <ReplicationStatusCard tenantId={tenant} />
+
+      <StreamTokensPanel tenantId={tenant} />
 
       <section className="rounded-xl border border-(--color-border) bg-(--color-bg-elevated) p-5 space-y-3">
         <div className="flex items-center gap-2">
