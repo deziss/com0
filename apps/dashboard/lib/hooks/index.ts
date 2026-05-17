@@ -10,3 +10,4 @@ export * from './use-idempotency';
 export * from './use-agent-graph';
 export * from './use-hsm';
 export * from './use-cost-log';
+export * from './use-evals';

@@ -7,6 +7,7 @@ import { Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AgentForm, emptyValues, type AgentFormValues } from '@/components/compose/agent-form';
 import { AgentGraphCanvas } from '@/components/workflow/agent-graph-canvas';
+import { EvalSuitePanel } from '@/components/evals/eval-suite-panel';
 import { api, Com0Error } from '@/lib/api/client';
 
 interface AgentRow {
@@ -136,6 +137,8 @@ export default function EditAgentPage({
         </header>
         <AgentGraphCanvas tenantId={tenant} projectId={project} agentId={id} />
       </section>
+
+      <EvalSuitePanel tenantId={tenant} projectId={project} agentId={id} />
     </div>
   );
 }
