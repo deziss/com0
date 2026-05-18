@@ -15,6 +15,7 @@ out
 *.md
 LICENSE
 .gitignore
+graphify-out/
 # biome.json
 # turbo.json
 # tsconfig.base.json
