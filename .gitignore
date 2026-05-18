@@ -87,4 +87,8 @@ sdks/*/generated/
 .huggingface/
 *.gguf
 models/
+# graphify build artifacts — match the directory at any depth, not just root.
+**/graphify-out/
+**/graphify-out
+*/graphify-out/
 graphify-out/

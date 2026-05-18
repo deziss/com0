@@ -15,6 +15,9 @@ out
 *.md
 LICENSE
 .gitignore
+# graphify build artifacts — match the directory at any depth.
+**/graphify-out
+**/graphify-out/
 graphify-out/
 # biome.json
 # turbo.json
