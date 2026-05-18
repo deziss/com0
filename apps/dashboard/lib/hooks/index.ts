@@ -15,3 +15,4 @@ export * from './use-llm-credentials';
 export * from './use-kop-admin';
 export * from './use-segment-translate';
 export * from './use-billing';
+export * from './use-centrifugo';

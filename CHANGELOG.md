@@ -2,6 +2,28 @@
 
 All notable changes to Com0. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are pre-release until Phase 4 GA. Dates use the project working date.
 
+## [Unreleased] — Phase 4 + holdover lanes — 2026-05-18
+
+### Added — Phase 4 (Compliance + Enterprise + Multi-region)
+- **Aurora Global Terraform module** (`deploy/terraform/multi-region/modules/aurora-global/main.tf`) — primary cluster + per-region readers, Citus + pgaudit + pg_stat_statements in the shared parameter group, IAM auth, deletion protection, master credentials in Secrets Manager.
+- **HIPAA isolated-schema enforcement** (`services/control-plane/src/common/hipaa.service.ts`) — `withSchema(tenantId, fn)` runs queries inside a transaction with `search_path` pinned to `tenant_<id>`; non-HIPAA tenants pass through to `public` unchanged. `provisionSchema()` creates the tenant schema lazily and mirrors the 9 high-PHI tables via `CREATE TABLE … LIKE … INCLUDING ALL`.
+- **BYOK envelope-encryption rotation worker** (`services/ai-agents/app/gateway/byok_rotation.py`) — paged scan with `id > last_id` resumption, decrypt under old → encrypt under new → atomic write-back; skips already-rotated rows by test-decrypting under the new key first; hard-fails when a row matches neither key (so a missed rotation can't silently leave a tenant unrecoverable).
+- **STIR/SHAKEN carrier integration** (`services/dispatcher-voice/internal/stirshaken/carrier.go`) — `CarrierClient` interface with `TransNexusClient` (API key + HMAC-SHA256 of body) and `NeuStarClient` (OAuth2 client-credentials with 30s pre-expiry token refresh). `NoCarrier()` returns the JWS unchanged for builds with no carrier wired.
+
+### Added — Holdover lanes
+- **Bounce/complaint → suppression auto-wiring** (`services/inbound-receiver/internal/handlers/bounce_suppress.go`) — `SuppressionClient` POSTs into `/v1/.../suppression` with an `Idempotency-Key` so re-delivered webhooks dedupe. `HandleSESEvent` only auto-adds Permanent bounces + Complaint events; `HandleSendGridEvents` matches bounce (type=bounce only) + spamreport.
+- **Invoice PDF worker** (`services/control-plane/src/billing/invoice-pdf.service.ts`) — `renderOne(invoiceId)` idempotent on `invoice_pdf_url`; `sweep(limit)` for the cron. Renders Handlebars-style HTML with CGST+SGST or IGST line items, converts via puppeteer-core (dynamic import) with wkhtmltopdf fallback.
+- **Centrifugo client-token endpoint** (`services/control-plane/src/realtime/centrifugo.controller.ts`) — `GET /tenants/:id/realtime/token` returns HS256 JWT with `channels: ["dashboard:tenant.<id>.*", "status:#"]`, 10-minute expiry; signed with `CENTRIFUGO_TOKEN_HMAC_SECRET`. `RealtimeModule` registered in `app.module.ts`.
+- **Dashboard hook** (`apps/dashboard/lib/hooks/use-centrifugo.ts`) — TanStack query with 9-minute stale time + refetch interval, never opens the WS itself.
+- **Storybook coverage** — added stories for `workflow/agent-graph-canvas`, `evals/eval-suite-panel`, and `settings/byok-panel` so Chromatic visual regression covers the three non-trivial composite components.
+
+### Changed
+- `billing.module.ts` — registers `InvoicePdfService`.
+- `app.module.ts` — registers `RealtimeModule`.
+- `lib/hooks/index.ts` — barrel-exports `use-centrifugo`.
+
+---
+
 ## [Unreleased] — Phase 1 closeout + frontend wiring — 2026-05-18
 
 ### Added — Phase 1

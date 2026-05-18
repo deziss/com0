@@ -161,7 +161,7 @@ plane      (Python)   (Go workers, one per channel)
 | 1 — Core channels | Email (Go MIME) · SMS · WhatsApp · Push · billing (Stripe + Razorpay + GST + dunning) · usage · webhooks · voice (Twilio · Vonage · Telnyx · Plivo · Asterisk · FreeSWITCH) | ✅ (≈95%) |
 | 2 — Voice + Realtime + Social | Voice/IVR · WebRTC SFU · Socket.IO · Kafka↔Pulsar mirror · KoP admin · GraphQL · social DMs (IG · X · Telegram · LINE) · 10DLC/STIR-SHAKEN | ✅ (≈90%) |
 | 3 — AI plane + Workflows | LangGraph runtime · RAG · NL→DSL segments · BYOK · auto-routing · streaming · conversational IVR · PR eval bot | ✅ (≈95%) |
-| 4 — Compliance + Enterprise + Multi-region | HIPAA isolation · BYOK rotation · FedRAMP controls · multi-region failover | ≈45% |
+| 4 — Compliance + Enterprise + Multi-region | HIPAA isolated schemas · BYOK rotation worker · STIR/SHAKEN carriers · Aurora Global Terraform · FedRAMP controls | ≈75% |
 
 See [`CHANGELOG.md`](CHANGELOG.md) for shipped features and the full design plan for the 48-week roadmap. Beta target: end of Phase 2. GA target: end of Phase 4.
 
