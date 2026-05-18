@@ -1,0 +1,65 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "loading": "Loading…",
+    "saving": "Saving…",
+    "tryAgain": "Try again",
+    "search": "Search",
+    "filter": "Filter",
+    "empty": "Nothing here yet."
+  },
+  "nav": {
+    "overview": "Overview",
+    "projects": "Projects",
+    "channels": "Channels",
+    "templates": "Templates",
+    "contacts": "Contacts",
+    "conversations": "Conversations",
+    "workflows": "Workflows",
+    "agents": "AI agents",
+    "logs": "Logs",
+    "webhooks": "Webhooks",
+    "billing": "Billing",
+    "team": "Team",
+    "settings": "Settings"
+  },
+  "agents": {
+    "title": "AI agents",
+    "newAgent": "New agent",
+    "graph": {
+      "heading": "Reasoning graph",
+      "subheading": "Visual editor for the LangGraph state-graph driving this agent. Double-click a node to mark it as the entry point.",
+      "addNode": "Add node",
+      "selected": "Selected",
+      "label": "Label",
+      "deleteNode": "Delete node",
+      "saveGraph": "Save graph",
+      "issues": {
+        "emptyNodes": "Add at least one node.",
+        "noEntry": "Pick an entry node (double-click).",
+        "entryMissing": "Entry node is no longer in the graph.",
+        "unknownTarget": "Edge points at unknown node.",
+        "unreachable": "Node is unreachable from the entry point."
+      }
+    },
+    "evals": {
+      "heading": "Eval suite",
+      "subheading": "Regression tests for this agent. Runs against a dataset and diffs the verdicts against the previous report to surface newly-failing cases.",
+      "dataset": "Dataset",
+      "runEval": "Run eval",
+      "running": "Running…",
+      "noDatasets": "— no datasets —",
+      "noRuns": "No runs yet. Run an eval to see verdicts.",
+      "selectReport": "Select a report to see per-case verdicts.",
+      "passRate": "{rate}% pass rate"
+    }
+  },
+  "errors": {
+    "loadFailed": "Could not load — please try again.",
+    "saveFailed": "Save failed: {reason}",
+    "noDatasetSelected": "No dataset selected"
+  }
+}

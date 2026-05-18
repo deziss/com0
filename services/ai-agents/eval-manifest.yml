@@ -1,0 +1,18 @@
+# Eval manifest — the source of truth for `.github/workflows/eval-pr-comment.yml`
+#
+# Each agent listed here gets:
+#   1. Its dataset run against the new revision in the PR.
+#   2. Compared against ``baselines/<id>.json`` (the last green report from main).
+#   3. A sticky PR comment with the verdict diff.
+#
+# The workflow's matrix is populated from this file by a setup step; in
+# the absence of that wiring the workflow falls back to the example row
+# baked into the matrix block. Treat that example as a smoke test, not
+# a production agent.
+
+agents:
+  # Example row — replace with real agent ids once tenants exist.
+  - id:      "example-agent-id"
+    name:    "Example agent"
+    dataset: "smoke"
+    enabled: false  # disable the example until real agents are wired

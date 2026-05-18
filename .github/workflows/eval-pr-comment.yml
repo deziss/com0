@@ -26,18 +26,34 @@ permissions:
   pull-requests: write
 
 jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      agents: ${{ steps.read.outputs.agents }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        # Read services/ai-agents/eval-manifest.yml → JSON array for matrix.
+        # Falls back to a single example row when the manifest is missing.
+        run: |
+          if [ -f services/ai-agents/eval-manifest.yml ]; then
+            python -c "import yaml, json, sys; \
+              doc = yaml.safe_load(open('services/ai-agents/eval-manifest.yml')); \
+              rows = [a for a in (doc.get('agents') or []) if a.get('enabled', True)]; \
+              print('agents=' + json.dumps(rows or [{'id':'example-agent-id','name':'Example agent','dataset':'smoke'}]))" >> "$GITHUB_OUTPUT"
+          else
+            echo "agents=[{\"id\":\"example-agent-id\",\"name\":\"Example agent\",\"dataset\":\"smoke\"}]" >> "$GITHUB_OUTPUT"
+          fi
+
   eval:
+    needs: matrix
     runs-on: ubuntu-latest
     # Cap so a runaway agent loop can't burn an hour of CI on an unmerged PR.
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      # Populated by a setup step in the real workflow — kept literal here
-      # for legibility. Production wires this from a manifest in
-      # `services/ai-agents/eval-manifest.yml`.
       matrix:
-        agent:
-          - { id: example-agent-id, name: "Example agent", dataset: smoke }
+        agent: ${{ fromJSON(needs.matrix.outputs.agents) }}
     steps:
       - uses: actions/checkout@v4
 

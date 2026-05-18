@@ -2,6 +2,32 @@
 
 All notable changes to Com0. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are pre-release until Phase 4 GA. Dates use the project working date.
 
+## [Unreleased] — Phase 2 + 3 + dashboard closeout — 2026-05-18
+
+### Added — Phase 2 (Voice + Realtime + Social + Streams)
+- **Socket.IO v4 protocol shim** (`services/realtime-hub/internal/hub/socketio.go`) — Engine.IO/Socket.IO encode + decode + namespace parsing on top of the existing Gorilla WS core. `socket.io-client` v4 connects directly to the hub without any extra dep on the Go side.
+- **Kafka → Pulsar mirror service** (`services/kafka-pulsar-mirror/`) — competing-consumer relay with at-least-once delivery (commit only after Pulsar SendAck), per-mapping key extraction lifting a JSON field onto the Pulsar message key. 3 mirror tests pass.
+- **X (Twitter) DM adapter** (`services/dispatcher-social/internal/adapter/x.go`) — OAuth 2 Bearer against `/2/dm_conversations/with/{id}/messages`, transient/permanent error classification. Instagram Direct was already wired via the shared `MessengerAdapter`.
+- **KoP bridge admin** (`services/control-plane/src/streaming/`) — `/tenants/:id/streaming/kop` endpoints to list bridged topics, mint SASL/PLAIN credentials (one-shot reveal, sha256 hash stored), revoke them, and reset subscription offsets. Backed by new `stream_topics` + `stream_credentials` tables (`_seed_stream_topics.sql`).
+- **Centrifugo config + docs** (`deploy/centrifugo/`) — namespaces for status-page broadcast (`status:*`), tenant-scoped dashboard live updates (`dashboard:tenant.<id>.*`), and internal metrics (`metrics:*`); Redis Streams engine for horizontal scale.
+
+### Added — Phase 3 closeout
+- **Eval manifest + baselines pipeline** — `services/ai-agents/eval-manifest.yml`, `baselines/`, and `datasets/` directories tracked in git; the workflow now reads the manifest in a setup job and fans out the matrix. `services/ai-agents/scripts/run_eval.py` provides a smoke-fallback stub when `ANTHROPIC_API_KEY` is absent so the PR check stays green on docs-only PRs.
+- **Multi-provider LLM streaming** (`app/gateway/router.py:stream`) — token-by-token across Anthropic (native `messages.stream`) and OpenAI (`stream_options.include_usage=True`); fallback emits the full completion as one token for unstreamable providers. Normalised event shape: `{event: token | done, data, usage?, model?}`.
+
+### Added — Dashboard polish (last 5–10%)
+- **next-intl i18n** — `messages/en.json` + `messages/es.json` catalogs with nav, common, agents (graph + evals), and errors namespaces; `i18n/request.ts` exports `LOCALES` + `DEFAULT_LOCALE` and selects the catalog by cookie/Accept-Language.
+- **Storybook setup** — `.storybook/main.ts` + `preview.tsx` wiring `@storybook/nextjs` with `addon-essentials`, `addon-a11y`, and `@chromatic-com/storybook` for visual regression. First story shipped: `components/evals/report-card.stories.tsx` (4 states: all-passing, some-failures, selected, early-stopped).
+- **E2E functional tests** (`tests/e2e/`) — Playwright config separate from the a11y suite; desktop + Pixel 7 projects. Specs:
+  - `agent-graph.spec.ts` — Save disabled with validation issues, save round-trips after reload, selected-node rename + delete.
+  - `responsive.spec.ts` — 320 / 768 / 1280 sweep asserting no horizontal scroll + ≥28px tap targets per breakpoint.
+
+### Changed
+- `app.module.ts` — registers `StreamingModule`.
+- `.github/workflows/eval-pr-comment.yml` — added a `matrix` job that reads `eval-manifest.yml` and feeds the eval job's matrix; example row disabled by default.
+
+---
+
 ## [Unreleased] — Phase 3 AI plane closeout — 2026-05-17
 
 ### Added — AI agent runtime

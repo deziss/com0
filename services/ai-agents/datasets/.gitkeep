@@ -1,0 +1,16 @@
+# Eval datasets live here, one JSON file per dataset id.
+#
+# Shape (matches app/evals/dataset.py):
+#   {
+#     "id": "smoke",
+#     "name": "Smoke test",
+#     "version": 1,
+#     "cases": [
+#       {
+#         "id": "c1",
+#         "name": "greeting",
+#         "input": {"text": "hi"},
+#         "expected": {"must_contain": ["hello"]}
+#       }
+#     ]
+#   }

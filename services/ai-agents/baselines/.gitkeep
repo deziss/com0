@@ -1,0 +1,13 @@
+# Baselines for the PR comment bot.
+#
+# Each file is named ``<agent_id>.json`` and contains the eval Report
+# the agent passed against main. The workflow fetches the file via
+# ``gh api .../contents/...`` and falls back to a "🆕 baseline"
+# comment when the file is missing.
+#
+# Update by running the eval against main and copying the report:
+#
+#   python services/ai-agents/scripts/run_eval.py \
+#     --agent-id <id> --dataset <id> --out services/ai-agents/baselines/<id>.json
+#
+# This file keeps the directory tracked in git.

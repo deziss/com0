@@ -1,0 +1,65 @@
+{
+  "common": {
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "loading": "Cargando…",
+    "saving": "Guardando…",
+    "tryAgain": "Reintentar",
+    "search": "Buscar",
+    "filter": "Filtrar",
+    "empty": "Aún no hay nada aquí."
+  },
+  "nav": {
+    "overview": "Resumen",
+    "projects": "Proyectos",
+    "channels": "Canales",
+    "templates": "Plantillas",
+    "contacts": "Contactos",
+    "conversations": "Conversaciones",
+    "workflows": "Flujos",
+    "agents": "Agentes IA",
+    "logs": "Registros",
+    "webhooks": "Webhooks",
+    "billing": "Facturación",
+    "team": "Equipo",
+    "settings": "Configuración"
+  },
+  "agents": {
+    "title": "Agentes IA",
+    "newAgent": "Nuevo agente",
+    "graph": {
+      "heading": "Grafo de razonamiento",
+      "subheading": "Editor visual del grafo de estado LangGraph que ejecuta este agente. Haz doble clic en un nodo para fijarlo como punto de entrada.",
+      "addNode": "Añadir nodo",
+      "selected": "Seleccionado",
+      "label": "Etiqueta",
+      "deleteNode": "Eliminar nodo",
+      "saveGraph": "Guardar grafo",
+      "issues": {
+        "emptyNodes": "Añade al menos un nodo.",
+        "noEntry": "Selecciona un nodo de entrada (doble clic).",
+        "entryMissing": "El nodo de entrada ya no está en el grafo.",
+        "unknownTarget": "La arista apunta a un nodo desconocido.",
+        "unreachable": "El nodo no es alcanzable desde el punto de entrada."
+      }
+    },
+    "evals": {
+      "heading": "Pruebas",
+      "subheading": "Pruebas de regresión para este agente. Se ejecutan sobre un dataset y comparan los veredictos con el informe anterior para mostrar casos que empezaron a fallar.",
+      "dataset": "Dataset",
+      "runEval": "Ejecutar",
+      "running": "Ejecutando…",
+      "noDatasets": "— sin datasets —",
+      "noRuns": "Aún sin ejecuciones. Lanza una prueba para ver veredictos.",
+      "selectReport": "Selecciona un informe para ver los veredictos.",
+      "passRate": "{rate}% de aciertos"
+    }
+  },
+  "errors": {
+    "loadFailed": "No se pudo cargar — inténtalo de nuevo.",
+    "saveFailed": "Error al guardar: {reason}",
+    "noDatasetSelected": "No se ha seleccionado dataset"
+  }
+}

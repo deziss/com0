@@ -1,0 +1,44 @@
+{
+  "_comment": "Centrifugo config — covers the high-fanout pub/sub the realtime-hub doesn't own (status-page updates, metrics streaming, dashboard live counters). Loaded by the Centrifugo sidecar in deploy/docker-compose.dev.yml and the Helm chart.",
+  "token_hmac_secret_key": "CHANGE_ME_USE_ENV_OR_KMS",
+  "admin": false,
+  "api_key": "CHANGE_ME_USE_ENV_OR_KMS",
+  "allowed_origins": ["http://localhost:3001", "http://localhost:3002"],
+  "presence": true,
+  "presence_disconnect_for_client": false,
+  "join_leave": true,
+  "force_recovery": true,
+  "history_size": 100,
+  "history_ttl": "60s",
+  "namespaces": [
+    {
+      "name": "status",
+      "publish": true,
+      "subscribe_to_publish": false,
+      "presence": false,
+      "history_size": 50,
+      "history_ttl": "300s",
+      "_comment": "Public status-page incident + uptime feed; everyone subscribed."
+    },
+    {
+      "name": "dashboard",
+      "publish": false,
+      "subscribe_to_publish": false,
+      "presence": true,
+      "history_size": 100,
+      "history_ttl": "60s",
+      "_comment": "Per-tenant live counters and toasts. Subscribers must present a Centrifugo JWT signed by the control plane (channel claim = tenant id)."
+    },
+    {
+      "name": "metrics",
+      "publish": true,
+      "subscribe_to_publish": false,
+      "presence": false,
+      "_comment": "Internal SRE dashboard stream — service-to-service publishes only."
+    }
+  ],
+  "engine": "redis",
+  "redis_address": "redis://localhost:6379/4",
+  "redis_use_lists": false,
+  "_engine_note": "Redis Streams under the hood; lets us scale Centrifugo horizontally without losing presence."
+}

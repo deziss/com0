@@ -128,7 +128,78 @@ class LLMRouter:
         raise ValueError(f"unsupported provider: {provider}")
 
     async def stream(self, req: "ChatRequest") -> AsyncIterator[dict[str, Any]]:
-        # Stub — real implementation streams tokens as SSE events.
+        """Token-by-token streaming, normalised across providers.
+
+        Yields ``{"event": "token", "data": <chunk>}`` events as tokens
+        arrive, followed by ``{"event": "done", "data": "", "usage": ...}``
+        with the final usage roll-up. Anthropic + OpenAI use their native
+        streaming APIs; ``auto:<policy>`` is resolved before the stream
+        opens so the chosen model is sticky for the duration of the call.
+        """
+        provider, model_id = (
+            await self._resolve_auto(req) if req.model.startswith("auto:") else self._split(req.model)
+        )
+        client = await self._client_for(provider, req.tenant_id)
+        log.info("llm stream", provider=provider, model=model_id, tenant=req.tenant_id)
+
+        if provider == "anthropic":
+            system = "\n".join(m.content for m in req.messages if m.role == "system") or None
+            messages = [
+                {"role": m.role, "content": m.content} for m in req.messages if m.role != "system"
+            ]
+            tokens_in = tokens_out = 0
+            async with client.messages.stream(
+                model=model_id,
+                system=system,
+                messages=messages,
+                temperature=req.temperature,
+                max_tokens=req.max_tokens or 4096,
+            ) as stream:
+                async for delta in stream.text_stream:
+                    yield {"event": "token", "data": delta}
+                final = await stream.get_final_message()
+                if final.usage:
+                    tokens_in = final.usage.input_tokens
+                    tokens_out = final.usage.output_tokens
+            yield {
+                "event": "done", "data": "",
+                "usage": {"input": tokens_in, "output": tokens_out},
+                "model": f"{provider}:{model_id}",
+            }
+            return
+
+        if provider == "openai":
+            tokens_in = tokens_out = 0
+            resp = await client.chat.completions.create(
+                model=model_id,
+                messages=[{"role": m.role, "content": m.content} for m in req.messages],
+                temperature=req.temperature,
+                max_tokens=req.max_tokens,
+                stream=True,
+                stream_options={"include_usage": True},
+            )
+            async for chunk in resp:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    yield {"event": "token", "data": chunk.choices[0].delta.content}
+                # OpenAI emits the usage block on a final chunk when
+                # include_usage=True is set.
+                if chunk.usage:
+                    tokens_in = chunk.usage.prompt_tokens or 0
+                    tokens_out = chunk.usage.completion_tokens or 0
+            yield {
+                "event": "done", "data": "",
+                "usage": {"input": tokens_in, "output": tokens_out},
+                "model": f"{provider}:{model_id}",
+            }
+            return
+
+        # Fallback for providers without a streaming wire — emit the
+        # whole completion as a single token then a done event so the
+        # SSE consumer doesn't have to special-case.
         result = await self.complete(req)
         yield {"event": "token", "data": result["content"]}
-        yield {"event": "done", "data": ""}
+        yield {
+            "event": "done", "data": "",
+            "usage": result.get("usage", {}),
+            "model": result.get("model"),
+        }
