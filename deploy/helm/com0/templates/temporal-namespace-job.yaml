@@ -1,0 +1,36 @@
+{{- if .Values.temporal.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-temporal-namespace-init
+  labels:
+    {{- include "com0.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-weight": "5"
+    "helm.sh/hook-delete-policy": hook-succeeded
+spec:
+  backoffLimit: 5
+  template:
+    metadata:
+      labels:
+        {{- include "com0.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: temporal-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: tctl
+          image: temporalio/admin-tools:1.24
+          command:
+            - tctl
+            - --address
+            - {{ .Values.temporalWorker.hostPort | quote }}
+            - namespace
+            - register
+            - --retention
+            - "30"
+            - {{ .Values.temporalWorker.namespace | quote }}
+          env:
+            - name: TEMPORAL_CLI_ADDRESS
+              value: {{ .Values.temporalWorker.hostPort | quote }}
+{{- end }}

@@ -1,0 +1,22 @@
+{
+  "type": "record",
+  "name": "MessageEvent",
+  "namespace": "dev.com0.events.v1",
+  "doc": "Emitted to com0.events.message.v1 on every message status transition.",
+  "fields": [
+    {"name": "event_id",           "type": "string",  "doc": "UUID v4 — unique per event"},
+    {"name": "tenant_id",          "type": "string"},
+    {"name": "project_id",         "type": "string"},
+    {"name": "message_id",         "type": "string"},
+    {"name": "channel",            "type": {"type": "enum", "name": "Channel",
+      "symbols": ["EMAIL","SMS","WHATSAPP","RCS","VOICE","PUSH","CHAT","SOCIAL"]}},
+    {"name": "status",             "type": {"type": "enum", "name": "MessageStatus",
+      "symbols": ["QUEUED","DISPATCHING","SENT","DELIVERED","READ","FAILED","BOUNCED"]}},
+    {"name": "provider",           "type": ["null","string"], "default": null},
+    {"name": "provider_message_id","type": ["null","string"], "default": null},
+    {"name": "occurred_at",        "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "error_code",         "type": ["null","string"], "default": null},
+    {"name": "cost_micros_usd",    "type": ["null","long"],   "default": null},
+    {"name": "metadata",           "type": {"type": "map", "values": "string"}, "default": {}}
+  ]
+}

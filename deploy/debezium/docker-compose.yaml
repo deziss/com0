@@ -1,0 +1,61 @@
+version: "3.9"
+
+# Deploys Debezium Kafka Connect and registers the com0 PostgreSQL CDC connector.
+# Prerequisites: Kafka and Postgres must be reachable on the network.
+# See README.md for setup steps before first run.
+
+services:
+  debezium:
+    image: debezium/connect:2.7
+    container_name: com0-debezium
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: "${KAFKA_BROKERS:-kafka:9092}"
+      GROUP_ID: "com0-debezium-group"
+      CONFIG_STORAGE_TOPIC: "__debezium.configs.com0"
+      OFFSET_STORAGE_TOPIC: "__debezium.offsets.com0"
+      STATUS_STORAGE_TOPIC: "__debezium.status.com0"
+      CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      # Pass-through to connector config via variable interpolation
+      POSTGRES_HOST: "${POSTGRES_HOST:-postgres}"
+      POSTGRES_USER: "${POSTGRES_USER:-com0}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-com0}"
+      POSTGRES_DB: "${POSTGRES_DB:-com0}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - com0-kafka
+
+  register-connector:
+    image: curlimages/curl:8.7.1
+    container_name: com0-debezium-register
+    restart: "no"
+    depends_on:
+      debezium:
+        condition: service_healthy
+    volumes:
+      - ./connectors:/connectors:ro
+    entrypoint: >
+      sh -c "
+        echo 'Registering com0-postgres-cdc connector...' &&
+        curl -sf -X POST
+          -H 'Content-Type: application/json'
+          --data @/connectors/postgres-cdc.json
+          http://debezium:8083/connectors &&
+        echo 'Connector registered successfully.'
+      "
+    networks:
+      - com0-kafka
+
+networks:
+  com0-kafka:
+    external: true
+    name: "${KAFKA_NETWORK:-com0_kafka}"

@@ -1,0 +1,36 @@
+{
+  "name": "com0-postgres-cdc",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+
+    "database.hostname": "${POSTGRES_HOST:postgres}",
+    "database.port": "5432",
+    "database.user": "${POSTGRES_USER:com0}",
+    "database.password": "${POSTGRES_PASSWORD:com0}",
+    "database.dbname": "${POSTGRES_DB:com0}",
+    "database.server.name": "com0",
+
+    "plugin.name": "pgoutput",
+    "slot.name": "debezium_com0",
+    "publication.name": "com0_pub",
+
+    "table.include.list": "public.messages,public.conversations,public.contacts,public.invoices,public.usage_records,public.audit_logs,public.subscriptions,public.webhooks",
+
+    "topic.prefix": "com0.cdc",
+
+    "transforms": "route",
+    "transforms.route.type": "io.debezium.transforms.ByLogicalTableRouter",
+    "transforms.route.topic.regex": "com0\\.cdc\\.public\\.(.*)",
+    "transforms.route.topic.replacement": "com0.cdc.$1",
+
+    "heartbeat.interval.ms": "10000",
+    "snapshot.mode": "initial",
+
+    "decimal.handling.mode": "string",
+    "time.precision.mode": "adaptive_time_microseconds",
+
+    "schema.history.internal.kafka.topic": "__debezium.schema_history.com0",
+    "schema.history.internal.kafka.bootstrap.servers": "${KAFKA_BROKERS:kafka:9092}"
+  }
+}

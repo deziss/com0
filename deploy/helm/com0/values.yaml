@@ -104,8 +104,54 @@ workflowRuntime:
   replicas: 2
   env:
     TEMPORAL_ADDR:        "temporal-frontend:7233"
-    TEMPORAL_NAMESPACE:   "default"
+    TEMPORAL_NAMESPACE:   "com0"
     TEMPORAL_TASK_QUEUE:  "com0-workflows"
+
+# Self-hosted Temporal cluster (large profile only; condition: temporal.enabled).
+# Uses the postgresql subchart as the persistence backend — no Cassandra needed.
+temporal:
+  enabled: false
+  server:
+    replicaCount: 1
+    config:
+      persistence:
+        default:
+          driver: sql
+          sql:
+            driver: postgres12
+            host: "{{ .Release.Name }}-postgresql"
+            port: 5432
+            database: temporal
+            user: com0
+            existingSecret: com0-postgresql-secret
+            secretKey: password
+            maxConns: 20
+      log:
+        level: info
+    frontend:
+      service:
+        type: ClusterIP
+        port: 7233
+  admintools:
+    enabled: true
+  web:
+    enabled: true
+    service:
+      type: ClusterIP
+      port: 8088
+  cassandra:
+    enabled: false
+  mysql:
+    enabled: false
+  elasticsearch:
+    enabled: false   # enables advanced visibility search when true
+
+temporalWorker:
+  enabled: false
+  hostPort: "temporal-frontend:7233"
+  namespace: "com0"
+  taskQueue: "com0-workflows"
+  workerCount: 2
 
 # ----- Backing stores (subcharts) -----
 postgresql:
