@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Save } from 'lucide-react';
+import { AlertTriangle, Plus, Save, Trash2 } from 'lucide-react';
 import {
   Background,
   Controls,
@@ -175,6 +175,24 @@ export function AgentGraphCanvas({ tenantId, projectId, agentId, className }: Pr
     setNodes((ns) => ns.map((n) => ({ ...n, data: { ...n.data, isEntry: n.id === id } })));
   };
 
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = useMemo(() => nodes.find((n) => n.id === selectedId) ?? null, [nodes, selectedId]);
+
+  const renameSelected = (label: string) => {
+    if (!selectedId) return;
+    setNodes((ns) =>
+      ns.map((n) => (n.id === selectedId ? { ...n, data: { ...n.data, label } } : n)),
+    );
+  };
+
+  const deleteSelected = () => {
+    if (!selectedId) return;
+    setNodes((ns) => ns.filter((n) => n.id !== selectedId));
+    setEdges((es) => es.filter((e) => e.source !== selectedId && e.target !== selectedId));
+    if (entry === selectedId) setEntry(null);
+    setSelectedId(null);
+  };
+
   const flowToGraph = useMemo<AgentGraph>(() => {
     const outNodes: AgentGraphNode[] = nodes.map((n) => ({
       id: n.id,
@@ -193,20 +211,73 @@ export function AgentGraphCanvas({ tenantId, projectId, agentId, className }: Pr
       if (group.length === 1) {
         outEdges.push({ source, target: group[0].target ?? '__end__' });
       } else {
+        // Multiple outgoing edges = branching node. Use the edge label as
+        // the branch key, falling back to the index so duplicates don't
+        // silently overwrite each other before the PATCH hits the API.
         const branches: Record<string, string> = {};
-        for (const e of group) {
-          const key = String(e.label ?? e.target ?? 'branch');
+        group.forEach((e, i) => {
+          const raw = String(e.label ?? '').trim();
+          let key = raw || `branch_${i}`;
+          if (branches[key]) key = `${key}_${i}`;
           branches[key] = e.target ?? '__end__';
-        }
+        });
         outEdges.push({ source, branches });
       }
     }
     return { entryPoint: entry ?? '', nodes: outNodes, edges: outEdges };
   }, [nodes, edges, entry]);
 
+  // Mirror the control-plane validation (services/control-plane/.../agent-management.controller.ts:saveGraph)
+  // client-side so the Save button can disable itself with a useful explanation
+  // instead of round-tripping a 400.
+  const issues = useMemo<string[]>(() => {
+    const out: string[] = [];
+    if (flowToGraph.nodes.length === 0) {
+      out.push('Add at least one node.');
+      return out;
+    }
+    const ids = new Set(flowToGraph.nodes.map((n) => n.id));
+    if (!flowToGraph.entryPoint) out.push('Pick an entry node (double-click).');
+    else if (!ids.has(flowToGraph.entryPoint))
+      out.push('Entry node is no longer in the graph.');
+    for (const e of flowToGraph.edges) {
+      if (e.target && e.target !== '__end__' && !ids.has(e.target))
+        out.push(`Edge from ${e.source} points at unknown node ${e.target}.`);
+      for (const t of Object.values(e.branches ?? {})) {
+        if (t !== '__end__' && !ids.has(t))
+          out.push(`Branch from ${e.source} points at unknown node ${t}.`);
+      }
+    }
+    // Every non-entry node should be reachable from the entry point — otherwise
+    // the runtime will compile fine but the dead node will never fire.
+    if (flowToGraph.entryPoint && ids.has(flowToGraph.entryPoint)) {
+      const reachable = new Set<string>([flowToGraph.entryPoint]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const e of flowToGraph.edges) {
+          if (!reachable.has(e.source)) continue;
+          const targets: string[] = e.target
+            ? [e.target]
+            : Object.values(e.branches ?? {});
+          for (const t of targets) {
+            if (t !== '__end__' && !reachable.has(t)) {
+              reachable.add(t);
+              grew = true;
+            }
+          }
+        }
+      }
+      for (const id of ids) {
+        if (!reachable.has(id)) out.push(`Node ${id} is unreachable from the entry point.`);
+      }
+    }
+    return out;
+  }, [flowToGraph]);
+
   const onSave = () => {
-    if (!flowToGraph.entryPoint) {
-      toast.error('Set an entry node before saving.');
+    if (issues.length > 0) {
+      toast.error(issues[0]);
       return;
     }
     save.mutate(flowToGraph, {
@@ -232,11 +303,57 @@ export function AgentGraphCanvas({ tenantId, projectId, agentId, className }: Pr
           </Button>
         ))}
         <div className="pt-2">
-          <Button size="sm" className="w-full" disabled={save.isPending} onClick={onSave}>
+          <Button
+            size="sm"
+            className="w-full"
+            disabled={save.isPending || issues.length > 0}
+            onClick={onSave}
+          >
             <Save className="mr-1 size-3.5" />
             {save.isPending ? 'Saving…' : 'Save graph'}
           </Button>
         </div>
+        {issues.length > 0 ? (
+          <ul className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-[11px] text-amber-700 dark:text-amber-300">
+            {issues.slice(0, 4).map((m, i) => (
+              <li key={i} className="flex items-start gap-1">
+                <AlertTriangle className="size-3 shrink-0 translate-y-px" aria-hidden />
+                <span>{m}</span>
+              </li>
+            ))}
+            {issues.length > 4 ? (
+              <li className="pl-4 opacity-70">…{issues.length - 4} more</li>
+            ) : null}
+          </ul>
+        ) : null}
+        {selected ? (
+          <div className="space-y-2 rounded-md border border-(--color-border) bg-(--color-bg) p-2">
+            <p className="px-1 text-xs uppercase tracking-wider text-(--color-fg-muted)">
+              Selected
+            </p>
+            <p className="font-mono text-[11px] text-(--color-fg-muted) break-all">
+              {selected.id}
+            </p>
+            <label className="block space-y-1">
+              <span className="text-[11px] text-(--color-fg-muted)">Label</span>
+              <input
+                type="text"
+                value={selected.data.label ?? ''}
+                onChange={(e) => renameSelected(e.target.value)}
+                placeholder={selected.id}
+                className="block w-full rounded-md border border-(--color-border) bg-(--color-bg-elevated) px-2 py-1 text-xs"
+              />
+            </label>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full text-destructive"
+              onClick={deleteSelected}
+            >
+              <Trash2 className="mr-1 size-3" /> Delete node
+            </Button>
+          </div>
+        ) : null}
         {isLoading ? (
           <p className="text-xs text-(--color-fg-muted)">loading…</p>
         ) : null}
@@ -250,6 +367,8 @@ export function AgentGraphCanvas({ tenantId, projectId, agentId, className }: Pr
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           onNodeDoubleClick={(_, n) => makeEntry(n.id)}
+          onNodeClick={(_, n) => setSelectedId(n.id)}
+          onPaneClick={() => setSelectedId(null)}
           nodeTypes={NODE_TYPES}
           fitView
         >

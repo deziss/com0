@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = Field(None, alias="LANGFUSE_PUBLIC_KEY")
     langfuse_secret_key: str | None = Field(None, alias="LANGFUSE_SECRET_KEY")
 
+    # Conversational-IVR provider keys.
+    deepgram_api_key: str | None = Field(None, alias="DEEPGRAM_API_KEY")
+    elevenlabs_api_key: str | None = Field(None, alias="ELEVENLABS_API_KEY")
+    elevenlabs_voice_id: str = Field("EXAVITQu4vr4xnSDxMaL", alias="ELEVENLABS_VOICE_ID")
+
+    # BYOK envelope-encryption master key. Base64-encoded 32-byte Fernet key.
+    # In production this is fetched from AWS KMS / GCP KMS / Vault and rotated;
+    # the local default lets dev run without provisioning a KMS.
+    byok_master_key: str | None = Field(None, alias="BYOK_MASTER_KEY")
+
     # Defaults
     default_model: str = "anthropic:claude-opus-4-7"
     default_embed_model: str = "BAAI/bge-large-en-v1.5"

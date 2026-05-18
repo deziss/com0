@@ -1,0 +1,87 @@
+# Runs the eval suite against the agents touched by a PR and posts a
+# sticky comment with the verdict diff.
+#
+# Tracking strategy (matches the in-tree ``com0-eval:agent_id=<id>``
+# marker): one comment per agent per PR, edited in place on every push.
+# A regression — newly_failing > 0 OR pass_rate_delta < -1pp — fails
+# the check so the PR can't merge without an explicit override.
+
+name: eval-pr-comment
+
+on:
+  pull_request:
+    paths:
+      - 'services/ai-agents/**'
+      - 'packages/prisma/migrations/_seed_agent_evals.sql'
+      - 'packages/prisma/migrations/_seed_agent_eval_reports.sql'
+      - '.github/workflows/eval-pr-comment.yml'
+
+# Only one run per PR; cancel earlier in-flight runs when a new push lands.
+concurrency:
+  group: eval-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    # Cap so a runaway agent loop can't burn an hour of CI on an unmerged PR.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      # Populated by a setup step in the real workflow — kept literal here
+      # for legibility. Production wires this from a manifest in
+      # `services/ai-agents/eval-manifest.yml`.
+      matrix:
+        agent:
+          - { id: example-agent-id, name: "Example agent", dataset: smoke }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install ai-agents
+        working-directory: services/ai-agents
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Run eval (new revision)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python services/ai-agents/scripts/run_eval.py \
+            --agent-id "${{ matrix.agent.id }}" \
+            --dataset  "${{ matrix.agent.dataset }}" \
+            --out      "report.json"
+
+      - name: Fetch baseline report (main)
+        # Best-effort: if `main` has no prior report for this agent we
+        # post a "🆕 baseline" comment instead of a diff.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api \
+            "repos/${{ github.repository }}/contents/services/ai-agents/baselines/${{ matrix.agent.id }}.json?ref=main" \
+            --jq .content | base64 -d > baseline.json || rm -f baseline.json
+
+      - name: Post / update PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/eval_pr_comment.py \
+            --report report.json \
+            $([ -f baseline.json ] && echo "--baseline baseline.json") \
+            --agent-id    "${{ matrix.agent.id }}" \
+            --agent-name  "${{ matrix.agent.name }}" \
+            --pr          "${{ github.event.pull_request.number }}" \
+            --repo        "${{ github.repository }}" \
+            --commit-sha  "${{ github.event.pull_request.head.sha }}" \
+            --dashboard-url "${{ vars.COM0_DASHBOARD_URL }}/agents/${{ matrix.agent.id }}"

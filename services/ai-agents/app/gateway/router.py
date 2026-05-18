@@ -13,8 +13,10 @@ from typing import TYPE_CHECKING, Any
 import structlog
 
 from app.core.config import settings
+from app.gateway import byok, picker as _picker
 
 if TYPE_CHECKING:
+    import asyncpg
     from app.api.v1.llm import ChatRequest
 
 log = structlog.get_logger()
@@ -22,34 +24,69 @@ log = structlog.get_logger()
 
 class LLMRouter:
     """Pluggable provider router. Concrete provider clients are lazily imported
-    so the service starts even when only a subset of provider creds are set."""
+    so the service starts even when only a subset of provider creds are set.
 
-    def _client_for(self, provider: str):
+    Every call resolves the credential through ``byok.resolve`` so a tenant
+    with its own provider key transparently uses pass-through routing —
+    the rest of the router has no idea whether the key came from BYOK or
+    the platform fallback.
+    """
+
+    def __init__(self, pool: "asyncpg.Pool | None" = None) -> None:
+        self._pool = pool
+
+    async def _client_for(self, provider: str, tenant_id: str | None):
+        cred = await byok.resolve(self._pool, tenant_id=tenant_id, provider=provider)  # type: ignore[arg-type]
+        log.debug("llm client", provider=provider, source=cred.source, tenant_id=tenant_id)
         if provider == "anthropic":
-            if not settings.anthropic_api_key:
-                raise ValueError("ANTHROPIC_API_KEY not configured")
             from anthropic import AsyncAnthropic
 
-            return AsyncAnthropic(api_key=settings.anthropic_api_key)
+            return AsyncAnthropic(api_key=cred.api_key, base_url=cred.endpoint or None)
         if provider == "openai":
-            if not settings.openai_api_key:
-                raise ValueError("OPENAI_API_KEY not configured")
             from openai import AsyncOpenAI
 
-            return AsyncOpenAI(api_key=settings.openai_api_key)
+            return AsyncOpenAI(api_key=cred.api_key, base_url=cred.endpoint or None)
         # Other providers (google, mistral, azure, bedrock) follow the same shape.
         raise ValueError(f"unsupported provider: {provider}")
 
     @staticmethod
     def _split(model_ref: str) -> tuple[str, str]:
         if ":" not in model_ref:
-            raise ValueError("model must be 'provider:model_id'")
+            raise ValueError("model must be 'provider:model_id' or 'auto:<policy>'")
         prov, mid = model_ref.split(":", 1)
         return prov, mid
 
+    async def _resolve_auto(self, req: "ChatRequest") -> tuple[str, str]:
+        """Turn ``auto:<policy>`` into a concrete ``provider:model``.
+
+        Capability requirements default to ``chat``; callers can pass
+        ``required_capabilities`` on the request to opt into vision,
+        tools, etc. Estimated tokens come from the request when the
+        caller already knows them; otherwise we use coarse defaults.
+        """
+        prov, policy = self._split(req.model)
+        if prov != "auto":
+            return prov, policy
+        if self._pool is None:
+            raise ValueError("LLMRouter needs a Postgres pool to resolve auto:<policy>")
+        cards = await _picker.load_cards(self._pool)
+        caps = list(getattr(req, "required_capabilities", None) or ["chat"])
+        est_in = int(getattr(req, "est_input_tokens", None) or 1000)
+        est_out = int(getattr(req, "est_output_tokens", None) or req.max_tokens or 500)
+        chosen = _picker.pick(
+            cards,
+            policy=policy,  # type: ignore[arg-type]
+            required_capabilities=caps,
+            est_input_tokens=est_in,
+            est_output_tokens=est_out,
+        )
+        return chosen.provider, chosen.model_id
+
     async def complete(self, req: "ChatRequest") -> dict[str, Any]:
-        provider, model_id = self._split(req.model)
-        client = self._client_for(provider)
+        provider, model_id = (
+            await self._resolve_auto(req) if req.model.startswith("auto:") else self._split(req.model)
+        )
+        client = await self._client_for(provider, req.tenant_id)
         log.info("llm complete", provider=provider, model=model_id, tenant=req.tenant_id)
 
         if provider == "anthropic":
@@ -66,7 +103,7 @@ class LLMRouter:
             )
             text = resp.content[0].text if resp.content else ""
             return {
-                "model": req.model,
+                "model": f"{provider}:{model_id}",
                 "content": text,
                 "usage": {"input": resp.usage.input_tokens, "output": resp.usage.output_tokens},
             }
@@ -80,7 +117,7 @@ class LLMRouter:
             )
             choice = resp.choices[0].message
             return {
-                "model": req.model,
+                "model": f"{provider}:{model_id}",
                 "content": choice.content or "",
                 "usage": {
                     "input": resp.usage.prompt_tokens if resp.usage else 0,

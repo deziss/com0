@@ -155,9 +155,26 @@ plane      (Python)   (Go workers, one per channel)
 
 ## Project status
 
-**Phase 0 — Foundations** (in progress).
+| Phase | Target | Status |
+|-------|--------|--------|
+| 0 — Foundations | Monorepo, auth, RBAC, design system | ✅ |
+| 1 — Core channels | Email · SMS · WhatsApp · Push · billing · usage · webhooks | ✅ (≈80%) |
+| 2 — Voice + Realtime + Social | Voice/IVR · WebRTC SFU · Socket.IO · Kafka/Pulsar · GraphQL · social DMs · 10DLC/STIR-SHAKEN | ≈65% |
+| 3 — AI plane + Workflows | LangGraph runtime · RAG · NL→DSL segments · BYOK · auto-routing · conversational IVR · PR eval bot | ✅ (≈85%) |
+| 4 — Compliance + Enterprise + Multi-region | HIPAA isolation · BYOK rotation · FedRAMP controls · multi-region failover | ≈45% |
 
-Track delivery against the phased roadmap in the design plan. Beta target: end of Phase 2 (~6 months). GA target: end of Phase 4 (~11 months).
+See [`CHANGELOG.md`](CHANGELOG.md) for shipped features and the full design plan for the 48-week roadmap. Beta target: end of Phase 2. GA target: end of Phase 4.
+
+### AI plane — what's live today
+
+The Phase 3 AI plane is feature-complete on the canonical path:
+
+- **LangGraph-style runtime** — agent runs flow through a compiled state graph (`input_guard → model loop → output_guard`), optionally overridable per agent via a persisted JSON saved in `ai_agents.graph_json`. The dashboard ships a visual editor at `apps/dashboard/components/workflow/agent-graph-canvas.tsx` with client-side validation (entry-point/edge-target/reachability) mirroring the control-plane's `PATCH /agents/:id/graph` rules.
+- **Eval suite** — `services/ai-agents/app/evals/` ships `Dataset` / `Judge` / `EvalRunner` / `Report` / `RegressionDelta`. Results persist in `agent_eval_reports`; the dashboard renders them in `components/evals/eval-suite-panel.tsx`. The PR bot at `.github/workflows/eval-pr-comment.yml` + `tools/eval_pr_comment.py` posts a sticky comment per agent per PR and fails the check on regression (`newly_failing > 0` or `pass_rate_delta < -1pp`).
+- **BYOK LLM routing** — `services/ai-agents/app/gateway/byok.py` resolves a tenant's envelope-encrypted (Fernet) provider key at call time; falls back to the platform key when no BYOK row exists. CRUD lives at `/tenants/:id/llm-credentials` (Stripe-style one-shot reveal). Decryption failure is fatal — never silently falls back, to prevent cross-tenant leak.
+- **Cost/latency-aware routing** — `gateway/picker.py` resolves `model="auto:cheapest|fastest|balanced"` against `llm_model_cards` (seeded with Claude Opus/Sonnet/Haiku, GPT-4o/mini, Gemini 2.5 Pro, Mistral Large). Costs in micros-USD per million tokens, p50/p95 latency, capability allow-list filters.
+- **NL→DSL segment translator** — `app/segments/nl_to_dsl.py` + `POST /v1/segments/translate`. Heuristic-first (deterministic for common phrasings), LLM fallback with strict JSON-mode validation. LLM never emits SQL; the control plane is the only place SQL is compiled and parameterised.
+- **Conversational IVR** — `app/voice/pipeline.py` orchestrates Deepgram streaming ASR → AgentRuntime → ElevenLabs streaming TTS; `/v1/voice/stream` exposes a Twilio Media Streams–compatible WebSocket so the Go voice dispatcher can act as a transparent proxy. Per-turn latency telemetry (`asr_partial_ms`, `asr_final_ms`, `agent_ms`, `tts_first_byte_ms`).
 
 ---
 

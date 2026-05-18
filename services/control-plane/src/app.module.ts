@@ -19,6 +19,7 @@ import { WebhookModule } from './webhooks/webhook.module.js';
 import { ChannelsModule } from './channels/channels.module.js';
 import { ContactsModule } from './contacts/contacts.module.js';
 import { AgentsModule } from './agents/agents.module.js';
+import { LlmCredentialsModule } from './llm-credentials/llm-credentials.module.js';
 import { SecretsModule } from './secrets/secrets.module.js';
 import { SuppressionModule } from './suppression/suppression.module.js';
 import { AuditModule } from './audit/audit.module.js';
@@ -171,6 +172,7 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     ChannelsModule,
     ContactsModule,
     AgentsModule,
+    LlmCredentialsModule,
     SuppressionModule,
     BillingModule,
     WorkflowsModule,

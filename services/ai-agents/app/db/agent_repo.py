@@ -35,6 +35,7 @@ class AgentSpec:
     knowledge_base_ids: list[str]
     guardrails: dict[str, Any]
     active_version_id: str | None
+    graph: dict[str, Any] | None = None
 
 
 @dataclass
@@ -59,7 +60,8 @@ async def load_agent(pool: asyncpg.Pool, agent_id: str) -> AgentSpec | None:
                coalesce(v.allowed_tools, a.allowed_tools, '{}'::text[])         AS allowed_tools,
                coalesce(a.knowledge_base_ids, '{}'::text[])                     AS knowledge_base_ids,
                coalesce(v.guardrail_json, a.guardrail_json, '{}'::jsonb)        AS guardrails,
-               a.active_version_id
+               a.active_version_id,
+               a.graph_json                                                     AS graph_json
         FROM   ai_agents a
         LEFT   JOIN agent_versions v ON v.id = a.active_version_id
         WHERE  a.id = $1 AND a.enabled = TRUE
@@ -81,6 +83,7 @@ async def load_agent(pool: asyncpg.Pool, agent_id: str) -> AgentSpec | None:
         knowledge_base_ids=list(row["knowledge_base_ids"] or []),
         guardrails=_load_jsonb(row["guardrails"]),
         active_version_id=str(row["active_version_id"]) if row["active_version_id"] else None,
+        graph=_load_jsonb(row["graph_json"]) or None,
     )
 
 

@@ -17,6 +17,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -26,7 +27,9 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { PrismaService } from '../common/prisma.service.js';
 
 const KINDS = ['AUTORESPONDER', 'IVR_VOICE', 'COPILOT', 'WORKFLOW', 'CLASSIFIER'] as const;
@@ -62,6 +65,32 @@ class UpdateAgentDto {
   @IsOptional() @IsArray() @IsString({ each: true }) knowledgeBaseIds?: string[];
   @IsOptional() @IsObject() guardrail?: Record<string, unknown>;
   @IsOptional() @IsBoolean() enabled?: boolean;
+}
+
+const GRAPH_NODE_KINDS = ['input_guard', 'llm', 'rag', 'tool', 'output_guard'] as const;
+type GraphNodeKind = (typeof GRAPH_NODE_KINDS)[number];
+
+class GraphNodeDto {
+  @IsString() @MaxLength(80) id!: string;
+  @IsIn(GRAPH_NODE_KINDS) kind!: GraphNodeKind;
+  @IsOptional() @IsString() @MaxLength(120) label?: string;
+  @IsOptional() @IsObject() config?: Record<string, unknown>;
+}
+
+class GraphEdgeDto {
+  @IsString() @MaxLength(80) source!: string;
+  @IsOptional() @IsString() @MaxLength(80) target?: string;
+  @IsOptional() @IsObject() branches?: Record<string, string>;
+}
+
+class SaveAgentGraphDto {
+  @IsString() @MaxLength(80) entryPoint!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(32)
+  @ValidateNested({ each: true }) @Type(() => GraphNodeDto)
+  nodes!: GraphNodeDto[];
+  @IsArray() @ArrayMaxSize(64)
+  @ValidateNested({ each: true }) @Type(() => GraphEdgeDto)
+  edges!: GraphEdgeDto[];
 }
 
 @ApiTags('agents-management')
@@ -257,6 +286,99 @@ export class AgentManagementController {
       );
       return (rows as unknown[])[0];
     });
+  }
+
+  @Get(':id/graph')
+  @ApiOperation({
+    summary:
+      "Read the agent's persisted reasoning graph (LangGraph state-graph). Returns the default skeleton when the agent has not been customised.",
+  })
+  async getGraph(
+    @Param('tenantId') tenantId: string,
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+  ) {
+    const rows = await this.prisma.$queryRawUnsafe<
+      { graph_json: unknown; updated_at: Date }[]
+    >(
+      `SELECT graph_json, updated_at FROM ai_agents
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
+         AND deleted_at IS NULL LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!rows[0]) throw new BadRequestException('agent not found');
+    const persisted = rows[0].graph_json as
+      | { entryPoint: string; nodes: unknown[]; edges: unknown[] }
+      | null;
+    if (persisted) {
+      return { ...persisted, updatedAt: rows[0].updated_at.toISOString() };
+    }
+    // Default skeleton matches services/ai-agents/app/agents/runtime.py.
+    return {
+      entryPoint: 'input_guard',
+      nodes: [
+        { id: 'input_guard', kind: 'input_guard', label: 'Input guard' },
+        { id: 'model', kind: 'llm', label: 'Model' },
+        { id: 'output_guard', kind: 'output_guard', label: 'Output guard' },
+      ],
+      edges: [
+        { source: 'input_guard', target: 'model' },
+        { source: 'model', branches: { tool: 'model', final: 'output_guard' } },
+        { source: 'output_guard', target: '__end__' },
+      ],
+      updatedAt: rows[0].updated_at.toISOString(),
+    };
+  }
+
+  @Patch(':id/graph')
+  @ApiOperation({
+    summary:
+      "Replace the agent's reasoning graph. The visual editor PATCHes the full snapshot each save — there is no partial update.",
+  })
+  async saveGraph(
+    @Param('tenantId') tenantId: string,
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+    @Body() dto: SaveAgentGraphDto,
+  ) {
+    const nodeIds = new Set(dto.nodes.map((n) => n.id));
+    if (!nodeIds.has(dto.entryPoint)) {
+      throw new BadRequestException('entryPoint must reference a declared node');
+    }
+    for (const e of dto.edges) {
+      if (!nodeIds.has(e.source)) {
+        throw new BadRequestException(`edge.source unknown node: ${e.source}`);
+      }
+      if (e.target && e.target !== '__end__' && !nodeIds.has(e.target)) {
+        throw new BadRequestException(`edge.target unknown node: ${e.target}`);
+      }
+      for (const t of Object.values(e.branches ?? {})) {
+        if (t !== '__end__' && !nodeIds.has(t)) {
+          throw new BadRequestException(`edge.branches target unknown node: ${t}`);
+        }
+      }
+    }
+    const exists = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM ai_agents
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
+         AND deleted_at IS NULL LIMIT 1`,
+      id, tenantId, projectId,
+    );
+    if (!exists[0]) throw new BadRequestException('agent not found');
+    const payload = {
+      entryPoint: dto.entryPoint,
+      nodes: dto.nodes,
+      edges: dto.edges,
+    };
+    const rows = await this.prisma.$queryRawUnsafe<
+      { graph_json: unknown; updated_at: Date }[]
+    >(
+      `UPDATE ai_agents SET graph_json = $2::jsonb, updated_at = now()
+       WHERE id = $1::uuid
+       RETURNING graph_json, updated_at`,
+      id, JSON.stringify(payload),
+    );
+    return { ...payload, updatedAt: rows[0]!.updated_at.toISOString() };
   }
 
   @Delete(':id')
