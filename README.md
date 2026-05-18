@@ -158,7 +158,7 @@ plane      (Python)   (Go workers, one per channel)
 | Phase | Target | Status |
 |-------|--------|--------|
 | 0 — Foundations | Monorepo, auth, RBAC, design system | ✅ |
-| 1 — Core channels | Email · SMS · WhatsApp · Push · billing · usage · webhooks | ✅ (≈80%) |
+| 1 — Core channels | Email (Go MIME) · SMS · WhatsApp · Push · billing (Stripe + Razorpay + GST + dunning) · usage · webhooks · voice (Twilio · Vonage · Telnyx · Plivo · Asterisk · FreeSWITCH) | ✅ (≈95%) |
 | 2 — Voice + Realtime + Social | Voice/IVR · WebRTC SFU · Socket.IO · Kafka↔Pulsar mirror · KoP admin · GraphQL · social DMs (IG · X · Telegram · LINE) · 10DLC/STIR-SHAKEN | ✅ (≈90%) |
 | 3 — AI plane + Workflows | LangGraph runtime · RAG · NL→DSL segments · BYOK · auto-routing · streaming · conversational IVR · PR eval bot | ✅ (≈95%) |
 | 4 — Compliance + Enterprise + Multi-region | HIPAA isolation · BYOK rotation · FedRAMP controls · multi-region failover | ≈45% |

@@ -14,7 +14,6 @@ const base: ReportSummary = {
   id: 'r1',
   dataset_id: 'smoke',
   dataset_version: 3,
-  dataset_fingerprint: 'abc123def456',
   agent_fingerprint: 'agent01',
   pass_count: 12,
   fail_count: 0,
@@ -23,6 +22,7 @@ const base: ReportSummary = {
   generated_at: new Date(Date.now() - 4 * 60_000).toISOString(),
   triggered_by: 'main@a1b2c3d',
   early_stopped: false,
+  duration_ms: 2400,
 };
 
 export const AllPassing: Story = { args: { report: base } };

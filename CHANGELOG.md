@@ -2,6 +2,30 @@
 
 All notable changes to Com0. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are pre-release until Phase 4 GA. Dates use the project working date.
 
+## [Unreleased] — Phase 1 closeout + frontend wiring — 2026-05-18
+
+### Added — Phase 1
+- **Voice provider variety**: Telnyx Voice (`telnyx.go`), Plivo Voice (`plivo.go`), and a SIP backend for self-host (`sip.go`) supporting both Asterisk ARI (`/channels`) and FreeSWITCH (originate via webapi). Each adapter classifies 5xx / 429 as transient and 4xx as `ErrPermanent` so the existing retry policy already handles them.
+- **MIME builder in Go** (`services/dispatcher-email/internal/mime/builder.go`) — deterministic RFC 5322 + multipart/mixed + multipart/alternative + quoted-printable + base64 attachments + RFC 8058 one-click `List-Unsubscribe-Post` + Q-encoded non-ASCII subjects. 7 tests pass.
+- **Razorpay billing module** (`services/control-plane/src/billing/razorpay.service.ts`) — customer + subscription create, HMAC-SHA256 webhook verification (timing-safe), GST-aware invoice builder emitting CGST+SGST for intra-state buyers and IGST for inter-state, HSN code defaults for SaaS.
+- **Dunning state machine** (`dunning.service.ts` + `_seed_dunning_state.sql`) — 6-stage schedule (pending → soft → firm → final → suspended | recovered) with per-stage `next_attempt_at` for the cron sweep, idempotent open on duplicate webhook, partial index on due rows.
+
+### Added — Frontend wiring
+- `lib/hooks/use-llm-credentials.ts` — BYOK CRUD with one-shot reveal idempotency keyed by secret fingerprint.
+- `lib/hooks/use-kop-admin.ts` — KoP topics + credential mint/revoke + offset reset with 15s polling for backlog updates.
+- `lib/hooks/use-segment-translate.ts` — NL→DSL phrase translation mutation.
+- `lib/hooks/use-billing.ts` — plan, usage, invoices, dunning rows with 30s polling on the dunning banner.
+- `components/settings/byok-panel.tsx` — Stripe-style one-shot reveal UI consuming the BYOK hooks.
+
+### Changed
+- `billing.module.ts` — registers `RazorpayService` + `DunningService` as exported providers.
+- `lib/hooks/index.ts` — barrel-exports the four new hook modules.
+
+### Tests
+- `services/dispatcher-email/internal/mime/builder_test.go` — 7 deterministic tests (text-only, both bodies, attachments, list-unsubscribe, Q-encoded subject, empty rejection, byte-identical determinism with pinned boundary).
+
+---
+
 ## [Unreleased] — Phase 2 + 3 + dashboard closeout — 2026-05-18
 
 ### Added — Phase 2 (Voice + Realtime + Social + Streams)
