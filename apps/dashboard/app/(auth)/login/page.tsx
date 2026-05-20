@@ -202,9 +202,9 @@ export default function LoginPage() {
                 <label className="text-xs font-semibold uppercase tracking-wider text-(--color-fg-muted)" htmlFor="password">
                   Password
                 </label>
-                <a href="#" className="text-xs font-medium text-(--color-brand-600) hover:underline hover:text-(--color-brand-700) transition-colors">
+                <Link href="/forgot-password" className="text-xs font-medium text-(--color-brand-600) hover:underline hover:text-(--color-brand-700) transition-colors">
                   Forgot password?
-                </a>
+                </Link>
               </div>
               <div className="relative group">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-(--color-fg-muted)/60 group-focus-within:text-(--color-brand-500) transition-colors">
