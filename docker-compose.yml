@@ -57,6 +57,7 @@ services:
       RABBITMQ_URL: amqp://com0:com0@rabbitmq:5672
       JWT_SECRET: super-secret-jwt-key-change-me-in-prod
       ENCRYPTION_KEY: "1234567890123456789012345678901212345678901234567890123456789012"
+      API_PORT: 4000
       NODE_ENV: development
     ports: ["4000:4000"]
     networks: ["com0"]
@@ -77,6 +78,8 @@ services:
         APP_NAME: dashboard
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_API_BASE_URL: /api
+      API_BASE_URL: http://control-plane:4000
       NODE_ENV: development
     ports: ["3001:3001"]
     networks: ["com0"]

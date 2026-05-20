@@ -8,12 +8,25 @@ import {
   split,
 } from '@apollo/client';
 import { getMainDefinition } from '@apollo/client/utilities';
+import { setContext } from '@apollo/client/link/context';
 import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
 import { createClient } from 'graphql-ws';
 import { useState } from 'react';
 
 function makeClient() {
   const httpLink = new HttpLink({ uri: '/api/graphql', credentials: 'include' });
+
+  const authLink = setContext((_, { headers }) => {
+    const token = typeof window !== 'undefined' ? sessionStorage.getItem('com0_access') : null;
+    return {
+      headers: {
+        ...headers,
+        authorization: token ? `Bearer ${token}` : '',
+      },
+    };
+  });
+
+  const authHttpLink = authLink.concat(httpLink);
 
   const wsLink =
     typeof window === 'undefined'
@@ -25,7 +38,12 @@ function makeClient() {
                 /^http/,
                 'ws',
               ) + '/graphql',
-            connectionParams: () => ({}),
+            connectionParams: () => {
+              const token = typeof window !== 'undefined' ? sessionStorage.getItem('com0_access') : null;
+              return {
+                Authorization: token ? `Bearer ${token}` : '',
+              };
+            },
           }),
         );
 
@@ -36,9 +54,9 @@ function makeClient() {
           return def.kind === 'OperationDefinition' && def.operation === 'subscription';
         },
         wsLink,
-        httpLink,
+        authHttpLink,
       )
-    : httpLink;
+    : authHttpLink;
 
   return new ApolloClient({
     link,
