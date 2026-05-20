@@ -2,6 +2,31 @@
 
 All notable changes to Com0. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are pre-release until Phase 4 GA. Dates use the project working date.
 
+## [Unreleased] — Phase 4 closeout — 2026-05-20
+
+### Added — Phase 4 closeout
+- **Billing proration/refunds/credits** (`billing.controller.ts`) — `POST prorate` preview (days-remaining × plan-price delta), `POST refunds` (queued PENDING, processed async by billing worker), `POST credits` (issued_at + 1-year expiry), `GET credits/refunds` list endpoints.
+- **GraphQL APQ + protection** (`graphql.module.ts`) — Automatic Persisted Queries with 24h TTL, depth limit 10 (`graphql-depth-limit`), complexity limit 1000 via Apollo plugin with `fieldExtensionsEstimator + simpleEstimator`.
+- **Huawei HMS Push adapter** (`services/dispatcher-push/internal/adapter/huawei.go`) — OAuth2 client-credentials token fetch with mutex-protected 5-minute safety-margin cache; Huawei Push Kit v1 API; `80000000` success code check; platform `ANDROID` target.
+- **SAML 2.0 enterprise SSO** (`services/control-plane/src/auth/sso/saml.controller.ts`) — SP metadata endpoint, ACS POST handler via `node-saml` (dynamic import), find-or-create user, JWT pair issue + httpOnly refresh cookie, SP-initiated logout; IdP config loaded from `saml_idp_configs` table.
+- **Dedicated AWS Bedrock routing** (`services/ai-agents/app/gateway/bedrock.py`) — `BedrockCredential` dataclass, `parse_bedrock_credential`, `make_bedrock_client` (returns `None` to fall back to platform creds when `bedrock_dedicated_enabled=false`), `invoke_stream` async generator using Converse API with `invoke_model_with_response_stream`.
+- **Compliance vault UI** (`apps/dashboard/app/(app)/[tenant]/compliance/page.tsx`) — RSC page: DPA, BAA (HIPAA tenants only), SOC 2, sub-processor list, data residency region badge, compliance status checklist.
+- **HIPAA BAA template** (`docs/compliance/baa-template.md`) — full HIPAA Business Associate Agreement with definitions, permitted uses, safeguards, HITECH breach notification (60-day), individual rights, term/termination, signature blocks.
+- **FedRAMP NIST 800-53 control inventory** (`docs/compliance/fedramp-control-inventory.md`) — 29 Moderate baseline controls mapped (✅/🔶), GovCloud deployment path with service substitutions (MSK → Strimzi, KMS FIPS 140-2), ATO timeline estimate.
+- **Debezium CDC connector** (`deploy/debezium/connectors/postgres-cdc.json`) — PostgreSQL logical replication capturing 8 core tables; `pgoutput` plugin, `decimal.handling.mode=string`, heartbeat 10s, schema history in Kafka; Kafka Connect compose with one-shot `register-connector` init container.
+- **Schema Registry** (`deploy/schema-registry/`) — Confluent CP 7.7.0 compose (Apicurio 2.6.2 commented as alternative); `message-event.avsc` Avro schema for `com0.events.message.v1`; `register-schemas.sh` curl script.
+- **Self-hosted Temporal** (`deploy/helm/com0/Chart.yaml`, `values.yaml`, `templates/temporal-namespace-job.yaml`) — Temporal 0.33.x subchart using Postgres backend (no Cassandra), admintools + web UI enabled, post-install Job registers the `com0` namespace via `tctl`.
+- **k6 load tests** (`tools/load-test/k6/`) — `smoke.js` (5 VU / 30s), `soak.js` (100 VU / 30 min, ramp 2+2 min), `stress.js` (200 VU / 10 min, custom `messages_sent` counter, threshold > 50k).
+- **WebRTC E2EE — insertable streams** (`apps/dashboard/components/softphone/VideoRoom.tsx`) — `e2eeKey` prop triggers HKDF-SHA-256 derivation to AES-128-GCM `CryptoKey`; `encryptTransform` / `decryptTransform` `TransformStream` wrappers applied via `RTCRtpSender/ReceiverTransform` after produce/consume; `supportsInsertableStreams()` guard + unsupported-browser banner; green E2EE active indicator.
+- **Security policy + HackerOne bug bounty** (`.github/SECURITY.md`) — coordinated disclosure process, severity SLAs (Crit 48h / High 7d / Medium 30d), scope definition, hall of fame link.
+
+### Changed
+- `billing.controller.ts` — added `IsNumber`, `NotFoundException` imports; new DTOs `IssueCreditDto`, `RefundDto`, `ProrateDto`.
+- `deploy/helm/com0/Chart.yaml` — Temporal 0.33.x added as conditional subchart dependency.
+- `deploy/helm/com0/values.yaml` — expanded `temporal` + `temporalWorker` config blocks; `workflowRuntime.env.TEMPORAL_NAMESPACE` corrected from `default` to `com0`.
+
+---
+
 ## [Unreleased] — Phase 4 + holdover lanes — 2026-05-18
 
 ### Added — Phase 4 (Compliance + Enterprise + Multi-region)

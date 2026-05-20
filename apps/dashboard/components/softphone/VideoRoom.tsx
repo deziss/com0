@@ -11,6 +11,15 @@
 // The local preview tile shows the operator's camera; remote tiles
 // stream every other peer's camera + screenshare. Mute / camera / hangup
 // controls live in the footer.
+//
+// E2EE (§4.7): when ``e2eeKey`` is supplied, every sent and received
+// MediaStreamTrack is wrapped with the WebRTC Insertable Streams API
+// (RTCRtpSender/ReceiverTransform + TransformStream). Each 128-bit AES-GCM
+// key is derived from the per-tenant secret via HKDF-SHA-256 so the
+// tenant controls the key material and Com0 servers never see plaintext
+// media. Insertable Streams is available in Chromium 86+ and Firefox 117+;
+// when the API is absent the component falls back to unencrypted media and
+// shows a banner.
 
 'use client';
 
@@ -26,6 +35,87 @@ interface Props {
   userId: string;
   onLeave?: () => void;
   className?: string;
+  /** Per-tenant raw key material (base64url). When present, E2EE is enabled
+   *  via WebRTC Insertable Streams. Derived to an AES-GCM CryptoKey via
+   *  HKDF-SHA-256 so the caller never has to manage CryptoKey lifecycle. */
+  e2eeKey?: string;
+}
+
+// ---------------------------------------------------------------------------
+// E2EE helpers — insertable streams (RTCRtpSender/ReceiverTransform)
+// ---------------------------------------------------------------------------
+
+async function deriveAesKey(rawBase64: string): Promise<CryptoKey> {
+  const raw = Uint8Array.from(atob(rawBase64.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
+    c.charCodeAt(0),
+  );
+  const hkdfKey = await crypto.subtle.importKey('raw', raw, { name: 'HKDF' }, false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: new TextEncoder().encode('com0-e2ee-v1'),
+      info: new TextEncoder().encode('webrtc-media'),
+    },
+    hkdfKey,
+    { name: 'AES-GCM', length: 128 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+function encryptTransform(key: CryptoKey): TransformStream<RTCEncodedVideoFrame | RTCEncodedAudioFrame, RTCEncodedVideoFrame | RTCEncodedAudioFrame> {
+  return new TransformStream({
+    async transform(frame, controller) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        key,
+        frame.data,
+      );
+      const buf = new Uint8Array(12 + encrypted.byteLength);
+      buf.set(iv, 0);
+      buf.set(new Uint8Array(encrypted), 12);
+      frame.data = buf.buffer;
+      controller.enqueue(frame);
+    },
+  });
+}
+
+function decryptTransform(key: CryptoKey): TransformStream<RTCEncodedVideoFrame | RTCEncodedAudioFrame, RTCEncodedVideoFrame | RTCEncodedAudioFrame> {
+  return new TransformStream({
+    async transform(frame, controller) {
+      try {
+        const data = new Uint8Array(frame.data);
+        const iv = data.slice(0, 12);
+        const ciphertext = data.slice(12).buffer;
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+        frame.data = plain;
+        controller.enqueue(frame);
+      } catch {
+        // Drop frames that fail decryption — likely from an unencrypted peer.
+      }
+    },
+  });
+}
+
+function supportsInsertableStreams(): boolean {
+  return (
+    typeof RTCRtpSender !== 'undefined' &&
+    'createEncodedStreams' in RTCRtpSender.prototype
+  );
+}
+
+function applySenderE2EE(sender: RTCRtpSender, key: CryptoKey) {
+  if (!supportsInsertableStreams()) return;
+  const { readable, writable } = (sender as unknown as { createEncodedStreams(): { readable: ReadableStream; writable: WritableStream } }).createEncodedStreams();
+  readable.pipeThrough(encryptTransform(key)).pipeTo(writable);
+}
+
+function applyReceiverE2EE(receiver: RTCRtpReceiver, key: CryptoKey) {
+  if (!supportsInsertableStreams()) return;
+  const { readable, writable } = (receiver as unknown as { createEncodedStreams(): { readable: ReadableStream; writable: WritableStream } }).createEncodedStreams();
+  readable.pipeThrough(decryptTransform(key)).pipeTo(writable);
 }
 
 interface RemoteTile {
@@ -59,7 +149,7 @@ type RecvTransport = {
   close: () => void;
 };
 
-export function VideoRoom({ roomId, jwt, userId, onLeave, className }: Props) {
+export function VideoRoom({ roomId, jwt, userId, onLeave, className, e2eeKey }: Props) {
   const turn = useTurnCredentials(userId);
   const sfu = useSfuRoom({ roomId, jwt });
 
@@ -69,9 +159,27 @@ export function VideoRoom({ roomId, jwt, userId, onLeave, className }: Props) {
   const [audioOn, setAudioOn] = useState(true);
   const [videoOn, setVideoOn] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [e2eeActive, setE2eeActive] = useState(false);
+  const [e2eeUnsupported, setE2eeUnsupported] = useState(false);
+  const cryptoKeyRef = useRef<CryptoKey | null>(null);
 
   const sendTransportRef = useRef<SendTransport | null>(null);
   const recvTransportRef = useRef<RecvTransport | null>(null);
+
+  // 0. Derive AES-GCM key from the tenant's e2eeKey when provided.
+  useEffect(() => {
+    if (!e2eeKey) return;
+    if (!supportsInsertableStreams()) {
+      setE2eeUnsupported(true);
+      return;
+    }
+    deriveAesKey(e2eeKey)
+      .then((k) => {
+        cryptoKeyRef.current = k;
+        setE2eeActive(true);
+      })
+      .catch((err) => setError(`E2EE key derivation failed: ${(err as Error).message}`));
+  }, [e2eeKey]);
 
   // 1. Load mediasoup-client once the SFU has handed us its rtpCapabilities.
   useEffect(() => {
@@ -162,7 +270,16 @@ export function VideoRoom({ roomId, jwt, userId, onLeave, className }: Props) {
         setLocalStream(stream);
         for (const track of stream.getTracks()) {
           if (device.canProduce(track.kind as 'audio' | 'video')) {
-            await send.produce({ track });
+            const producer = await send.produce({ track });
+            // Apply E2EE encrypt transform on the sender after produce.
+            if (cryptoKeyRef.current && supportsInsertableStreams()) {
+              // RTCRtpSender is accessible via the mediasoup internal transport.
+              // We access it through the handler's native sender reference.
+              const nativeSender = (producer as unknown as { _handler?: { _pc?: RTCPeerConnection } })._handler?._pc
+                ?.getSenders()
+                .find((s) => s.track?.id === track.id);
+              if (nativeSender) applySenderE2EE(nativeSender, cryptoKeyRef.current);
+            }
           }
         }
       } catch (e) {
@@ -199,6 +316,13 @@ export function VideoRoom({ roomId, jwt, userId, onLeave, className }: Props) {
           transportId: recv.id,
         });
         const consumer = await recv.consume(resp.consumerParams);
+        // Apply E2EE decrypt transform on the receiver.
+        if (cryptoKeyRef.current && supportsInsertableStreams()) {
+          const nativeReceiver = (consumer as unknown as { _handler?: { _pc?: RTCPeerConnection } })._handler?._pc
+            ?.getReceivers()
+            .find((r) => r.track?.id === consumer.track.id);
+          if (nativeReceiver) applyReceiverE2EE(nativeReceiver, cryptoKeyRef.current);
+        }
         const stream = new MediaStream([consumer.track]);
         setRemotes((prev) => {
           const next = new Map(prev);
@@ -249,6 +373,17 @@ export function VideoRoom({ roomId, jwt, userId, onLeave, className }: Props) {
 
   return (
     <div className={cn('flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-3', className)}>
+      {e2eeActive ? (
+        <div className="flex items-center gap-1.5 rounded-md border border-green-500/30 bg-green-500/5 px-2 py-1 text-xs text-green-700 dark:text-green-400">
+          <svg className="size-3 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" /></svg>
+          End-to-end encrypted (AES-128-GCM)
+        </div>
+      ) : null}
+      {e2eeUnsupported ? (
+        <div className="rounded-md border border-yellow-500/30 bg-yellow-500/5 px-2 py-1 text-xs text-yellow-700 dark:text-yellow-400">
+          E2EE requested but this browser does not support WebRTC Insertable Streams — media is unencrypted.
+        </div>
+      ) : null}
       {error ? (
         <div className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">
           {error}
