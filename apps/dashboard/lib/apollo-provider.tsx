@@ -33,11 +33,12 @@ function makeClient() {
       ? null
       : new GraphQLWsLink(
           createClient({
-            url:
-              (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'ws://localhost:3000').replace(
-                /^http/,
-                'ws',
-              ) + '/graphql',
+            url: (() => {
+              const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? '/api';
+              const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001';
+              const resolved = base.startsWith('/') ? `${origin}${base}` : base;
+              return resolved.replace(/^http/, 'ws') + '/graphql';
+            })(),
             connectionParams: () => {
               const token = typeof window !== 'undefined' ? sessionStorage.getItem('com0_access') : null;
               return {

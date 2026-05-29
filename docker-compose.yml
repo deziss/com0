@@ -8,8 +8,10 @@ services:
       POSTGRES_USER: com0
       POSTGRES_PASSWORD: com0
       POSTGRES_DB: com0
-    ports: ["5432:5432"]
-    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    ports: ["5435:5432"]
+    volumes:
+      - postgres-data-v2:/var/lib/postgresql/data
+      - ./deploy/docker/init/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U com0 -d com0"]
       interval: 5s
@@ -19,7 +21,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["6381:6379"]
     volumes: ["redis-data:/data"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -33,7 +35,7 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: com0
       RABBITMQ_DEFAULT_PASS: com0
-    ports: ["5672:5672", "15672:15672"]
+    ports: ["5673:5672", "15673:15672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -49,7 +51,7 @@ services:
       args:
         APP_NAME: control-plane
     environment:
-      KAFKA_BROKERS: kafka:9092
+      # KAFKA_BROKERS: kafka:9092
       CLICKHOUSE_URL: http://clickhouse:8123
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
       DATABASE_URL: postgresql://com0:com0@postgres:5432/com0
@@ -106,5 +108,5 @@ networks:
     driver: bridge
 
 volumes:
-  postgres-data:
+  postgres-data-v2:
   redis-data:

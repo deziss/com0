@@ -4,85 +4,112 @@
   "graph": {},
   "nodes": [
     {
+      "label": "apollo-provider.tsx",
+      "file_type": "code",
+      "source_file": "apollo-provider.tsx",
+      "source_location": "L1",
+      "id": "apollo_provider_tsx",
+      "community": 164,
+      "norm_label": "apollo-provider.tsx"
+    },
+    {
+      "label": "makeClient()",
+      "file_type": "code",
+      "source_file": "apollo-provider.tsx",
+      "source_location": "L16",
+      "id": "lib_apollo_provider_makeclient",
+      "community": 164,
+      "norm_label": "makeclient()"
+    },
+    {
+      "label": "ApolloProvider()",
+      "file_type": "code",
+      "source_file": "apollo-provider.tsx",
+      "source_location": "L68",
+      "id": "lib_apollo_provider_apolloprovider",
+      "community": 164,
+      "norm_label": "apolloprovider()"
+    },
+    {
       "label": "page.tsx",
       "file_type": "code",
       "source_file": "forgot-password/page.tsx",
       "source_location": "L1",
-      "id": "forgot_password_page_tsx",
       "community": 315,
-      "norm_label": "page.tsx"
+      "norm_label": "page.tsx",
+      "id": "forgot_password_page_tsx"
     },
     {
       "label": "schema",
       "file_type": "code",
       "source_file": "forgot-password/page.tsx",
       "source_location": "L21",
-      "id": "forgot_password_page_schema",
       "community": 315,
-      "norm_label": "schema"
+      "norm_label": "schema",
+      "id": "forgot_password_page_schema"
     },
     {
       "label": "FormValues",
       "file_type": "code",
       "source_file": "forgot-password/page.tsx",
       "source_location": "L24",
-      "id": "forgot_password_page_formvalues",
       "community": 315,
-      "norm_label": "formvalues"
+      "norm_label": "formvalues",
+      "id": "forgot_password_page_formvalues"
     },
     {
       "label": "ForgotPasswordPage()",
       "file_type": "code",
       "source_file": "forgot-password/page.tsx",
       "source_location": "L26",
-      "id": "forgot_password_page_forgotpasswordpage",
       "community": 315,
-      "norm_label": "forgotpasswordpage()"
+      "norm_label": "forgotpasswordpage()",
+      "id": "forgot_password_page_forgotpasswordpage"
     },
     {
       "label": "page.tsx",
       "file_type": "code",
       "source_file": "login/page.tsx",
       "source_location": "L1",
-      "id": "login_page_tsx",
       "community": 315,
-      "norm_label": "page.tsx"
+      "norm_label": "page.tsx",
+      "id": "login_page_tsx"
     },
     {
       "label": "schema",
       "file_type": "code",
       "source_file": "login/page.tsx",
       "source_location": "L21",
-      "id": "login_page_schema",
       "community": 315,
-      "norm_label": "schema"
+      "norm_label": "schema",
+      "id": "login_page_schema"
     },
     {
       "label": "FormValues",
       "file_type": "code",
       "source_file": "login/page.tsx",
       "source_location": "L25",
-      "id": "login_page_formvalues",
       "community": 315,
-      "norm_label": "formvalues"
+      "norm_label": "formvalues",
+      "id": "login_page_formvalues"
     },
     {
       "label": "LoginPage()",
       "file_type": "code",
       "source_file": "login/page.tsx",
       "source_location": "L27",
-      "id": "login_page_loginpage",
       "community": 315,
-      "norm_label": "loginpage()"
+      "norm_label": "loginpage()",
+      "id": "login_page_loginpage"
     },
     {
       "label": "SsoButton()",
       "file_type": "code",
       "source_file": "login/page.tsx",
       "source_location": "L254",
-      "id": "login_page_ssobutton",
       "community": 315,
-      "norm_label": "ssobutton()"
+      "norm_label": "ssobutton()",
+      "id": "login_page_ssobutton"
     },
     {
       "label": "page.tsx",
@@ -1187,7 +1214,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/auth/sso/saml.controller.ts",
       "source_location": "L1",
-      "community": 358,
+      "community": 27,
       "norm_label": "saml.controller.ts",
       "id": "services_control_plane_src_auth_sso_saml_controller_ts"
     },
@@ -2204,7 +2231,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/settings/byok-panel.stories.tsx",
       "source_location": "L1",
-      "community": 356,
+      "community": 315,
       "norm_label": "byok-panel.stories.tsx",
       "id": "apps_dashboard_components_settings_byok_panel_stories_tsx"
     },
@@ -2213,7 +2240,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/settings/byok-panel.stories.tsx",
       "source_location": "L4",
-      "community": 356,
+      "community": 315,
       "norm_label": "meta",
       "id": "settings_byok_panel_stories_meta"
     },
@@ -2222,7 +2249,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/settings/byok-panel.stories.tsx",
       "source_location": "L11",
-      "community": 356,
+      "community": 315,
       "norm_label": "story",
       "id": "settings_byok_panel_stories_story"
     },
@@ -2231,7 +2258,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/settings/byok-panel.stories.tsx",
       "source_location": "L13",
-      "community": 356,
+      "community": 315,
       "norm_label": "empty",
       "id": "settings_byok_panel_stories_empty"
     },
@@ -2285,7 +2312,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/index.ts",
       "source_location": "L1",
-      "community": 356,
+      "community": 315,
       "norm_label": "index.ts",
       "id": "apps_dashboard_lib_hooks_index_ts"
     },
@@ -2294,7 +2321,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-centrifugo.ts",
       "source_location": "L1",
-      "community": 411,
+      "community": 188,
       "norm_label": "use-centrifugo.ts",
       "id": "apps_dashboard_lib_hooks_use_centrifugo_ts"
     },
@@ -2303,7 +2330,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-centrifugo.ts",
       "source_location": "L15",
-      "community": 411,
+      "community": 188,
       "norm_label": "centrifugotoken",
       "id": "hooks_use_centrifugo_centrifugotoken"
     },
@@ -2312,7 +2339,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-centrifugo.ts",
       "source_location": "L21",
-      "community": 411,
+      "community": 188,
       "norm_label": "usecentrifugotoken()",
       "id": "hooks_use_centrifugo_usecentrifugotoken"
     },
@@ -3086,7 +3113,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/settings/byok-panel.tsx",
       "source_location": "L1",
-      "community": 356,
+      "community": 315,
       "norm_label": "byok-panel.tsx",
       "id": "apps_dashboard_components_settings_byok_panel_tsx"
     },
@@ -3095,7 +3122,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/settings/byok-panel.tsx",
       "source_location": "L20",
-      "community": 356,
+      "community": 315,
       "norm_label": "providers",
       "id": "settings_byok_panel_providers"
     },
@@ -3104,7 +3131,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/settings/byok-panel.tsx",
       "source_location": "L22",
-      "community": 356,
+      "community": 315,
       "norm_label": "props",
       "id": "settings_byok_panel_props"
     },
@@ -3113,7 +3140,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/settings/byok-panel.tsx",
       "source_location": "L26",
-      "community": 356,
+      "community": 315,
       "norm_label": "byokpanel()",
       "id": "settings_byok_panel_byokpanel"
     },
@@ -3320,7 +3347,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-segment-translate.ts",
       "source_location": "L1",
-      "community": 411,
+      "community": 188,
       "norm_label": "use-segment-translate.ts",
       "id": "apps_dashboard_lib_hooks_use_segment_translate_ts"
     },
@@ -3329,7 +3356,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-segment-translate.ts",
       "source_location": "L15",
-      "community": 411,
+      "community": 188,
       "norm_label": "clause",
       "id": "hooks_use_segment_translate_clause"
     },
@@ -3338,7 +3365,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-segment-translate.ts",
       "source_location": "L24",
-      "community": 411,
+      "community": 188,
       "norm_label": "translateresponse",
       "id": "hooks_use_segment_translate_translateresponse"
     },
@@ -3347,7 +3374,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-segment-translate.ts",
       "source_location": "L29",
-      "community": 411,
+      "community": 188,
       "norm_label": "usetranslatesegment()",
       "id": "hooks_use_segment_translate_usetranslatesegment"
     },
@@ -8099,7 +8126,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L1",
-      "community": 386,
+      "community": 184,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_numbers_page_tsx"
     },
@@ -8108,7 +8135,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L15",
-      "community": 386,
+      "community": 184,
       "norm_label": "status",
       "id": "numbers_page_status"
     },
@@ -8117,7 +8144,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L17",
-      "community": 386,
+      "community": 184,
       "norm_label": "brand",
       "id": "numbers_page_brand"
     },
@@ -8126,7 +8153,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L28",
-      "community": 386,
+      "community": 184,
       "norm_label": "campaign",
       "id": "numbers_page_campaign"
     },
@@ -8135,7 +8162,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L40",
-      "community": 386,
+      "community": 184,
       "norm_label": "numberrow",
       "id": "numbers_page_numberrow"
     },
@@ -8144,7 +8171,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L52",
-      "community": 386,
+      "community": 184,
       "norm_label": "use_cases",
       "id": "numbers_page_use_cases"
     },
@@ -8153,7 +8180,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L62",
-      "community": 386,
+      "community": 184,
       "norm_label": "numberspage()",
       "id": "numbers_page_numberspage"
     },
@@ -8162,7 +8189,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L187",
-      "community": 386,
+      "community": 184,
       "norm_label": "numberstable()",
       "id": "numbers_page_numberstable"
     },
@@ -8171,7 +8198,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L247",
-      "community": 386,
+      "community": 184,
       "norm_label": "statuspill()",
       "id": "numbers_page_statuspill"
     },
@@ -8180,7 +8207,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L264",
-      "community": 386,
+      "community": 184,
       "norm_label": "brandstab()",
       "id": "numbers_page_brandstab"
     },
@@ -8189,7 +8216,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L328",
-      "community": 386,
+      "community": 184,
       "norm_label": "brandform()",
       "id": "numbers_page_brandform"
     },
@@ -8198,7 +8225,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L401",
-      "community": 386,
+      "community": 184,
       "norm_label": "campaignstab()",
       "id": "numbers_page_campaignstab"
     },
@@ -8207,7 +8234,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx",
       "source_location": "L472",
-      "community": 386,
+      "community": 184,
       "norm_label": "campaignform()",
       "id": "numbers_page_campaignform"
     },
@@ -9107,7 +9134,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-rcs-send.ts",
       "source_location": "L1",
-      "community": 412,
+      "community": 188,
       "norm_label": "use-rcs-send.ts",
       "id": "apps_dashboard_lib_hooks_use_rcs_send_ts"
     },
@@ -9116,7 +9143,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-rcs-send.ts",
       "source_location": "L13",
-      "community": 412,
+      "community": 188,
       "norm_label": "rcssuggestion",
       "id": "hooks_use_rcs_send_rcssuggestion"
     },
@@ -9125,7 +9152,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-rcs-send.ts",
       "source_location": "L19",
-      "community": 412,
+      "community": 188,
       "norm_label": "rcscard",
       "id": "hooks_use_rcs_send_rcscard"
     },
@@ -9134,7 +9161,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-rcs-send.ts",
       "source_location": "L26",
-      "community": 412,
+      "community": 188,
       "norm_label": "sendrcsinput",
       "id": "hooks_use_rcs_send_sendrcsinput"
     },
@@ -9143,7 +9170,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-rcs-send.ts",
       "source_location": "L38",
-      "community": 412,
+      "community": 188,
       "norm_label": "sendresult",
       "id": "hooks_use_rcs_send_sendresult"
     },
@@ -9152,7 +9179,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-rcs-send.ts",
       "source_location": "L44",
-      "community": 412,
+      "community": 188,
       "norm_label": "buildidempotencykey()",
       "id": "hooks_use_rcs_send_buildidempotencykey"
     },
@@ -9161,7 +9188,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/hooks/use-rcs-send.ts",
       "source_location": "L53",
-      "community": 412,
+      "community": 188,
       "norm_label": "usesendrcs()",
       "id": "hooks_use_rcs_send_usesendrcs"
     },
@@ -11429,7 +11456,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L1",
-      "community": 341,
+      "community": 37,
       "norm_label": "provider.service.ts",
       "id": "services_control_plane_src_channels_provider_service_ts"
     },
@@ -11438,7 +11465,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L18",
-      "community": 341,
+      "community": 37,
       "norm_label": "upsertproviderinput",
       "id": "channels_provider_service_upsertproviderinput"
     },
@@ -11447,7 +11474,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L30",
-      "community": 341,
+      "community": 37,
       "norm_label": "providercredrow",
       "id": "channels_provider_service_providercredrow"
     },
@@ -11456,7 +11483,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L44",
-      "community": 341,
+      "community": 37,
       "norm_label": "channelwithcreds",
       "id": "channels_provider_service_channelwithcreds"
     },
@@ -11465,7 +11492,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L57",
-      "community": 341,
+      "community": 37,
       "norm_label": "providerconfigservice",
       "id": "channels_provider_service_providerconfigservice"
     },
@@ -11474,7 +11501,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L58",
-      "community": 341,
+      "community": 37,
       "norm_label": ".constructor()",
       "id": "channels_provider_service_providerconfigservice_constructor"
     },
@@ -11483,7 +11510,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L64",
-      "community": 341,
+      "community": 37,
       "norm_label": ".upsert()",
       "id": "channels_provider_service_providerconfigservice_upsert"
     },
@@ -11492,7 +11519,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L113",
-      "community": 341,
+      "community": 37,
       "norm_label": ".list()",
       "id": "channels_provider_service_providerconfigservice_list"
     },
@@ -11501,7 +11528,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L126",
-      "community": 341,
+      "community": 37,
       "norm_label": ".revealcredentials()",
       "id": "channels_provider_service_providerconfigservice_revealcredentials"
     },
@@ -11510,7 +11537,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/provider.service.ts",
       "source_location": "L154",
-      "community": 341,
+      "community": 37,
       "norm_label": ".delete()",
       "id": "channels_provider_service_providerconfigservice_delete"
     },
@@ -12995,7 +13022,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/notification-cascade/notification-cascade.service.ts",
       "source_location": "L1",
-      "community": 364,
+      "community": 156,
       "norm_label": "notification-cascade.service.ts",
       "id": "services_control_plane_src_notification_cascade_notification_cascade_service_ts"
     },
@@ -13004,7 +13031,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/notification-cascade/notification-cascade.service.ts",
       "source_location": "L5",
-      "community": 364,
+      "community": 156,
       "norm_label": "valid_channels",
       "id": "notification_cascade_notification_cascade_service_valid_channels"
     },
@@ -16487,7 +16514,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/audit/audit.controller.ts",
       "source_location": "L1",
-      "community": 393,
+      "community": 35,
       "norm_label": "audit.controller.ts",
       "id": "services_control_plane_src_audit_audit_controller_ts"
     },
@@ -17090,7 +17117,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L1",
-      "community": 358,
+      "community": 37,
       "norm_label": "channel.service.ts",
       "id": "services_control_plane_src_channels_channel_service_ts"
     },
@@ -17099,7 +17126,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L5",
-      "community": 358,
+      "community": 37,
       "norm_label": "channelrow",
       "id": "channels_channel_service_channelrow"
     },
@@ -17108,7 +17135,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L21",
-      "community": 358,
+      "community": 37,
       "norm_label": "sendlimitrow",
       "id": "channels_channel_service_sendlimitrow"
     },
@@ -17117,7 +17144,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L29",
-      "community": 358,
+      "community": 37,
       "norm_label": "channel_kinds",
       "id": "channels_channel_service_channel_kinds"
     },
@@ -17126,7 +17153,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L32",
-      "community": 92,
+      "community": 37,
       "norm_label": "channelservice",
       "id": "channels_channel_service_channelservice"
     },
@@ -17135,7 +17162,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L33",
-      "community": 92,
+      "community": 37,
       "norm_label": ".constructor()",
       "id": "channels_channel_service_channelservice_constructor"
     },
@@ -17144,7 +17171,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L35",
-      "community": 92,
+      "community": 37,
       "norm_label": ".list()",
       "id": "channels_channel_service_channelservice_list"
     },
@@ -17153,7 +17180,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L45",
-      "community": 92,
+      "community": 37,
       "norm_label": ".get()",
       "id": "channels_channel_service_channelservice_get"
     },
@@ -17162,7 +17189,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L58",
-      "community": 92,
+      "community": 37,
       "norm_label": ".create()",
       "id": "channels_channel_service_channelservice_create"
     },
@@ -17171,7 +17198,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L99",
-      "community": 92,
+      "community": 37,
       "norm_label": ".update()",
       "id": "channels_channel_service_channelservice_update"
     },
@@ -17180,7 +17207,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L148",
-      "community": 92,
+      "community": 37,
       "norm_label": ".delete()",
       "id": "channels_channel_service_channelservice_delete"
     },
@@ -17189,7 +17216,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L160",
-      "community": 92,
+      "community": 37,
       "norm_label": ".setsendlimit()",
       "id": "channels_channel_service_channelservice_setsendlimit"
     },
@@ -17198,7 +17225,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L172",
-      "community": 92,
+      "community": 37,
       "norm_label": ".getsendlimits()",
       "id": "channels_channel_service_channelservice_getsendlimits"
     },
@@ -17207,7 +17234,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L180",
-      "community": 92,
+      "community": 37,
       "norm_label": ".primaryforproject()",
       "id": "channels_channel_service_channelservice_primaryforproject"
     },
@@ -17216,7 +17243,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/channels/channel.service.ts",
       "source_location": "L191",
-      "community": 92,
+      "community": 37,
       "norm_label": ".enabledforproject()",
       "id": "channels_channel_service_channelservice_enabledforproject"
     },
@@ -17477,7 +17504,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L7",
-      "community": 284,
+      "community": 92,
       "norm_label": "consentservice",
       "id": "consent_consent_service_consentservice"
     },
@@ -17486,7 +17513,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L8",
-      "community": 284,
+      "community": 92,
       "norm_label": ".constructor()",
       "id": "consent_consent_service_consentservice_constructor"
     },
@@ -17495,7 +17522,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L12",
-      "community": 284,
+      "community": 92,
       "norm_label": ".listdefinitions()",
       "id": "consent_consent_service_consentservice_listdefinitions"
     },
@@ -17504,7 +17531,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L21",
-      "community": 284,
+      "community": 92,
       "norm_label": ".createdefinition()",
       "id": "consent_consent_service_consentservice_createdefinition"
     },
@@ -17513,7 +17540,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L48",
-      "community": 284,
+      "community": 92,
       "norm_label": ".hasconsent()",
       "id": "consent_consent_service_consentservice_hasconsent"
     },
@@ -17522,7 +17549,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L57",
-      "community": 284,
+      "community": 92,
       "norm_label": ".hasconsentbyname()",
       "id": "consent_consent_service_consentservice_hasconsentbyname"
     },
@@ -17531,7 +17558,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L70",
-      "community": 284,
+      "community": 92,
       "norm_label": ".record()",
       "id": "consent_consent_service_consentservice_record"
     },
@@ -17540,7 +17567,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L114",
-      "community": 284,
+      "community": 92,
       "norm_label": ".gethistory()",
       "id": "consent_consent_service_consentservice_gethistory"
     },
@@ -17549,7 +17576,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L128",
-      "community": 284,
+      "community": 92,
       "norm_label": ".getallconsents()",
       "id": "consent_consent_service_consentservice_getallconsents"
     },
@@ -17558,7 +17585,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L141",
-      "community": 284,
+      "community": 92,
       "norm_label": ".revokeall()",
       "id": "consent_consent_service_consentservice_revokeall"
     },
@@ -17567,7 +17594,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/consent/consent.service.ts",
       "source_location": "L155",
-      "community": 284,
+      "community": 92,
       "norm_label": ".sweepexpiredconsents()",
       "id": "consent_consent_service_consentservice_sweepexpiredconsents"
     },
@@ -18611,7 +18638,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L1",
-      "community": 327,
+      "community": 27,
       "norm_label": "agent.resolver.ts",
       "id": "services_control_plane_src_graphql_agent_resolver_ts"
     },
@@ -18620,7 +18647,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L15",
-      "community": 327,
+      "community": 27,
       "norm_label": "agentkindgql",
       "id": "graphql_agent_resolver_agentkindgql"
     },
@@ -18629,7 +18656,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L24",
-      "community": 327,
+      "community": 27,
       "norm_label": "agentrunstatusgql",
       "id": "graphql_agent_resolver_agentrunstatusgql"
     },
@@ -18638,7 +18665,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L34",
-      "community": 327,
+      "community": 27,
       "norm_label": "aiagentgql",
       "id": "graphql_agent_resolver_aiagentgql"
     },
@@ -18647,7 +18674,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L51",
-      "community": 327,
+      "community": 27,
       "norm_label": "agentrungql",
       "id": "graphql_agent_resolver_agentrungql"
     },
@@ -18656,7 +18683,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L66",
-      "community": 327,
+      "community": 27,
       "norm_label": "agentresolver",
       "id": "graphql_agent_resolver_agentresolver"
     },
@@ -18665,7 +18692,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L67",
-      "community": 327,
+      "community": 27,
       "norm_label": ".constructor()",
       "id": "graphql_agent_resolver_agentresolver_constructor"
     },
@@ -18674,7 +18701,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L70",
-      "community": 327,
+      "community": 27,
       "norm_label": ".agents()",
       "id": "graphql_agent_resolver_agentresolver_agents"
     },
@@ -18683,7 +18710,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L84",
-      "community": 327,
+      "community": 27,
       "norm_label": ".agent()",
       "id": "graphql_agent_resolver_agentresolver_agent"
     },
@@ -18692,7 +18719,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/agent.resolver.ts",
       "source_location": "L96",
-      "community": 327,
+      "community": 27,
       "norm_label": ".agentruns()",
       "id": "graphql_agent_resolver_agentresolver_agentruns"
     },
@@ -18854,7 +18881,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/template.resolver.ts",
       "source_location": "L1",
-      "community": 169,
+      "community": 27,
       "norm_label": "template.resolver.ts",
       "id": "services_control_plane_src_graphql_template_resolver_ts"
     },
@@ -18863,7 +18890,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/template.resolver.ts",
       "source_location": "L6",
-      "community": 169,
+      "community": 27,
       "norm_label": "templatestatusgql",
       "id": "graphql_template_resolver_templatestatusgql"
     },
@@ -18872,7 +18899,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/template.resolver.ts",
       "source_location": "L15",
-      "community": 169,
+      "community": 27,
       "norm_label": "templateversiongql",
       "id": "graphql_template_resolver_templateversiongql"
     },
@@ -18881,7 +18908,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/template.resolver.ts",
       "source_location": "L24",
-      "community": 169,
+      "community": 27,
       "norm_label": "messagetemplategql",
       "id": "graphql_template_resolver_messagetemplategql"
     },
@@ -18890,7 +18917,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/template.resolver.ts",
       "source_location": "L42",
-      "community": 169,
+      "community": 27,
       "norm_label": "templateresolver",
       "id": "graphql_template_resolver_templateresolver"
     },
@@ -18899,7 +18926,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/template.resolver.ts",
       "source_location": "L43",
-      "community": 169,
+      "community": 27,
       "norm_label": ".constructor()",
       "id": "graphql_template_resolver_templateresolver_constructor"
     },
@@ -18908,7 +18935,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/template.resolver.ts",
       "source_location": "L46",
-      "community": 169,
+      "community": 27,
       "norm_label": ".templates()",
       "id": "graphql_template_resolver_templateresolver_templates"
     },
@@ -18917,7 +18944,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/template.resolver.ts",
       "source_location": "L64",
-      "community": 169,
+      "community": 27,
       "norm_label": ".template()",
       "id": "graphql_template_resolver_templateresolver_template"
     },
@@ -18935,7 +18962,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/tenant.resolver.ts",
       "source_location": "L9",
-      "community": 377,
+      "community": 27,
       "norm_label": "tenantresolver",
       "id": "graphql_tenant_resolver_tenantresolver"
     },
@@ -18944,7 +18971,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/tenant.resolver.ts",
       "source_location": "L10",
-      "community": 377,
+      "community": 27,
       "norm_label": ".constructor()",
       "id": "graphql_tenant_resolver_tenantresolver_constructor"
     },
@@ -18953,7 +18980,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/tenant.resolver.ts",
       "source_location": "L13",
-      "community": 377,
+      "community": 27,
       "norm_label": ".tenants()",
       "id": "graphql_tenant_resolver_tenantresolver_tenants"
     },
@@ -18962,7 +18989,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/tenant.resolver.ts",
       "source_location": "L20",
-      "community": 377,
+      "community": 27,
       "norm_label": ".tenant()",
       "id": "graphql_tenant_resolver_tenantresolver_tenant"
     },
@@ -18971,7 +18998,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/tenant.resolver.ts",
       "source_location": "L29",
-      "community": 377,
+      "community": 27,
       "norm_label": ".projects()",
       "id": "graphql_tenant_resolver_tenantresolver_projects"
     },
@@ -18980,7 +19007,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/graphql/tenant.resolver.ts",
       "source_location": "L38",
-      "community": 377,
+      "community": 27,
       "norm_label": ".project()",
       "id": "graphql_tenant_resolver_tenantresolver_project"
     },
@@ -21572,7 +21599,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L1",
-      "community": 50,
+      "community": 69,
       "norm_label": "suppression.csv.ts",
       "id": "services_control_plane_src_suppression_suppression_csv_ts"
     },
@@ -21581,7 +21608,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L22",
-      "community": 50,
+      "community": 69,
       "norm_label": "channels",
       "id": "suppression_suppression_csv_channels"
     },
@@ -21590,7 +21617,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L23",
-      "community": 50,
+      "community": 69,
       "norm_label": "reasons",
       "id": "suppression_suppression_csv_reasons"
     },
@@ -21599,7 +21626,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L25",
-      "community": 50,
+      "community": 69,
       "norm_label": "csvimportdto",
       "id": "suppression_suppression_csv_csvimportdto"
     },
@@ -21608,7 +21635,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L30",
-      "community": 50,
+      "community": 69,
       "norm_label": "rowdiagnostic",
       "id": "suppression_suppression_csv_rowdiagnostic"
     },
@@ -21617,7 +21644,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L41",
-      "community": 50,
+      "community": 69,
       "norm_label": "suppressioncsvcontroller",
       "id": "suppression_suppression_csv_suppressioncsvcontroller"
     },
@@ -21626,7 +21653,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L42",
-      "community": 50,
+      "community": 69,
       "norm_label": ".constructor()",
       "id": "suppression_suppression_csv_suppressioncsvcontroller_constructor"
     },
@@ -21635,7 +21662,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L52",
-      "community": 50,
+      "community": 69,
       "norm_label": ".import()",
       "id": "suppression_suppression_csv_suppressioncsvcontroller_import"
     },
@@ -21644,7 +21671,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L126",
-      "community": 50,
+      "community": 69,
       "norm_label": ".export()",
       "id": "suppression_suppression_csv_suppressioncsvcontroller_export"
     },
@@ -21653,7 +21680,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L179",
-      "community": 50,
+      "community": 69,
       "norm_label": "parsedrow",
       "id": "suppression_suppression_csv_parsedrow"
     },
@@ -21662,7 +21689,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L187",
-      "community": 50,
+      "community": 69,
       "norm_label": "parsecsv()",
       "id": "suppression_suppression_csv_parsecsv"
     },
@@ -21671,7 +21698,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L214",
-      "community": 50,
+      "community": 69,
       "norm_label": "splitcsvlines()",
       "id": "suppression_suppression_csv_splitcsvlines"
     },
@@ -21680,7 +21707,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L243",
-      "community": 50,
+      "community": 69,
       "norm_label": "parsecsvline()",
       "id": "suppression_suppression_csv_parsecsvline"
     },
@@ -21689,7 +21716,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/suppression/suppression.csv.ts",
       "source_location": "L269",
-      "community": 50,
+      "community": 69,
       "norm_label": "csvescape()",
       "id": "suppression_suppression_csv_csvescape"
     },
@@ -23543,7 +23570,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/workflows/workflow.service.ts",
       "source_location": "L1",
-      "community": 404,
+      "community": 301,
       "norm_label": "workflow.service.ts",
       "id": "services_control_plane_src_workflows_workflow_service_ts"
     },
@@ -23552,7 +23579,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/workflows/workflow.service.ts",
       "source_location": "L5",
-      "community": 404,
+      "community": 301,
       "norm_label": "workflowrow",
       "id": "workflows_workflow_service_workflowrow"
     },
@@ -23561,7 +23588,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/workflows/workflow.service.ts",
       "source_location": "L19",
-      "community": 404,
+      "community": 301,
       "norm_label": "versionrow",
       "id": "workflows_workflow_service_versionrow"
     },
@@ -23759,7 +23786,7 @@
       "file_type": "code",
       "source_file": "services/conversation/internal/consumer/consumer.go",
       "source_location": "L1",
-      "community": 119,
+      "community": 377,
       "norm_label": "consumer.go",
       "id": "services_conversation_internal_consumer_consumer_go"
     },
@@ -23813,7 +23840,7 @@
       "file_type": "code",
       "source_file": "services/conversation/internal/consumer/consumer.go",
       "source_location": "L119",
-      "community": 119,
+      "community": 377,
       "norm_label": "istransient()",
       "id": "consumer_consumer_istransient"
     },
@@ -23822,7 +23849,7 @@
       "file_type": "code",
       "source_file": "services/conversation/internal/consumer/consumer.go",
       "source_location": "L136",
-      "community": 119,
+      "community": 377,
       "norm_label": "contains()",
       "id": "consumer_consumer_contains"
     },
@@ -23831,7 +23858,7 @@
       "file_type": "code",
       "source_file": "services/conversation/internal/consumer/consumer.go",
       "source_location": "L141",
-      "community": 119,
+      "community": 377,
       "norm_label": "indexof()",
       "id": "consumer_consumer_indexof"
     },
@@ -29132,7 +29159,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/knowledge/knowledge.module.ts",
       "source_location": "L1",
-      "community": 287,
+      "community": 364,
       "norm_label": "knowledge.module.ts",
       "id": "services_control_plane_src_knowledge_knowledge_module_ts"
     },
@@ -29141,7 +29168,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/knowledge/knowledge.module.ts",
       "source_location": "L10",
-      "community": 287,
+      "community": 364,
       "norm_label": "knowledgemodule",
       "id": "knowledge_knowledge_module_knowledgemodule"
     },
@@ -32678,7 +32705,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/ui/input.tsx",
       "source_location": "L25",
-      "community": 30,
+      "community": 403,
       "norm_label": "textarea",
       "id": "ui_input_textarea"
     },
@@ -33011,7 +33038,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/messaging/metric-card.tsx",
       "source_location": "L1",
-      "community": 13,
+      "community": 7,
       "norm_label": "metric-card.tsx",
       "id": "apps_dashboard_components_messaging_metric_card_tsx"
     },
@@ -33020,7 +33047,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/messaging/metric-card.tsx",
       "source_location": "L4",
-      "community": 13,
+      "community": 7,
       "norm_label": "props",
       "id": "messaging_metric_card_props"
     },
@@ -33029,7 +33056,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/messaging/metric-card.tsx",
       "source_location": "L12",
-      "community": 13,
+      "community": 7,
       "norm_label": "metriccard()",
       "id": "messaging_metric_card_metriccard"
     },
@@ -33299,7 +33326,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/onboarding/OnboardingChecklist.tsx",
       "source_location": "L1",
-      "community": 411,
+      "community": 13,
       "norm_label": "onboardingchecklist.tsx",
       "id": "apps_dashboard_components_onboarding_onboardingchecklist_tsx"
     },
@@ -33308,7 +33335,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/onboarding/OnboardingChecklist.tsx",
       "source_location": "L13",
-      "community": 411,
+      "community": 13,
       "norm_label": "checkliststep",
       "id": "onboarding_onboardingchecklist_checkliststep"
     },
@@ -33317,7 +33344,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/onboarding/OnboardingChecklist.tsx",
       "source_location": "L23",
-      "community": 411,
+      "community": 13,
       "norm_label": "checkliststate",
       "id": "onboarding_onboardingchecklist_checkliststate"
     },
@@ -33326,7 +33353,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/onboarding/OnboardingChecklist.tsx",
       "source_location": "L30",
-      "community": 411,
+      "community": 13,
       "norm_label": "onboardingchecklist()",
       "id": "onboarding_onboardingchecklist_onboardingchecklist"
     },
@@ -33335,7 +33362,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/workflow/inspector.tsx",
       "source_location": "L1",
-      "community": 30,
+      "community": 403,
       "norm_label": "inspector.tsx",
       "id": "apps_dashboard_components_workflow_inspector_tsx"
     },
@@ -33344,7 +33371,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/workflow/inspector.tsx",
       "source_location": "L11",
-      "community": 30,
+      "community": 403,
       "norm_label": "kind_options",
       "id": "workflow_inspector_kind_options"
     },
@@ -33353,7 +33380,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/workflow/inspector.tsx",
       "source_location": "L21",
-      "community": 30,
+      "community": 403,
       "norm_label": "props",
       "id": "workflow_inspector_props"
     },
@@ -33371,7 +33398,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/components/workflow/inspector.tsx",
       "source_location": "L82",
-      "community": 30,
+      "community": 403,
       "norm_label": "kindargs()",
       "id": "workflow_inspector_kindargs"
     },
@@ -33866,7 +33893,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/channels/page.tsx",
       "source_location": "L1",
-      "community": 411,
+      "community": 13,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_channels_page_tsx"
     },
@@ -33875,7 +33902,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/channels/page.tsx",
       "source_location": "L14",
-      "community": 411,
+      "community": 13,
       "norm_label": "senderrow",
       "id": "channels_page_senderrow"
     },
@@ -33884,7 +33911,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/channels/page.tsx",
       "source_location": "L28",
-      "community": 411,
+      "community": 13,
       "norm_label": "channel_tabs",
       "id": "channels_page_channel_tabs"
     },
@@ -33893,7 +33920,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/channels/page.tsx",
       "source_location": "L30",
-      "community": 411,
+      "community": 13,
       "norm_label": "kind_by_channel",
       "id": "channels_page_kind_by_channel"
     },
@@ -33902,7 +33929,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/channels/page.tsx",
       "source_location": "L38",
-      "community": 411,
+      "community": 13,
       "norm_label": "ident_placeholder",
       "id": "channels_page_ident_placeholder"
     },
@@ -33911,7 +33938,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/channels/page.tsx",
       "source_location": "L50",
-      "community": 411,
+      "community": 13,
       "norm_label": "channelspage()",
       "id": "channels_page_channelspage"
     },
@@ -33920,7 +33947,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/channels/page.tsx",
       "source_location": "L216",
-      "community": 411,
+      "community": 13,
       "norm_label": "sendercard()",
       "id": "channels_page_sendercard"
     },
@@ -34064,7 +34091,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx",
       "source_location": "L1",
-      "community": 359,
+      "community": 403,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_knowledge_page_tsx"
     },
@@ -34073,7 +34100,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx",
       "source_location": "L14",
-      "community": 359,
+      "community": 403,
       "norm_label": "knowledgebase",
       "id": "knowledge_page_knowledgebase"
     },
@@ -34082,7 +34109,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx",
       "source_location": "L27",
-      "community": 359,
+      "community": 403,
       "norm_label": "document",
       "id": "knowledge_page_document"
     },
@@ -34091,7 +34118,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx",
       "source_location": "L39",
-      "community": 359,
+      "community": 403,
       "norm_label": "kbdetail",
       "id": "knowledge_page_kbdetail"
     },
@@ -34100,7 +34127,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx",
       "source_location": "L43",
-      "community": 359,
+      "community": 403,
       "norm_label": "knowledgepage()",
       "id": "knowledge_page_knowledgepage"
     },
@@ -34109,7 +34136,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx",
       "source_location": "L289",
-      "community": 359,
+      "community": 403,
       "norm_label": "createkbcard()",
       "id": "knowledge_page_createkbcard"
     },
@@ -34118,7 +34145,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx",
       "source_location": "L364",
-      "community": 359,
+      "community": 403,
       "norm_label": "ingestcard()",
       "id": "knowledge_page_ingestcard"
     },
@@ -34127,7 +34154,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx",
       "source_location": "L456",
-      "community": 359,
+      "community": 403,
       "norm_label": "formatbytes()",
       "id": "knowledge_page_formatbytes"
     },
@@ -34280,7 +34307,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx",
       "source_location": "L1",
-      "community": 378,
+      "community": 403,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_suppression_page_tsx"
     },
@@ -34289,7 +34316,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx",
       "source_location": "L14",
-      "community": 378,
+      "community": 403,
       "norm_label": "suppressionrow",
       "id": "suppression_page_suppressionrow"
     },
@@ -34298,7 +34325,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx",
       "source_location": "L24",
-      "community": 378,
+      "community": 403,
       "norm_label": "channel_filters",
       "id": "suppression_page_channel_filters"
     },
@@ -34307,7 +34334,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx",
       "source_location": "L25",
-      "community": 378,
+      "community": 403,
       "norm_label": "reasons",
       "id": "suppression_page_reasons"
     },
@@ -34316,7 +34343,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx",
       "source_location": "L27",
-      "community": 378,
+      "community": 403,
       "norm_label": "suppressionpage()",
       "id": "suppression_page_suppressionpage"
     },
@@ -34325,7 +34352,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx",
       "source_location": "L221",
-      "community": 378,
+      "community": 403,
       "norm_label": "addsuppressioncard()",
       "id": "suppression_page_addsuppressioncard"
     },
@@ -34334,7 +34361,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx",
       "source_location": "L321",
-      "community": 378,
+      "community": 403,
       "norm_label": "importresult",
       "id": "suppression_page_importresult"
     },
@@ -34343,7 +34370,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx",
       "source_location": "L333",
-      "community": 378,
+      "community": 403,
       "norm_label": "importsuppressioncard()",
       "id": "suppression_page_importsuppressioncard"
     },
@@ -34352,7 +34379,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/audit/page.tsx",
       "source_location": "L1",
-      "community": 411,
+      "community": 13,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_audit_page_tsx"
     },
@@ -34361,7 +34388,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/audit/page.tsx",
       "source_location": "L11",
-      "community": 411,
+      "community": 13,
       "norm_label": "auditevent",
       "id": "audit_page_auditevent"
     },
@@ -34370,7 +34397,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/audit/page.tsx",
       "source_location": "L27",
-      "community": 411,
+      "community": 13,
       "norm_label": "verifyresult",
       "id": "audit_page_verifyresult"
     },
@@ -34379,7 +34406,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/audit/page.tsx",
       "source_location": "L32",
-      "community": 411,
+      "community": 13,
       "norm_label": "auditpage()",
       "id": "audit_page_auditpage"
     },
@@ -34523,7 +34550,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/team/page.tsx",
       "source_location": "L1",
-      "community": 403,
+      "community": 315,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_team_page_tsx"
     },
@@ -34532,7 +34559,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/team/page.tsx",
       "source_location": "L12",
-      "community": 403,
+      "community": 315,
       "norm_label": "roles",
       "id": "team_page_roles"
     },
@@ -34541,7 +34568,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/team/page.tsx",
       "source_location": "L13",
-      "community": 403,
+      "community": 315,
       "norm_label": "role",
       "id": "team_page_role"
     },
@@ -34550,7 +34577,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/team/page.tsx",
       "source_location": "L15",
-      "community": 403,
+      "community": 315,
       "norm_label": "role_hints",
       "id": "team_page_role_hints"
     },
@@ -34559,7 +34586,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/team/page.tsx",
       "source_location": "L24",
-      "community": 403,
+      "community": 315,
       "norm_label": "member",
       "id": "team_page_member"
     },
@@ -34568,7 +34595,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/team/page.tsx",
       "source_location": "L39",
-      "community": 403,
+      "community": 315,
       "norm_label": "teampage()",
       "id": "team_page_teampage"
     },
@@ -34577,7 +34604,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/team/page.tsx",
       "source_location": "L211",
-      "community": 403,
+      "community": 315,
       "norm_label": "invitecard()",
       "id": "team_page_invitecard"
     },
@@ -34703,7 +34730,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/workflows/[id]/page.tsx",
       "source_location": "L64",
-      "community": 7,
+      "community": 30,
       "norm_label": "workfloweditorpage()",
       "id": "id_page_workfloweditorpage"
     },
@@ -35063,7 +35090,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/contacts/page.tsx",
       "source_location": "L1",
-      "community": 403,
+      "community": 7,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_contacts_page_tsx"
     },
@@ -35072,7 +35099,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/contacts/page.tsx",
       "source_location": "L13",
-      "community": 403,
+      "community": 7,
       "norm_label": "contactrow",
       "id": "contacts_page_contactrow"
     },
@@ -35081,7 +35108,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/contacts/page.tsx",
       "source_location": "L30",
-      "community": 403,
+      "community": 7,
       "norm_label": "contactlist",
       "id": "contacts_page_contactlist"
     },
@@ -35090,7 +35117,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/contacts/page.tsx",
       "source_location": "L35",
-      "community": 403,
+      "community": 7,
       "norm_label": "contactspage()",
       "id": "contacts_page_contactspage"
     },
@@ -35099,7 +35126,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/contacts/page.tsx",
       "source_location": "L177",
-      "community": 403,
+      "community": 7,
       "norm_label": "consentbadge()",
       "id": "contacts_page_consentbadge"
     },
@@ -35108,7 +35135,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/contacts/page.tsx",
       "source_location": "L185",
-      "community": 403,
+      "community": 7,
       "norm_label": "createcontactcard()",
       "id": "contacts_page_createcontactcard"
     },
@@ -35234,7 +35261,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/webhooks/page.tsx",
       "source_location": "L1",
-      "community": 411,
+      "community": 13,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_webhooks_page_tsx"
     },
@@ -35243,7 +35270,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/webhooks/page.tsx",
       "source_location": "L14",
-      "community": 411,
+      "community": 13,
       "norm_label": "webhookrow",
       "id": "webhooks_page_webhookrow"
     },
@@ -35252,7 +35279,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/webhooks/page.tsx",
       "source_location": "L27",
-      "community": 411,
+      "community": 13,
       "norm_label": "createdwebhook",
       "id": "webhooks_page_createdwebhook"
     },
@@ -35261,7 +35288,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/webhooks/page.tsx",
       "source_location": "L31",
-      "community": 411,
+      "community": 13,
       "norm_label": "deliveryrow",
       "id": "webhooks_page_deliveryrow"
     },
@@ -35270,7 +35297,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/webhooks/page.tsx",
       "source_location": "L43",
-      "community": 411,
+      "community": 13,
       "norm_label": "topic_options",
       "id": "webhooks_page_topic_options"
     },
@@ -35279,7 +35306,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/webhooks/page.tsx",
       "source_location": "L53",
-      "community": 411,
+      "community": 13,
       "norm_label": "webhookspage()",
       "id": "webhooks_page_webhookspage"
     },
@@ -35288,7 +35315,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/webhooks/page.tsx",
       "source_location": "L242",
-      "community": 411,
+      "community": 13,
       "norm_label": "webhookcard()",
       "id": "webhooks_page_webhookcard"
     },
@@ -35450,7 +35477,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L1",
-      "community": 315,
+      "community": 50,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_settings_rate_limits_page_tsx"
     },
@@ -35459,7 +35486,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L20",
-      "community": 315,
+      "community": 50,
       "norm_label": "channels",
       "id": "rate_limits_page_channels"
     },
@@ -35468,7 +35495,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L21",
-      "community": 315,
+      "community": 50,
       "norm_label": "periods",
       "id": "rate_limits_page_periods"
     },
@@ -35477,7 +35504,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L22",
-      "community": 315,
+      "community": 50,
       "norm_label": "hard_actions",
       "id": "rate_limits_page_hard_actions"
     },
@@ -35486,7 +35513,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L24",
-      "community": 315,
+      "community": 50,
       "norm_label": "ratelimit",
       "id": "rate_limits_page_ratelimit"
     },
@@ -35495,7 +35522,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L35",
-      "community": 315,
+      "community": 50,
       "norm_label": "budget",
       "id": "rate_limits_page_budget"
     },
@@ -35504,7 +35531,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L47",
-      "community": 315,
+      "community": 50,
       "norm_label": "ratelimitspage()",
       "id": "rate_limits_page_ratelimitspage"
     },
@@ -35513,7 +35540,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L77",
-      "community": 315,
+      "community": 50,
       "norm_label": "ratelimitssection()",
       "id": "rate_limits_page_ratelimitssection"
     },
@@ -35522,7 +35549,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L170",
-      "community": 315,
+      "community": 50,
       "norm_label": "newratelimitcard()",
       "id": "rate_limits_page_newratelimitcard"
     },
@@ -35531,7 +35558,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L279",
-      "community": 315,
+      "community": 50,
       "norm_label": "budgetssection()",
       "id": "rate_limits_page_budgetssection"
     },
@@ -35540,7 +35567,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx",
       "source_location": "L388",
-      "community": 315,
+      "community": 50,
       "norm_label": "newbudgetcard()",
       "id": "rate_limits_page_newbudgetcard"
     },
@@ -35549,7 +35576,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/sso/page.tsx",
       "source_location": "L1",
-      "community": 384,
+      "community": 403,
       "norm_label": "page.tsx",
       "id": "apps_dashboard_app_app_tenant_project_settings_sso_page_tsx"
     },
@@ -35558,7 +35585,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/sso/page.tsx",
       "source_location": "L17",
-      "community": 384,
+      "community": 403,
       "norm_label": "ssoconfig",
       "id": "sso_page_ssoconfig"
     },
@@ -35567,7 +35594,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/sso/page.tsx",
       "source_location": "L27",
-      "community": 384,
+      "community": 403,
       "norm_label": "kind_labels",
       "id": "sso_page_kind_labels"
     },
@@ -35576,7 +35603,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/sso/page.tsx",
       "source_location": "L37",
-      "community": 384,
+      "community": 403,
       "norm_label": "ssosettingspage()",
       "id": "sso_page_ssosettingspage"
     },
@@ -35585,7 +35612,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/sso/page.tsx",
       "source_location": "L155",
-      "community": 384,
+      "community": 403,
       "norm_label": "addssocard()",
       "id": "sso_page_addssocard"
     },
@@ -35594,7 +35621,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/app/(app)/[tenant]/[project]/settings/sso/page.tsx",
       "source_location": "L264",
-      "community": 384,
+      "community": 403,
       "norm_label": "usesamlplaceholder()",
       "id": "sso_page_usesamlplaceholder"
     },
@@ -35770,33 +35797,6 @@
       "id": "lib_query_provider_queryprovider"
     },
     {
-      "label": "apollo-provider.tsx",
-      "file_type": "code",
-      "source_file": "apps/dashboard/lib/apollo-provider.tsx",
-      "source_location": "L1",
-      "community": 164,
-      "norm_label": "apollo-provider.tsx",
-      "id": "apps_dashboard_lib_apollo_provider_tsx"
-    },
-    {
-      "label": "makeClient()",
-      "file_type": "code",
-      "source_file": "apps/dashboard/lib/apollo-provider.tsx",
-      "source_location": "L15",
-      "community": 164,
-      "norm_label": "makeclient()",
-      "id": "lib_apollo_provider_makeclient"
-    },
-    {
-      "label": "ApolloProvider()",
-      "file_type": "code",
-      "source_file": "apps/dashboard/lib/apollo-provider.tsx",
-      "source_location": "L50",
-      "community": 164,
-      "norm_label": "apolloprovider()",
-      "id": "lib_apollo_provider_apolloprovider"
-    },
-    {
       "label": "utils.ts",
       "file_type": "code",
       "source_file": "apps/dashboard/lib/utils.ts",
@@ -35819,7 +35819,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/api/client.ts",
       "source_location": "L1",
-      "community": 411,
+      "community": 13,
       "norm_label": "client.ts",
       "id": "apps_dashboard_lib_api_client_ts"
     },
@@ -35828,7 +35828,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/api/client.ts",
       "source_location": "L6",
-      "community": 411,
+      "community": 13,
       "norm_label": "com0requestoptions",
       "id": "api_client_com0requestoptions"
     },
@@ -35855,7 +35855,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/api/client.ts",
       "source_location": "L26",
-      "community": 411,
+      "community": 188,
       "norm_label": "api()",
       "id": "api_client_api"
     },
@@ -35864,7 +35864,7 @@
       "file_type": "code",
       "source_file": "apps/dashboard/lib/api/client.ts",
       "source_location": "L52",
-      "community": 411,
+      "community": 13,
       "norm_label": "getaccesstoken()",
       "id": "api_client_getaccesstoken"
     },
@@ -41714,7 +41714,7 @@
       "file_type": "code",
       "source_file": "services/workflow-runtime/internal/activities/activities.go",
       "source_location": "L21",
-      "community": 139,
+      "community": 118,
       "norm_label": "activities",
       "id": "activities_activities"
     },
@@ -41750,7 +41750,7 @@
       "file_type": "code",
       "source_file": "services/workflow-runtime/internal/activities/activities.go",
       "source_location": "L52",
-      "community": 139,
+      "community": 118,
       "norm_label": ".sendmessage()",
       "id": "activities_activities_sendmessage"
     },
@@ -41777,7 +41777,7 @@
       "file_type": "code",
       "source_file": "services/workflow-runtime/internal/activities/activities.go",
       "source_location": "L96",
-      "community": 139,
+      "community": 118,
       "norm_label": ".httpcall()",
       "id": "activities_activities_httpcall"
     },
@@ -41795,7 +41795,7 @@
       "file_type": "code",
       "source_file": "services/workflow-runtime/internal/activities/activities.go",
       "source_location": "L129",
-      "community": 139,
+      "community": 118,
       "norm_label": ".lookupcontact()",
       "id": "activities_activities_lookupcontact"
     },
@@ -41813,7 +41813,7 @@
       "file_type": "code",
       "source_file": "services/workflow-runtime/internal/activities/activities.go",
       "source_location": "L148",
-      "community": 139,
+      "community": 118,
       "norm_label": ".updaterunstatus()",
       "id": "activities_activities_updaterunstatus"
     },
@@ -47465,7 +47465,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/cost/cost.controller.ts",
       "source_location": "L43",
-      "community": 15,
+      "community": 339,
       "norm_label": "costcontroller",
       "id": "cost_cost_controller_costcontroller"
     },
@@ -47474,7 +47474,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/cost/cost.controller.ts",
       "source_location": "L44",
-      "community": 15,
+      "community": 339,
       "norm_label": ".constructor()",
       "id": "cost_cost_controller_costcontroller_constructor"
     },
@@ -47483,7 +47483,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/cost/cost.controller.ts",
       "source_location": "L52",
-      "community": 15,
+      "community": 339,
       "norm_label": ".catalog()",
       "id": "cost_cost_controller_costcontroller_catalog"
     },
@@ -47492,7 +47492,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/cost/cost.controller.ts",
       "source_location": "L62",
-      "community": 15,
+      "community": 339,
       "norm_label": ".estimate()",
       "id": "cost_cost_controller_costcontroller_estimate"
     },
@@ -47501,7 +47501,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/cost/cost.controller.ts",
       "source_location": "L72",
-      "community": 15,
+      "community": 339,
       "norm_label": ".estimatemany()",
       "id": "cost_cost_controller_costcontroller_estimatemany"
     },
@@ -47645,7 +47645,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/common/prisma.service.ts",
       "source_location": "L1",
-      "community": 84,
+      "community": 27,
       "norm_label": "prisma.service.ts",
       "id": "services_control_plane_src_common_prisma_service_ts"
     },
@@ -47654,7 +47654,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/common/prisma.service.ts",
       "source_location": "L5",
-      "community": 358,
+      "community": 27,
       "norm_label": "prismaservice",
       "id": "common_prisma_service_prismaservice"
     },
@@ -47663,7 +47663,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/common/prisma.service.ts",
       "source_location": "L8",
-      "community": 358,
+      "community": 27,
       "norm_label": ".onmoduleinit()",
       "id": "common_prisma_service_prismaservice_onmoduleinit"
     },
@@ -47672,7 +47672,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/common/prisma.service.ts",
       "source_location": "L13",
-      "community": 358,
+      "community": 27,
       "norm_label": ".onmoduledestroy()",
       "id": "common_prisma_service_prismaservice_onmoduledestroy"
     },
@@ -47681,7 +47681,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/common/prisma.service.ts",
       "source_location": "L21",
-      "community": 358,
+      "community": 27,
       "norm_label": ".withtenant()",
       "id": "common_prisma_service_prismaservice_withtenant"
     },
@@ -47690,7 +47690,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/common/prisma.module.ts",
       "source_location": "L1",
-      "community": 84,
+      "community": 27,
       "norm_label": "prisma.module.ts",
       "id": "services_control_plane_src_common_prisma_module_ts"
     },
@@ -47699,7 +47699,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/common/prisma.module.ts",
       "source_location": "L9",
-      "community": 84,
+      "community": 27,
       "norm_label": "prismamodule",
       "id": "common_prisma_module_prismamodule"
     },
@@ -48194,7 +48194,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L69",
-      "community": 21,
+      "community": 26,
       "norm_label": "deployhooksservice",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice"
     },
@@ -48203,7 +48203,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L70",
-      "community": 21,
+      "community": 26,
       "norm_label": ".constructor()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_constructor"
     },
@@ -48212,7 +48212,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L74",
-      "community": 21,
+      "community": 26,
       "norm_label": ".list()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_list"
     },
@@ -48221,7 +48221,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L90",
-      "community": 21,
+      "community": 26,
       "norm_label": ".create()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_create"
     },
@@ -48230,7 +48230,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L128",
-      "community": 21,
+      "community": 26,
       "norm_label": ".setenabled()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_setenabled"
     },
@@ -48239,7 +48239,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L138",
-      "community": 21,
+      "community": 26,
       "norm_label": ".delete()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_delete"
     },
@@ -48248,7 +48248,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L150",
-      "community": 21,
+      "community": 26,
       "norm_label": ".receive()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_receive"
     },
@@ -48257,7 +48257,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L198",
-      "community": 21,
+      "community": 26,
       "norm_label": ".recentevents()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_recentevents"
     },
@@ -48266,7 +48266,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L215",
-      "community": 21,
+      "community": 26,
       "norm_label": ".verifysignature()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_verifysignature"
     },
@@ -48275,7 +48275,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L240",
-      "community": 21,
+      "community": 26,
       "norm_label": ".executeactions()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_executeactions"
     },
@@ -48284,7 +48284,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L261",
-      "community": 21,
+      "community": 26,
       "norm_label": ".runaction()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_runaction"
     },
@@ -48293,7 +48293,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L323",
-      "community": 21,
+      "community": 26,
       "norm_label": ".recordevent()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_recordevent"
     },
@@ -48302,7 +48302,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L354",
-      "community": 21,
+      "community": 26,
       "norm_label": ".getbyid()",
       "id": "deploy_hooks_deploy_hooks_service_deployhooksservice_getbyid"
     },
@@ -48311,7 +48311,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L367",
-      "community": 21,
+      "community": 26,
       "norm_label": "detecteventtype()",
       "id": "deploy_hooks_deploy_hooks_service_detecteventtype"
     },
@@ -48338,7 +48338,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/deploy-hooks/deploy-hooks.service.ts",
       "source_location": "L410",
-      "community": 21,
+      "community": 26,
       "norm_label": "tohook()",
       "id": "deploy_hooks_deploy_hooks_service_tohook"
     },
@@ -52766,7 +52766,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/uploads/uploads.module.ts",
       "source_location": "L1",
-      "community": 383,
+      "community": 339,
       "norm_label": "uploads.module.ts",
       "id": "services_control_plane_src_uploads_uploads_module_ts"
     },
@@ -52775,7 +52775,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/uploads/uploads.module.ts",
       "source_location": "L7",
-      "community": 383,
+      "community": 339,
       "norm_label": "uploadsmodule",
       "id": "uploads_uploads_module_uploadsmodule"
     },
@@ -52784,7 +52784,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/uploads/uploads.controller.ts",
       "source_location": "L1",
-      "community": 383,
+      "community": 339,
       "norm_label": "uploads.controller.ts",
       "id": "services_control_plane_src_uploads_uploads_controller_ts"
     },
@@ -52793,7 +52793,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/uploads/uploads.controller.ts",
       "source_location": "L32",
-      "community": 383,
+      "community": 339,
       "norm_label": "kind_to_bucket",
       "id": "uploads_uploads_controller_kind_to_bucket"
     },
@@ -52802,7 +52802,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/uploads/uploads.controller.ts",
       "source_location": "L38",
-      "community": 383,
+      "community": 339,
       "norm_label": "presigndto",
       "id": "uploads_uploads_controller_presigndto"
     },
@@ -52811,7 +52811,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/uploads/uploads.controller.ts",
       "source_location": "L49",
-      "community": 383,
+      "community": 339,
       "norm_label": "uploadscontroller",
       "id": "uploads_uploads_controller_uploadscontroller"
     },
@@ -52820,7 +52820,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/uploads/uploads.controller.ts",
       "source_location": "L53",
-      "community": 383,
+      "community": 339,
       "norm_label": ".constructor()",
       "id": "uploads_uploads_controller_uploadscontroller_constructor"
     },
@@ -52829,7 +52829,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/uploads/uploads.controller.ts",
       "source_location": "L73",
-      "community": 383,
+      "community": 339,
       "norm_label": ".presign()",
       "id": "uploads_uploads_controller_uploadscontroller_presign"
     },
@@ -53855,7 +53855,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/audit/audit.interceptor.ts",
       "source_location": "L37",
-      "community": 364,
+      "community": 284,
       "norm_label": "audit()",
       "id": "audit_audit_interceptor_audit"
     },
@@ -53927,7 +53927,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/audit/diff.controller.ts",
       "source_location": "L16",
-      "community": 90,
+      "community": 359,
       "norm_label": "auditdiffcontroller",
       "id": "audit_diff_controller_auditdiffcontroller"
     },
@@ -53936,7 +53936,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/audit/diff.controller.ts",
       "source_location": "L17",
-      "community": 90,
+      "community": 359,
       "norm_label": ".constructor()",
       "id": "audit_diff_controller_auditdiffcontroller_constructor"
     },
@@ -53945,7 +53945,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/audit/diff.controller.ts",
       "source_location": "L25",
-      "community": 90,
+      "community": 359,
       "norm_label": ".history()",
       "id": "audit_diff_controller_auditdiffcontroller_history"
     },
@@ -53954,7 +53954,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/audit/diff.controller.ts",
       "source_location": "L45",
-      "community": 90,
+      "community": 359,
       "norm_label": ".latest()",
       "id": "audit_diff_controller_auditdiffcontroller_latest"
     },
@@ -53963,7 +53963,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/audit/diff.controller.ts",
       "source_location": "L59",
-      "community": 90,
+      "community": 359,
       "norm_label": ".compare()",
       "id": "audit_diff_controller_auditdiffcontroller_compare"
     },
@@ -54053,7 +54053,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/audit/context.ts",
       "source_location": "L22",
-      "community": 35,
+      "community": 393,
       "norm_label": "providerequestcontext()",
       "id": "audit_context_providerequestcontext"
     },
@@ -56519,7 +56519,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L69",
-      "community": 26,
+      "community": 19,
       "norm_label": "bulkservice",
       "id": "bulk_bulk_service_bulkservice"
     },
@@ -56528,7 +56528,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L70",
-      "community": 26,
+      "community": 19,
       "norm_label": ".constructor()",
       "id": "bulk_bulk_service_bulkservice_constructor"
     },
@@ -56537,7 +56537,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L74",
-      "community": 26,
+      "community": 19,
       "norm_label": ".createinline()",
       "id": "bulk_bulk_service_bulkservice_createinline"
     },
@@ -56546,7 +56546,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L128",
-      "community": 26,
+      "community": 19,
       "norm_label": ".createfromcsvs3()",
       "id": "bulk_bulk_service_bulkservice_createfromcsvs3"
     },
@@ -56555,7 +56555,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L184",
-      "community": 26,
+      "community": 19,
       "norm_label": ".pause()",
       "id": "bulk_bulk_service_bulkservice_pause"
     },
@@ -56564,7 +56564,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L194",
-      "community": 26,
+      "community": 19,
       "norm_label": ".resume()",
       "id": "bulk_bulk_service_bulkservice_resume"
     },
@@ -56573,7 +56573,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L204",
-      "community": 26,
+      "community": 19,
       "norm_label": ".cancel()",
       "id": "bulk_bulk_service_bulkservice_cancel"
     },
@@ -56582,7 +56582,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L230",
-      "community": 26,
+      "community": 19,
       "norm_label": ".claimready()",
       "id": "bulk_bulk_service_bulkservice_claimready"
     },
@@ -56591,7 +56591,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L266",
-      "community": 26,
+      "community": 19,
       "norm_label": ".markrowsent()",
       "id": "bulk_bulk_service_bulkservice_markrowsent"
     },
@@ -56600,7 +56600,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L274",
-      "community": 26,
+      "community": 19,
       "norm_label": ".markrowfailed()",
       "id": "bulk_bulk_service_bulkservice_markrowfailed"
     },
@@ -56609,7 +56609,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L286",
-      "community": 26,
+      "community": 19,
       "norm_label": ".get()",
       "id": "bulk_bulk_service_bulkservice_get"
     },
@@ -56618,7 +56618,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L296",
-      "community": 26,
+      "community": 19,
       "norm_label": ".list()",
       "id": "bulk_bulk_service_bulkservice_list"
     },
@@ -56627,7 +56627,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L321",
-      "community": 26,
+      "community": 19,
       "norm_label": ".validaterows()",
       "id": "bulk_bulk_service_bulkservice_validaterows"
     },
@@ -56645,7 +56645,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L357",
-      "community": 26,
+      "community": 19,
       "norm_label": "tojob()",
       "id": "bulk_bulk_service_tojob"
     },
@@ -56654,7 +56654,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/bulk/bulk.service.ts",
       "source_location": "L379",
-      "community": 26,
+      "community": 19,
       "norm_label": "planschedule()",
       "id": "bulk_bulk_service_planschedule"
     },
@@ -62756,7 +62756,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L57",
-      "community": 22,
+      "community": 169,
       "norm_label": "templateblockscontroller",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller"
     },
@@ -62765,7 +62765,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L58",
-      "community": 22,
+      "community": 169,
       "norm_label": ".constructor()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_constructor"
     },
@@ -62774,7 +62774,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L63",
-      "community": 22,
+      "community": 169,
       "norm_label": ".list()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_list"
     },
@@ -62783,7 +62783,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L71",
-      "community": 22,
+      "community": 169,
       "norm_label": ".get()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_get"
     },
@@ -62792,7 +62792,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L77",
-      "community": 22,
+      "community": 169,
       "norm_label": ".create()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_create"
     },
@@ -62801,7 +62801,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L84",
-      "community": 22,
+      "community": 169,
       "norm_label": ".delete()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_delete"
     },
@@ -62810,7 +62810,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L91",
-      "community": 22,
+      "community": 169,
       "norm_label": ".listversions()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_listversions"
     },
@@ -62819,7 +62819,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L97",
-      "community": 22,
+      "community": 169,
       "norm_label": ".createdraft()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_createdraft"
     },
@@ -62828,7 +62828,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L109",
-      "community": 22,
+      "community": 169,
       "norm_label": ".publish()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_publish"
     },
@@ -62837,7 +62837,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L124",
-      "community": 22,
+      "community": 169,
       "norm_label": ".resolve()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_resolve"
     },
@@ -62846,7 +62846,7 @@
       "file_type": "code",
       "source_file": "services/control-plane/src/template-blocks/template-blocks.controller.ts",
       "source_location": "L135",
-      "community": 22,
+      "community": 169,
       "norm_label": ".preview()",
       "id": "template_blocks_template_blocks_controller_templateblockscontroller_preview"
     },
@@ -64475,7 +64475,7 @@
       "file_type": "code",
       "source_file": "services/billing-aggregator/internal/scheduler/scheduler.go",
       "source_location": "L1",
-      "community": 118,
+      "community": 341,
       "norm_label": "scheduler.go",
       "id": "services_billing_aggregator_internal_scheduler_scheduler_go"
     },
@@ -64484,7 +64484,7 @@
       "file_type": "code",
       "source_file": "services/billing-aggregator/internal/scheduler/scheduler.go",
       "source_location": "L17",
-      "community": 118,
+      "community": 341,
       "norm_label": "options",
       "id": "scheduler_options"
     },
@@ -64493,7 +64493,7 @@
       "file_type": "code",
       "source_file": "services/billing-aggregator/internal/scheduler/scheduler.go",
       "source_location": "L23",
-      "community": 118,
+      "community": 341,
       "norm_label": "scheduler",
       "id": "scheduler_scheduler"
     },
@@ -64502,7 +64502,7 @@
       "file_type": "code",
       "source_file": "services/billing-aggregator/internal/scheduler/scheduler.go",
       "source_location": "L29",
-      "community": 118,
+      "community": 341,
       "norm_label": "new()",
       "id": "scheduler_scheduler_new"
     },
@@ -64511,7 +64511,7 @@
       "file_type": "code",
       "source_file": "services/billing-aggregator/internal/scheduler/scheduler.go",
       "source_location": "L33",
-      "community": 118,
+      "community": 341,
       "norm_label": ".run()",
       "id": "scheduler_scheduler_run"
     },
@@ -64520,7 +64520,7 @@
       "file_type": "code",
       "source_file": "services/billing-aggregator/internal/scheduler/scheduler.go",
       "source_location": "L55",
-      "community": 118,
+      "community": 341,
       "norm_label": ".runaggregate()",
       "id": "scheduler_scheduler_runaggregate"
     },
@@ -64529,7 +64529,7 @@
       "file_type": "code",
       "source_file": "services/billing-aggregator/internal/scheduler/scheduler.go",
       "source_location": "L83",
-      "community": 118,
+      "community": 341,
       "norm_label": ".runinvoices()",
       "id": "scheduler_scheduler_runinvoices"
     },
@@ -65150,7 +65150,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/line.go",
       "source_location": "L1",
-      "community": 93,
+      "community": 358,
       "norm_label": "line.go",
       "id": "services_dispatcher_social_internal_adapter_line_go"
     },
@@ -65159,7 +65159,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/line.go",
       "source_location": "L13",
-      "community": 93,
+      "community": 358,
       "norm_label": "lineadapter",
       "id": "adapter_lineadapter"
     },
@@ -65168,7 +65168,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/line.go",
       "source_location": "L18",
-      "community": 93,
+      "community": 358,
       "norm_label": "newline()",
       "id": "adapter_line_newline"
     },
@@ -65177,7 +65177,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/line.go",
       "source_location": "L22",
-      "community": 93,
+      "community": 358,
       "norm_label": ".channel()",
       "id": "adapter_lineadapter_channel"
     },
@@ -65186,7 +65186,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/line.go",
       "source_location": "L24",
-      "community": 93,
+      "community": 358,
       "norm_label": ".send()",
       "id": "adapter_lineadapter_send"
     },
@@ -65195,7 +65195,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/line.go",
       "source_location": "L52",
-      "community": 93,
+      "community": 358,
       "norm_label": ".istransient()",
       "id": "adapter_lineadapter_istransient"
     },
@@ -65240,7 +65240,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/messenger.go",
       "source_location": "L1",
-      "community": 119,
+      "community": 327,
       "norm_label": "messenger.go",
       "id": "services_dispatcher_social_internal_adapter_messenger_go"
     },
@@ -65249,7 +65249,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/messenger.go",
       "source_location": "L14",
-      "community": 93,
+      "community": 327,
       "norm_label": "messengeradapter",
       "id": "adapter_messengeradapter"
     },
@@ -65258,7 +65258,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/messenger.go",
       "source_location": "L21",
-      "community": 119,
+      "community": 327,
       "norm_label": "newmessenger()",
       "id": "adapter_messenger_newmessenger"
     },
@@ -65267,7 +65267,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/messenger.go",
       "source_location": "L29",
-      "community": 119,
+      "community": 327,
       "norm_label": "newinstagram()",
       "id": "adapter_messenger_newinstagram"
     },
@@ -65276,7 +65276,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/messenger.go",
       "source_location": "L38",
-      "community": 93,
+      "community": 327,
       "norm_label": ".channel()",
       "id": "adapter_messengeradapter_channel"
     },
@@ -65285,7 +65285,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/messenger.go",
       "source_location": "L40",
-      "community": 93,
+      "community": 327,
       "norm_label": ".send()",
       "id": "adapter_messengeradapter_send"
     },
@@ -65294,7 +65294,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/messenger.go",
       "source_location": "L70",
-      "community": 93,
+      "community": 327,
       "norm_label": ".istransient()",
       "id": "adapter_messengeradapter_istransient"
     },
@@ -65303,7 +65303,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/discord.go",
       "source_location": "L1",
-      "community": 93,
+      "community": 356,
       "norm_label": "discord.go",
       "id": "services_dispatcher_social_internal_adapter_discord_go"
     },
@@ -65312,7 +65312,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/discord.go",
       "source_location": "L15",
-      "community": 93,
+      "community": 356,
       "norm_label": "discordadapter",
       "id": "adapter_discordadapter"
     },
@@ -65321,7 +65321,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/discord.go",
       "source_location": "L20",
-      "community": 93,
+      "community": 356,
       "norm_label": "newdiscord()",
       "id": "adapter_discord_newdiscord"
     },
@@ -65330,7 +65330,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/discord.go",
       "source_location": "L24",
-      "community": 93,
+      "community": 356,
       "norm_label": ".channel()",
       "id": "adapter_discordadapter_channel"
     },
@@ -65339,7 +65339,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/discord.go",
       "source_location": "L26",
-      "community": 93,
+      "community": 356,
       "norm_label": ".send()",
       "id": "adapter_discordadapter_send"
     },
@@ -65348,7 +65348,7 @@
       "file_type": "code",
       "source_file": "services/dispatcher-social/internal/adapter/discord.go",
       "source_location": "L38",
-      "community": 93,
+      "community": 356,
       "norm_label": ".istransient()",
       "id": "adapter_discordadapter_istransient"
     },
@@ -65634,15 +65634,46 @@
   ],
   "links": [
     {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "apollo-provider.tsx",
+      "source_location": "L16",
+      "weight": 1.0,
+      "source": "apollo_provider_tsx",
+      "target": "lib_apollo_provider_makeclient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "apollo-provider.tsx",
+      "source_location": "L68",
+      "weight": 1.0,
+      "source": "apollo_provider_tsx",
+      "target": "lib_apollo_provider_apolloprovider",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/dashboard/app/layout.tsx",
+      "source_location": "L5",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_dashboard_app_layout_tsx",
+      "target": "lib_apollo_provider_apolloprovider"
+    },
+    {
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "forgot-password/page.tsx",
       "source_location": "L18",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "forgot_password_page_tsx",
-      "target": "ui_button_button",
-      "confidence_score": 1.0
+      "target": "ui_button_button"
     },
     {
       "relation": "contains",
@@ -65650,9 +65681,9 @@
       "source_file": "forgot-password/page.tsx",
       "source_location": "L21",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "forgot_password_page_tsx",
-      "target": "forgot_password_page_schema",
-      "confidence_score": 1.0
+      "target": "forgot_password_page_schema"
     },
     {
       "relation": "contains",
@@ -65660,9 +65691,9 @@
       "source_file": "forgot-password/page.tsx",
       "source_location": "L24",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "forgot_password_page_tsx",
-      "target": "forgot_password_page_formvalues",
-      "confidence_score": 1.0
+      "target": "forgot_password_page_formvalues"
     },
     {
       "relation": "contains",
@@ -65670,9 +65701,9 @@
       "source_file": "forgot-password/page.tsx",
       "source_location": "L26",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "forgot_password_page_tsx",
-      "target": "forgot_password_page_forgotpasswordpage",
-      "confidence_score": 1.0
+      "target": "forgot_password_page_forgotpasswordpage"
     },
     {
       "relation": "imports",
@@ -128303,28 +128334,6 @@
       "target": "lib_query_provider_queryprovider"
     },
     {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/dashboard/app/layout.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_dashboard_app_layout_tsx",
-      "target": "apps_dashboard_lib_apollo_provider_tsx"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/dashboard/app/layout.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_dashboard_app_layout_tsx",
-      "target": "lib_apollo_provider_apolloprovider"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "apps/dashboard/app/auth/sso/complete/page.tsx",
@@ -132815,26 +132824,6 @@
       "confidence_score": 1.0,
       "source": "apps_dashboard_lib_query_provider_tsx",
       "target": "lib_query_provider_queryprovider"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/dashboard/lib/apollo-provider.tsx",
-      "source_location": "L15",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_dashboard_lib_apollo_provider_tsx",
-      "target": "lib_apollo_provider_makeclient"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/dashboard/lib/apollo-provider.tsx",
-      "source_location": "L50",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_dashboard_lib_apollo_provider_tsx",
-      "target": "lib_apollo_provider_apolloprovider"
     },
     {
       "relation": "contains",
@@ -180801,5 +180790,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "f975916eb59ae59fff244c9ef1aee2d49e0930da"
+  "built_at_commit": "d3e4f9a06c5b8fb061a9f251cfb198f0a07bd0d7"
 }

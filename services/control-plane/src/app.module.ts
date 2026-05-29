@@ -2,8 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
-import { GraphQLModule } from '@nestjs/graphql';
-import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+
 import { PrometheusModule } from '@willsoto/nestjs-prometheus';
 import { join } from 'node:path';
 import { loadEnv } from './config/env.js';
@@ -94,6 +93,21 @@ import { RegionHealthModule } from './region-health/region-health.module.js';
 import { OnboardingSequenceModule } from './onboarding-sequence/onboarding-sequence.module.js';
 import { CsvMapperModule } from './csv-mapper/csv-mapper.module.js';
 import { DeployHooksModule } from './deploy-hooks/deploy-hooks.module.js';
+import { ApiKeyRotationModule } from './api-key-rotation/api-key-rotation.module.js';
+import { ChurnRiskModule } from './churn-risk/churn-risk.module.js';
+import { OAuthAppsModule } from './oauth-apps/oauth-apps.module.js';
+import { DlrReconciliationModule } from './dlr-reconciliation/dlr-reconciliation.module.js';
+import { ReplicationLagModule } from './replication-lag/replication-lag.module.js';
+import { DeflectionMetricsModule } from './deflection-metrics/deflection-metrics.module.js';
+import { AgentEvalsModule } from './agent-evals/agent-evals.module.js';
+import { PricingSimulatorModule } from './pricing-simulator/pricing-simulator.module.js';
+import { OutOfOfficeModule } from './out-of-office/out-of-office.module.js';
+import { HolidayCalendarModule } from './holiday-calendar/holiday-calendar.module.js';
+import { PersistedQueriesModule } from './persisted-queries/persisted-queries.module.js';
+import { StepUpAuthModule } from './step-up-auth/step-up-auth.module.js';
+import { GeoFenceModule } from './geo-fence/geo-fence.module.js';
+import { WebhookReplayModule } from './webhook-replay/webhook-replay.module.js';
+import { DlpScannerModule } from './dlp-scanner/dlp-scanner.module.js';
 import { SsoModule } from './sso/sso.module.js';
 import { PreferenceCenterModule } from './preference-center/preference-center.module.js';
 import { DlqModule } from './dlq/dlq.module.js';
@@ -149,19 +163,6 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     PrometheusModule.register({ defaultMetrics: { enabled: true } }),
-    GraphQLModule.forRootAsync<ApolloDriverConfig>({
-      driver: ApolloDriver,
-      inject: [ConfigService],
-      useFactory: () => ({
-        autoSchemaFile: join(process.cwd(), 'schema.gql'),
-        sortSchema: true,
-        playground: false,
-        introspection: process.env.NODE_ENV !== 'production',
-        subscriptions: { 'graphql-ws': true },
-        path: '/graphql',
-        context: ({ req, res }: any) => ({ req, res }),
-      }),
-    }),
     PrismaModule,
     SecretsModule,
     AuditModule,
@@ -247,6 +248,21 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     OnboardingSequenceModule,
     CsvMapperModule,
     DeployHooksModule,
+    ApiKeyRotationModule,
+    ChurnRiskModule,
+    OAuthAppsModule,
+    DlrReconciliationModule,
+    ReplicationLagModule,
+    DeflectionMetricsModule,
+    AgentEvalsModule,
+    PricingSimulatorModule,
+    OutOfOfficeModule,
+    HolidayCalendarModule,
+    PersistedQueriesModule,
+    StepUpAuthModule,
+    GeoFenceModule,
+    WebhookReplayModule,
+    DlpScannerModule,
     SsoModule,
     PreferenceCenterModule,
     DlqModule,

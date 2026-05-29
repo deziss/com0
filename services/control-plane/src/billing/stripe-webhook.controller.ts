@@ -27,7 +27,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { PrismaService } from '../common/prisma.service.js';
 
@@ -83,19 +83,30 @@ export class StripeWebhookController {
 
     this.log.log(`stripe ${event.type} (${event.id})`);
 
-    // Idempotency: every event carries a stable id. We persist the fact we
-    // saw it before dispatching so a retry doesn't duplicate side effects.
-    const seen = await this.prisma.$executeRawUnsafe(
-      `INSERT INTO outbox_records (aggregate, aggregate_id, topic, payload_json, status, published_at)
-       VALUES ('stripe.event', $1, 'com0.events.billing.v1', $2::jsonb, 'PUBLISHED', NOW())
-       ON CONFLICT DO NOTHING`,
-      event.id,
-      JSON.stringify(event),
-    );
-    if (seen === 0) {
+    const hash = createHash('md5').update(event.id).digest('hex');
+    const deterministicUuid = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20)}`;
+
+    const existing = await this.prisma.outboxRecord.findFirst({
+      where: {
+        aggregate: 'stripe.event',
+        aggregateId: deterministicUuid,
+      },
+    });
+    if (existing) {
       // Already processed — ack and move on.
       return;
     }
+
+    await this.prisma.outboxRecord.create({
+      data: {
+        aggregate: 'stripe.event',
+        aggregateId: deterministicUuid,
+        topic: 'com0.events.billing.v1',
+        payloadJson: event as any,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+      },
+    });
 
     switch (event.type) {
       case 'customer.subscription.created':
@@ -127,28 +138,27 @@ export class StripeWebhookController {
     const cancelAt =
       typeof obj.cancel_at === 'number' ? new Date(obj.cancel_at * 1000) : null;
 
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE subscriptions
-       SET status = $2,
-           stripe_customer_id = COALESCE($3, stripe_customer_id),
-           current_period_start = $4::timestamptz,
-           current_period_end = $5::timestamptz,
-           cancel_at = $6,
-           updated_at = now()
-       WHERE stripe_subscription_id = $1`,
-      stripeSubID, status, stripeCustomer ?? null,
-      periodStart, periodEnd, cancelAt,
-    );
+    await this.prisma.subscription.updateMany({
+      where: { stripeSubscriptionId: stripeSubID },
+      data: {
+        status,
+        ...(stripeCustomer ? { stripeCustomerId: stripeCustomer } : {}),
+        currentPeriodStart: periodStart,
+        currentPeriodEnd: periodEnd,
+        cancelAt,
+      },
+    });
   }
 
   private async handleSubscriptionCancel(obj: Record<string, unknown>) {
     const stripeSubID = String(obj.id ?? '');
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE subscriptions
-       SET status = 'CANCELLED', cancelled_at = now(), updated_at = now()
-       WHERE stripe_subscription_id = $1`,
-      stripeSubID,
-    );
+    await this.prisma.subscription.updateMany({
+      where: { stripeSubscriptionId: stripeSubID },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+      },
+    });
   }
 
   private async handleInvoicePaid(obj: Record<string, unknown>) {
@@ -157,20 +167,23 @@ export class StripeWebhookController {
       typeof obj.status_transitions === 'object' && obj.status_transitions !== null
         ? extractPaidAt(obj.status_transitions as Record<string, unknown>)
         : new Date();
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE invoices SET status = 'PAID', paid_at = $2::timestamptz, updated_at = now()
-       WHERE stripe_invoice_id = $1`,
-      stripeInvoiceID, paidAt,
-    );
+    await this.prisma.invoice.updateMany({
+      where: { stripeInvoiceId: stripeInvoiceID },
+      data: {
+        status: 'PAID',
+        paidAt,
+      },
+    });
   }
 
   private async handleInvoicePaymentFailed(obj: Record<string, unknown>) {
     const stripeInvoiceID = String(obj.id ?? '');
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE invoices SET status = 'OPEN', updated_at = now()
-       WHERE stripe_invoice_id = $1`,
-      stripeInvoiceID,
-    );
+    await this.prisma.invoice.updateMany({
+      where: { stripeInvoiceId: stripeInvoiceID },
+      data: {
+        status: 'OPEN',
+      },
+    });
     // Subscription transitions to PAST_DUE, which the next
     // customer.subscription.updated event will set.
   }

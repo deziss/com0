@@ -1,4 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import type { Message } from '@com0/prisma';
 import { PrismaService } from '../common/prisma.service.js';
 import { TemplateService } from '../templates/template.service.js';
 
@@ -17,24 +18,6 @@ export interface SendMessageInput {
   metadata?: Record<string, unknown>;
 }
 
-interface MessageRow {
-  id: string;
-  tenant_id: string;
-  project_id: string;
-  channel: string;
-  direction: string;
-  status: string;
-  idempotency_key: string | null;
-  contact_id: string | null;
-  payload_json: unknown;
-  rendered_json: unknown;
-  to_identifier: string;
-  from_identifier: string | null;
-  scheduled_for: Date | null;
-  created_at: Date;
-  updated_at: Date;
-}
-
 @Injectable()
 export class MessageService {
   constructor(
@@ -42,7 +25,7 @@ export class MessageService {
     private readonly templates: TemplateService,
   ) {}
 
-  async enqueue(input: SendMessageInput): Promise<MessageRow> {
+  async enqueue(input: SendMessageInput): Promise<Message> {
     const status = input.scheduledFor && input.scheduledFor > new Date()
       ? 'SCHEDULED'
       : 'QUEUED';
@@ -62,57 +45,62 @@ export class MessageService {
     const queue = `com0.dispatch.${input.channel.toLowerCase()}`;
 
     try {
-      // Single-round-trip atomic write: message + outbox + initial event via CTE.
-      const [row] = await this.prisma.$queryRawUnsafe<MessageRow[]>(
-        `WITH msg AS (
-           INSERT INTO messages
-             (tenant_id, project_id, channel, direction, status,
-              idempotency_key, contact_id, payload_json, rendered_json,
-              to_identifier, from_identifier, scheduled_for)
-           VALUES ($1,$2,$3,'OUTBOUND',$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11)
-           RETURNING *
-         ),
-         outbox AS (
-           INSERT INTO outbox_records (aggregate, aggregate_id, topic, payload_json)
-           SELECT 'message', id, $12,
-                  jsonb_build_object(
-                    'messageId',   id,
-                    'tenantId',    tenant_id,
-                    'projectId',   project_id,
-                    'channel',     channel,
-                    'scheduledFor', scheduled_for
-                  )
-           FROM msg
-         ),
-         evt AS (
-           INSERT INTO message_events (message_id, kind, source)
-           SELECT id, 'QUEUED', 'control-plane' FROM msg
-         )
-         SELECT * FROM msg`,
-        input.tenantId,
-        input.projectId,
-        input.channel,
-        status,
-        input.idempotencyKey ?? null,
-        input.contactId ?? null,
-        JSON.stringify(input.body ?? {}),
-        renderedJson,
-        input.to,
-        input.from ?? null,
-        input.scheduledFor ?? null,
-        queue,
-      );
+      const row = await this.prisma.$transaction(async (tx) => {
+        // 1. Insert message
+        const msg = await tx.message.create({
+          data: {
+            tenantId: input.tenantId,
+            projectId: input.projectId,
+            channel: input.channel as any,
+            direction: 'OUTBOUND',
+            status: status as any,
+            idempotencyKey: input.idempotencyKey ?? null,
+            contactId: input.contactId ?? null,
+            payloadJson: (input.body ?? {}) as any,
+            renderedJson: renderedJson ? JSON.parse(renderedJson) : null,
+            toIdentifier: input.to,
+            fromIdentifier: input.from ?? null,
+            scheduledFor: input.scheduledFor ?? null,
+          },
+        });
+
+        // 2. Insert outbox record
+        await tx.outboxRecord.create({
+          data: {
+            aggregate: 'message',
+            aggregateId: msg.id,
+            topic: queue,
+            payloadJson: {
+              messageId: msg.id,
+              tenantId: msg.tenantId,
+              projectId: msg.projectId,
+              channel: msg.channel,
+              scheduledFor: msg.scheduledFor,
+            } as any,
+          },
+        });
+
+        // 3. Insert message event
+        await tx.messageEvent.create({
+          data: {
+            messageId: msg.id,
+            kind: 'ENQUEUED',
+            source: 'control-plane',
+          },
+        });
+
+        return msg;
+      });
       return row;
     } catch (e: any) {
-      // Postgres unique_violation (23505) on idempotency_key — return the
-      // existing message so the response is indistinguishable from the first call.
-      if (e?.code === '23505') {
-        const [existing] = await this.prisma.$queryRawUnsafe<MessageRow[]>(
-          `SELECT * FROM messages
-           WHERE project_id = $1 AND idempotency_key = $2`,
-          input.projectId,
-          input.idempotencyKey,
-        );
+      // Prisma unique constraint violation code is P2002
+      if (e?.code === 'P2002') {
+        const existing = await this.prisma.message.findFirst({
+          where: {
+            projectId: input.projectId,
+            idempotencyKey: input.idempotencyKey,
+          },
+        });
         if (existing) return existing;
         throw new ConflictException('idempotency conflict');
       }

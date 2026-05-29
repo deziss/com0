@@ -19,22 +19,32 @@ export class KafkaProducer implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     const brokersStr = this.cfg.get<string>('KAFKA_BROKERS');
     if (!brokersStr) {
-      this.logger.warn('KAFKA_BROKERS not set; skipping event log publisher');
+      this.logger.warn('KAFKA_BROKERS not set — Kafka event log disabled');
       return;
     }
     const brokers = brokersStr.split(',');
     this.kafka = new Kafka({
       clientId: 'com0-control-plane',
       brokers,
-      retry: { retries: 8, initialRetryTime: 200, maxRetryTime: 30_000 },
+      // Limit connection retries so a missing broker doesn't block startup
+      retry: { retries: 3, initialRetryTime: 200, maxRetryTime: 5_000 },
     });
     this.producer = this.kafka.producer({
       idempotent: true,
       maxInFlightRequests: 5,
       transactionalId: 'com0-control-plane-producer',
     });
-    await this.producer.connect();
-    this.logger.log('kafka producer connected');
+    try {
+      await this.producer.connect();
+      this.logger.log('Kafka producer connected');
+    } catch (err) {
+      // Kafka is optional in the dev stack — degrade gracefully.
+      this.logger.warn(
+        `Kafka producer failed to connect (${(err as Error).message}). ` +
+          'Event log will be skipped until Kafka is available.',
+      );
+      this.producer = undefined;
+    }
   }
 
   async onModuleDestroy() {
