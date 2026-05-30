@@ -128,6 +128,16 @@ import { AbResultsModule } from './ab-results/ab-results.module.js';
 import { AgentCostAttributionModule } from './agent-cost-attribution/agent-cost-attribution.module.js';
 import { SmartSegmentsModule } from './smart-segments/smart-segments.module.js';
 import { BrandSafetyModule } from './brand-safety/brand-safety.module.js';
+import { WebRtcSignalingModule } from './webrtc-signaling/webrtc-signaling.module.js';
+import { WarmupRampModule } from './warmup-ramp/warmup-ramp.module.js';
+import { ChannelQuotaModule } from './channel-quota/channel-quota.module.js';
+import { InboxSnoozeModule } from './inbox-snooze/inbox-snooze.module.js';
+import { BotVerificationModule } from './bot-verification/bot-verification.module.js';
+import { AgentSkillsModule } from './agent-skills/agent-skills.module.js';
+import { BrowserExtensionModule } from './browser-extension/browser-extension.module.js';
+import { ResellerAccountsModule } from './reseller-accounts/reseller-accounts.module.js';
+import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
+import { PromoCodesModule } from './promo-codes/promo-codes.module.js';
 import { SsoModule } from './sso/sso.module.js';
 import { PreferenceCenterModule } from './preference-center/preference-center.module.js';
 import { DlqModule } from './dlq/dlq.module.js';
@@ -303,6 +313,16 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     AgentCostAttributionModule,
     SmartSegmentsModule,
     BrandSafetyModule,
+    WebRtcSignalingModule,
+    WarmupRampModule,
+    ChannelQuotaModule,
+    InboxSnoozeModule,
+    BotVerificationModule,
+    AgentSkillsModule,
+    BrowserExtensionModule,
+    ResellerAccountsModule,
+    CustomFieldsModule,
+    PromoCodesModule,
     SsoModule,
     PreferenceCenterModule,
     DlqModule,
