@@ -108,6 +108,26 @@ import { StepUpAuthModule } from './step-up-auth/step-up-auth.module.js';
 import { GeoFenceModule } from './geo-fence/geo-fence.module.js';
 import { WebhookReplayModule } from './webhook-replay/webhook-replay.module.js';
 import { DlpScannerModule } from './dlp-scanner/dlp-scanner.module.js';
+import { EmailHeatmapModule } from './email-heatmap/email-heatmap.module.js';
+import { MultilangTemplatesModule } from './multilang-templates/multilang-templates.module.js';
+import { ConversionFunnelsModule } from './conversion-funnels/conversion-funnels.module.js';
+import { CsatFeedbackModule } from './csat-feedback/csat-feedback.module.js';
+import { JourneyTimelineModule } from './journey-timeline/journey-timeline.module.js';
+import { ScheduledImportsModule } from './scheduled-imports/scheduled-imports.module.js';
+import { ConversationTransferModule } from './conversation-transfer/conversation-transfer.module.js';
+import { ApiRecordingsModule } from './api-recordings/api-recordings.module.js';
+import { PresenceModule } from './presence/presence.module.js';
+import { TwoFactorModule } from './two-factor/two-factor.module.js';
+import { MediaLibraryModule } from './media-library/media-library.module.js';
+import { MediaTranscoderModule } from './media-transcoder/media-transcoder.module.js';
+import { VoiceTranscriptionModule } from './voice-transcription/voice-transcription.module.js';
+import { FeatureFlagsModule } from './feature-flags/feature-flags.module.js';
+import { EngagementScoreModule } from './engagement-score/engagement-score.module.js';
+import { TrialConversionModule } from './trial-conversion/trial-conversion.module.js';
+import { AbResultsModule } from './ab-results/ab-results.module.js';
+import { AgentCostAttributionModule } from './agent-cost-attribution/agent-cost-attribution.module.js';
+import { SmartSegmentsModule } from './smart-segments/smart-segments.module.js';
+import { BrandSafetyModule } from './brand-safety/brand-safety.module.js';
 import { SsoModule } from './sso/sso.module.js';
 import { PreferenceCenterModule } from './preference-center/preference-center.module.js';
 import { DlqModule } from './dlq/dlq.module.js';
@@ -263,6 +283,26 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     GeoFenceModule,
     WebhookReplayModule,
     DlpScannerModule,
+    EmailHeatmapModule,
+    MultilangTemplatesModule,
+    ConversionFunnelsModule,
+    CsatFeedbackModule,
+    JourneyTimelineModule,
+    ScheduledImportsModule,
+    ConversationTransferModule,
+    ApiRecordingsModule,
+    PresenceModule,
+    TwoFactorModule,
+    MediaLibraryModule,
+    MediaTranscoderModule,
+    VoiceTranscriptionModule,
+    FeatureFlagsModule,
+    EngagementScoreModule,
+    TrialConversionModule,
+    AbResultsModule,
+    AgentCostAttributionModule,
+    SmartSegmentsModule,
+    BrandSafetyModule,
     SsoModule,
     PreferenceCenterModule,
     DlqModule,
