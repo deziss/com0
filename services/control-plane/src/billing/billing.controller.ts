@@ -10,17 +10,25 @@ import {
   Body,
   Controller,
   Get,
+  Logger,
   NotFoundException,
   Param,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { IsString, IsOptional, IsNumber } from 'class-validator';
+import type { Request } from 'express';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import {
+  PromoCodesService,
+  type PromoCode,
+  type RedeemResult,
+} from '../promo-codes/promo-codes.service.js';
 
 class SubscribeDto {
   @IsString() planSlug!: string;
@@ -48,7 +56,12 @@ class ProrateDto {
 @UseGuards(AuthGuard('jwt'))
 @Controller('tenants/:tenantId/billing')
 export class BillingController {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly log = new Logger(BillingController.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly promoCodes: PromoCodesService,
+  ) {}
 
   @Get('plans')
   listPlans() {
@@ -116,13 +129,29 @@ export class BillingController {
       'redirects to Stripe / Razorpay; this endpoint pre-creates the row ' +
       'and returns a checkout URL.',
   })
-  async subscribe(@Param('tenantId') tenantId: string, @Body() dto: SubscribeDto) {
+  async subscribe(
+    @Param('tenantId') tenantId: string,
+    @Body() dto: SubscribeDto,
+    @Req() req: Request,
+  ) {
     const planRows = await this.prisma.$queryRawUnsafe<{ id: string; active: boolean }[]>(
       `SELECT id, active FROM plans WHERE slug = $1 LIMIT 1`,
       dto.planSlug,
     );
     const plan = planRows[0];
     if (!plan || !plan.active) throw new BadRequestException('plan not found');
+
+    // If a coupon was supplied, look it up *before* we create the
+    // subscription so an unknown code fails fast and the customer doesn't
+    // end up with a sub but no discount. The atomic redeem (cap-check in
+    // WHERE) still runs after sub creation to take the slot.
+    let promoPreview: PromoCode | null = null;
+    if (dto.couponCode) {
+      promoPreview = await this.promoCodes.findByCode(dto.couponCode);
+      if (!promoPreview || promoPreview.state !== 'ACTIVE') {
+        throw new BadRequestException('coupon code is not redeemable');
+      }
+    }
 
     // For the scaffold we mark the subscription ACTIVE immediately. In
     // production Stripe Checkout returns a session URL; we redirect, then
@@ -142,11 +171,107 @@ export class BillingController {
        FROM inserted i JOIN plans p ON p.id = i.plan_id`,
       tenantId, plan.id, now, periodEnd,
     );
+    const subscription = subRows[0] as { id: string } & Record<string, unknown>;
+
+    // Atomic redeem + apply the descriptor. Failures here are loud — the
+    // customer typed a code expecting the discount, so we'd rather throw
+    // and let them retry than silently move on.
+    let promoApplied: RedeemResult | null = null;
+    let promoEffect: Record<string, unknown> | null = null;
+    if (dto.couponCode) {
+      const userId = (req.user as { id: string } | undefined)?.id ?? null;
+      promoApplied = await this.promoCodes.redeem({
+        code: dto.couponCode,
+        tenantId,
+        redeemedBy: userId ?? tenantId,
+        metadata: { subscriptionId: subscription.id, planId: plan.id, planSlug: dto.planSlug },
+      });
+      promoEffect = await this.applyPromoEffect(tenantId, subscription.id, promoApplied);
+    }
+
     return {
-      subscription: subRows[0],
+      subscription,
       checkoutUrl: null,
+      promo: promoApplied
+        ? { code: promoApplied.promo.code, kind: promoApplied.promo.kind, value: promoApplied.promo.value, effect: promoEffect }
+        : null,
       note: 'Stripe Checkout integration is wired in production. Local dev marks ACTIVE immediately.',
     };
+  }
+
+  // Translate a redeemed promo into its concrete billing side-effect.
+  // Kept on the controller (rather than promo-codes) because each tier
+  // touches billing-side tables (credits, subscription period) that the
+  // promo module shouldn't know about.
+  private async applyPromoEffect(
+    tenantId: string,
+    subscriptionId: string,
+    result: RedeemResult,
+  ): Promise<Record<string, unknown>> {
+    const { promo } = result;
+    try {
+      switch (promo.kind) {
+        case 'TRIAL_EXTEND_DAYS': {
+          const days = Math.max(1, Math.floor(promo.value));
+          await this.prisma.$executeRawUnsafe(
+            `UPDATE subscriptions
+                SET current_period_end = current_period_end + ($2 || ' days')::interval,
+                    updated_at = now()
+              WHERE id = $1::uuid`,
+            subscriptionId,
+            days,
+          );
+          return { kind: 'TRIAL_EXTEND_DAYS', extendedByDays: days };
+        }
+        case 'CREDIT': {
+          // value is in micros-USD; store the credit so the next invoice
+          // run picks it up.
+          await this.prisma.$executeRawUnsafe(
+            `INSERT INTO billing_credits
+               (tenant_id, amount_micros_usd, reason, reference_id, issued_at, expires_at)
+             VALUES ($1::uuid, $2, $3, $4, now(), now() + interval '1 year')`,
+            tenantId,
+            promo.value,
+            `promo:${promo.code}`,
+            result.redemption.id,
+          );
+          return { kind: 'CREDIT', amountMicrosUsd: promo.value };
+        }
+        case 'AMOUNT_OFF': {
+          // Treat fixed amount-off as a one-time credit pinned to the
+          // subscription; the invoice generator applies credits before
+          // charging the card.
+          await this.prisma.$executeRawUnsafe(
+            `INSERT INTO billing_credits
+               (tenant_id, amount_micros_usd, reason, reference_id, issued_at, expires_at)
+             VALUES ($1::uuid, $2, $3, $4, now(), now() + interval '90 days')`,
+            tenantId,
+            promo.value,
+            `promo:${promo.code}:amount_off`,
+            result.redemption.id,
+          );
+          return { kind: 'AMOUNT_OFF', amountMicrosUsd: promo.value };
+        }
+        case 'PERCENT_OFF':
+        case 'PLAN_LOCK':
+          // PERCENT_OFF / PLAN_LOCK are interpreted by the invoice
+          // generator (which reads promo_redemptions when computing the
+          // next charge). Nothing to mutate here; record the effect for
+          // the response.
+          return { kind: promo.kind, value: promo.value, pendingInvoiceApply: true };
+        default:
+          return { kind: 'UNKNOWN' };
+      }
+    } catch (err) {
+      // If the side-effect SQL fails, the redemption is already counted;
+      // log so ops can issue a manual credit. Don't fail the subscribe
+      // call — the customer has both the sub and a redemption row, the
+      // discount can be reconciled out-of-band.
+      this.log.warn(
+        `promo effect apply failed for ${promo.code}/${subscriptionId}: ${(err as Error).message}`,
+      );
+      return { kind: promo.kind, error: 'apply_failed_logged_for_ops' };
+    }
   }
 
   @Post('credits')

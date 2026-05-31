@@ -81,6 +81,33 @@ export class EmailReputationService {
     return rows[0];
   }
 
+  // Worst-case IP status across a tenant's sending pool. Used by
+  // warmup-ramp.advance() as a precondition: if any tenant IP is
+  // BLACKLISTED or SUSPENDED, freezing the ramp is more useful than
+  // letting it ramp into a worse hole. Returns null when the tenant
+  // owns no IPs (shared-pool customers; the shared-pool IPs are
+  // tenant_id=NULL).
+  async tenantWorstStatus(tenantId: string): Promise<IpStatus | null> {
+    const rows = await this.prisma.$queryRawUnsafe<{ status: IpStatus }[]>(
+      `SELECT status FROM email_sending_ips WHERE tenant_id = $1`,
+      tenantId,
+    );
+    if (rows.length === 0) return null;
+    // Priority: BLACKLISTED > SUSPENDED > anything else healthy.
+    const priority: Record<IpStatus, number> = {
+      BLACKLISTED: 4,
+      SUSPENDED: 3,
+      RETIRED: 2,
+      WARMUP: 1,
+      ACTIVE: 0,
+    };
+    let worst: IpStatus = rows[0].status;
+    for (const r of rows) {
+      if (priority[r.status] > priority[worst]) worst = r.status;
+    }
+    return worst;
+  }
+
   // ---------- DNSBL providers ----------------------------------------------
 
   listProviders() {

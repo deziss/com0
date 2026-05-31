@@ -44,6 +44,8 @@ import {
 } from '../csat-feedback/csat-feedback.service.js';
 import { InboxSnoozeService } from '../inbox-snooze/inbox-snooze.service.js';
 import { OutOfOfficeService } from '../out-of-office/out-of-office.service.js';
+import { ConsentService } from '../consent/consent.service.js';
+import { SuppressionService } from '../suppression/suppression.service.js';
 
 class ObservedInboundDto {
   @IsUUID() tenantId!: string;
@@ -67,6 +69,8 @@ export class InboundObserverController {
     private readonly csat: CsatFeedbackService,
     private readonly snooze: InboxSnoozeService,
     private readonly ooo: OutOfOfficeService,
+    private readonly consent: ConsentService,
+    private readonly suppression: SuppressionService,
   ) {}
 
   @Post('observed')
@@ -174,6 +178,30 @@ export class InboundObserverController {
       } else {
         outcomes.ooo = { shouldRespond: false };
       }
+    }
+
+    // 6. STOP / UNSUBSCRIBE keyword detection — revoke consent + suppress.
+    const STOP_KEYWORDS = /^(stop|unsubscribe|opt[\s-]?out|cancel|end|quit|remove)\b/i;
+    if (dto.body && STOP_KEYWORDS.test(dto.body.trim())) {
+      const suppressed = await this.suppression
+        .add(dto.tenantId, dto.projectId, {
+          channel: dto.channel,
+          identifier: dto.fromIdentifier,
+          reason: 'INBOUND_STOP',
+          source: 'inbound-keyword',
+        })
+        .catch(() => undefined);
+      let revoked: unknown = undefined;
+      if (dto.contactId) {
+        revoked = await this.consent
+          .revokeAll(dto.projectId, dto.contactId, 'INBOUND_STOP')
+          .catch(() => undefined);
+      }
+      outcomes.stopKeyword = {
+        matched: true,
+        suppressed: Boolean(suppressed),
+        consentRevoked: revoked ?? null,
+      };
     }
 
     return { observed: true, outcomes };

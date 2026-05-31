@@ -22,6 +22,7 @@ import {
 } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { EmailReputationService } from '../email-reputation/email-reputation.service.js';
 
 export type RampKind = 'EMAIL_IP' | 'EMAIL_DOMAIN' | 'SMS_SHORTCODE' | 'WHATSAPP_TIER';
 export type RampState = 'SCHEDULED' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'FAILED';
@@ -61,7 +62,10 @@ const SPAM_PCT_PAUSE = 0.003;         // 0.3%
 
 @Injectable()
 export class WarmupRampService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reputation: EmailReputationService,
+  ) {}
 
   // ---------- Create ------------------------------------------------------
 
@@ -206,6 +210,8 @@ export class WarmupRampService {
   async advance(input: { rampId: string }): Promise<{ newState: RampState; newDay: number }> {
     type Row = {
       id: string;
+      tenant_id: string;
+      kind: RampKind;
       state: RampState;
       current_day: number;
       schedule: ScheduleStep[];
@@ -214,7 +220,7 @@ export class WarmupRampService {
       last_advanced_on: Date | null;
     };
     const [row] = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT id, state, current_day, schedule, stable_days_required,
+      `SELECT id, tenant_id, kind, state, current_day, schedule, stable_days_required,
               stable_days_so_far, last_advanced_on
        FROM warmup_ramps WHERE id = $1::uuid FOR UPDATE`,
       input.rampId,
@@ -222,6 +228,28 @@ export class WarmupRampService {
     if (!row) throw new NotFoundException('ramp not found');
     if (row.state === 'COMPLETED' || row.state === 'FAILED') {
       return { newState: row.state, newDay: row.current_day };
+    }
+    // Reputation precondition (email ramps only). If the tenant's IP pool
+    // has any BLACKLISTED or SUSPENDED address, freezing the ramp is more
+    // useful than continuing to climb the curve — the next-tier volume
+    // would only deepen the reputation hole. Best-effort: a reputation
+    // service hiccup must not block the daily advance.
+    if (row.kind === 'EMAIL_IP' || row.kind === 'EMAIL_DOMAIN') {
+      const worst = await this.reputation
+        .tenantWorstStatus(row.tenant_id)
+        .catch(() => null);
+      if (worst === 'BLACKLISTED' || worst === 'SUSPENDED') {
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE warmup_ramps
+           SET state = 'PAUSED',
+               pause_reason = $2,
+               updated_at = now()
+           WHERE id = $1::uuid`,
+          input.rampId,
+          `email reputation ${worst.toLowerCase()} — ramp frozen until pool recovers`,
+        );
+        return { newState: 'PAUSED', newDay: row.current_day };
+      }
     }
     // Check yesterday's quality for auto-pause.
     type YesterdayRow = { sends_attempted: number; bounces: number; spam_reports: number };

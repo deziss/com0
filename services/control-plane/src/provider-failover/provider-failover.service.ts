@@ -168,6 +168,59 @@ export class ProviderFailoverService {
     );
   }
 
+  // ── Cross-project force-open (outage propagation) ─────────────────────────
+  //
+  // Used by the carrier-outages module: when a provider-wide outage is
+  // declared, we trip every project's circuit for that (provider, channel)
+  // so dispatchers skip the bad upstream and fail over to the next slot
+  // in each tenant's routing chain. Projects that have never used the
+  // provider have no row here — that's fine, they're not currently routed
+  // there. When they first try to send during the outage they'll hit
+  // recordFailure() and open their own breaker.
+
+  async forceOpenAcrossProjects(provider: string, channel: string, reason: string): Promise<number> {
+    const n = await this.prisma.$executeRawUnsafe(
+      `UPDATE provider_circuit_breakers
+          SET state          = 'OPEN',
+              opened_at      = COALESCE(opened_at, now()),
+              next_probe_at  = now() + interval '300 seconds',
+              last_failure_at = now(),
+              updated_at     = now()
+        WHERE provider = $1 AND channel = $2
+          AND state <> 'OPEN'`,
+      provider, channel,
+    );
+    // Switch log: stamp a single project-agnostic NULL-projectId row so
+    // the audit dashboard shows the outage-triggered trip alongside
+    // organic failover events. Recorded once per (provider, channel)
+    // tuple, not per project, to avoid log spam during a big outage.
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO provider_switch_events
+         (project_id, channel, from_provider, to_provider, reason)
+       VALUES (NULL, $1, $2, $2, $3)`,
+      channel, provider, `outage:${reason.slice(0, 200)}`,
+    ).catch(() => undefined);
+    return Number(n) || 0;
+  }
+
+  async forceCloseAcrossProjects(provider: string, channel: string): Promise<number> {
+    const n = await this.prisma.$executeRawUnsafe(
+      `UPDATE provider_circuit_breakers
+          SET state         = 'HALF_OPEN',
+              next_probe_at = now(),
+              updated_at    = now()
+        WHERE provider = $1 AND channel = $2
+          AND state = 'OPEN'`,
+      provider, channel,
+    );
+    // Go to HALF_OPEN, not CLOSED. The next successful send through each
+    // project's dispatcher flips it the rest of the way (recordSuccess
+    // already handles that transition). This preserves "trust but verify"
+    // when the outage notice is lifted before the provider is actually
+    // healthy.
+    return Number(n) || 0;
+  }
+
   // ── Switch events ─────────────────────────────────────────────────────────
 
   async logSwitch(projectId: string, input: {

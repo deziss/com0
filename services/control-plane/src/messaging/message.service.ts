@@ -18,6 +18,19 @@ import {
 } from '../channel-quota/channel-quota.service.js';
 import { WarmupRampService } from '../warmup-ramp/warmup-ramp.service.js';
 import { EngagementScoreService } from '../engagement-score/engagement-score.service.js';
+import { SuppressionService } from '../suppression/suppression.service.js';
+import { DncRegistryService } from '../dnc-registry/dnc-registry.service.js';
+import {
+  QuietHoursService,
+  type Channel as QuietHoursChannel,
+} from '../quiet-hours/quiet-hours.service.js';
+import { EmailScorerService } from '../email-scorer/email-scorer.service.js';
+import {
+  SendTimeService,
+  type BestTime,
+} from '../send-time/send-time.service.js';
+import { AbuseScannerService } from '../abuse/abuse-scanner.service.js';
+import { PreferencesService } from '../preferences/preferences.service.js';
 
 export interface SendMessageInput {
   tenantId: string;
@@ -47,12 +60,20 @@ export class MessageService {
     private readonly quota: ChannelQuotaService,
     private readonly warmup: WarmupRampService,
     private readonly engagement: EngagementScoreService,
+    private readonly suppression: SuppressionService,
+    private readonly dnc: DncRegistryService,
+    private readonly quietHours: QuietHoursService,
+    private readonly emailScorer: EmailScorerService,
+    private readonly sendTime: SendTimeService,
+    private readonly abuse: AbuseScannerService,
+    private readonly preferences: PreferencesService,
   ) {}
 
   async enqueue(input: SendMessageInput): Promise<Message> {
-    const status = input.scheduledFor && input.scheduledFor > new Date()
-      ? 'SCHEDULED'
-      : 'QUEUED';
+    let status: 'SCHEDULED' | 'QUEUED' =
+      input.scheduledFor && input.scheduledFor > new Date()
+        ? 'SCHEDULED'
+        : 'QUEUED';
 
     // Render template synchronously — any rendering error surfaces to the caller
     // before the message is written, keeping the outbox clean.
@@ -77,11 +98,24 @@ export class MessageService {
     // ---------- Safety + capacity gates (run BEFORE any DB writes) ----------
     //
     // Order matters:
-    //   1. geo-fence   — refuse sanctions / DPA-locked recipients up front
-    //   2. dlp-scanner — strip / refuse secrets BEFORE persistence
-    //   3. brand-safety — refuse / flag policy violations
-    //   4. warmup-ramp — soft cap on new sender IPs / domains
-    //   5. channel-quota — hard tenant/project capacity reservation
+    //   0.  engagement   — refuse sends to DEAD-bucketed contacts
+    //   0b. suppression  — refuse explicitly suppressed identifiers
+    //   0c. preferences  — refuse when contact has opted out of channel
+    //   1.  geo-fence    — refuse sanctions / DPA-locked recipients up front
+    //   1b. dnc-registry — refuse statutorily-listed numbers (SMS / voice)
+    //   2.  dlp-scanner  — strip / refuse secrets BEFORE persistence
+    //   2b. abuse-scanner — refuse phish/scam/airdrop sender abuse
+    //   3.  brand-safety — refuse / flag policy violations
+    //   3b. quiet-hours  — defer / block sends outside permitted local window
+    //   3c. email-scorer — pre-flight spam/quality score on rendered email
+    //   3d. send-time    — optimal-hour scheduling when caller didn't pin one
+    //   4.  warmup-ramp  — soft cap on new sender IPs / domains
+    //   5.  channel-quota — hard tenant/project capacity reservation
+    //
+    // The compliance refusals (suppression / DNC / quiet-hours-BLOCK) run
+    // before content gates because they're cheap fast-paths and short-
+    // circuit irreversibly. Quiet-hours runs AFTER content gates so we
+    // don't defer a message that would've been blocked anyway.
     //
     // Capacity reservation is intentionally LAST so safety failures don't
     // burn quota. The reservation is released on transactional failure.
@@ -108,6 +142,44 @@ export class MessageService {
       }
     }
 
+    // 0b. Suppression list — explicit per-(tenant, project, channel) deny
+    // list. Populated by bounce/complaint webhooks, user opt-outs from
+    // the preference center, and operator uploads. A hit here is a hard
+    // refuse: the recipient explicitly does not want this channel.
+    const suppressed = await this.suppression
+      .isSuppressed(input.tenantId, input.projectId, input.channel, input.to)
+      .catch((e) => {
+        this.log.warn(`suppression check skipped: ${e?.message}`);
+        return false;
+      });
+    if (suppressed) {
+      throw new ForbiddenException(
+        `suppressed: recipient ${input.to} is on the ${input.channel} suppression list`,
+      );
+    }
+    gateMetadata.suppression = { checked: true };
+
+    // 0c. Preferences — affirmative opt-in check per (contact, channel).
+    // Absent row defaults to opted-in (operators set default-allow); a
+    // row with opted_in=false from the recipient's preference-center
+    // page or a bulkOptOut() webhook is a hard refuse. Skipped when
+    // there's no contactId (e.g. transactional sends to ad-hoc
+    // addresses without a contact link).
+    if (input.contactId) {
+      const optedIn = await this.preferences
+        .isOptedIn(input.tenantId, input.projectId, input.contactId, input.channel)
+        .catch((e) => {
+          this.log.warn(`preferences check skipped: ${e?.message}`);
+          return true; // fail-open on infra error; suppression + DNC still gate
+        });
+      if (!optedIn) {
+        throw new ForbiddenException(
+          `preferences: contact opted out of ${input.channel}`,
+        );
+      }
+      gateMetadata.preferences = { optedIn: true };
+    }
+
     // 1. Geo-fence
     const recipientCountry = countryFromIdentifier(input.channel, input.to);
     const senderCountry = input.from ? countryFromIdentifier(input.channel, input.from) : undefined;
@@ -129,6 +201,40 @@ export class MessageService {
         );
       }
       if (fence) gateMetadata.geoFence = { decision: fence.decision, fenceId: fence.fenceId };
+    }
+
+    // 1b. DNC registry — federal/state/wireless lists synced from TCR,
+    // FTC, India DND, etc. Only applies to channels that route over the
+    // PSTN (SMS / voice / RCS); email + push + WhatsApp are not subject
+    // to DNC lists. Registry default_action is honored; tenant overrides
+    // already encoded by the service. BLOCK is fatal; WARN is recorded
+    // in gateMetadata for the audit log but the send proceeds.
+    if (channelHitsPstn(input.channel) && /^\+\d{6,}$/.test(input.to)) {
+      const dncResult = await this.dnc
+        .checkNumber({
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          phoneNumber: input.to,
+          channel: input.channel,
+        })
+        .catch((e) => {
+          this.log.warn(`dnc-registry check skipped: ${e?.message}`);
+          return null;
+        });
+      if (dncResult) {
+        if (dncResult.blocked) {
+          throw new ForbiddenException(
+            `dnc-registry BLOCK (${dncResult.registryCode ?? 'unknown'}): ` +
+              `recipient is on the DNC list`,
+          );
+        }
+        if (dncResult.registryId) {
+          gateMetadata.dnc = {
+            action: dncResult.action,
+            registryCode: dncResult.registryCode,
+          };
+        }
+      }
     }
 
     // 2. DLP
@@ -158,6 +264,47 @@ export class MessageService {
       }
     }
 
+    // 2b. Abuse scanner — sender-side phish/scam detection. Catches
+    // tenants accidentally (or intentionally) shipping lottery-winner /
+    // crypto-airdrop / tax-spoof / credential-phish content. Separate
+    // from brand-safety: brand-safety scopes to policy categories
+    // (adult, firearms, gambling); abuse scopes to fraud/criminal
+    // shapes. BLOCK is fatal; FLAG records on metadata for the
+    // dashboard's abuse-review queue.
+    if (bodyText) {
+      const subjectText = extractSubject(rendered);
+      const decision = await this.abuse
+        .scan({
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          channel: input.channel,
+          senderIdentifier: input.from,
+          body: bodyText,
+          subject: subjectText,
+          // LLM second-pass is expensive (~300ms); leave to the abuse
+          // service's own threshold logic — it only fires when regex
+          // hits indicate MEDIUM+ severity.
+        })
+        .catch((e) => {
+          this.log.warn(`abuse scan skipped: ${e?.message}`);
+          return null;
+        });
+      if (decision) {
+        if (decision.verdict === 'BLOCK') {
+          throw new ForbiddenException(
+            `abuse-scanner BLOCK: ${decision.hits
+              .slice(0, 3)
+              .map((h) => h.ruleId)
+              .join(',')}`,
+          );
+        }
+        gateMetadata.abuse = {
+          verdict: decision.verdict,
+          hitCount: decision.hits.length,
+        };
+      }
+    }
+
     // 3. Brand safety
     if (bodyText) {
       const verdict = await this.brandSafety
@@ -176,6 +323,124 @@ export class MessageService {
           decision: verdict.decision,
           matchedCount: verdict.matched.length,
         };
+      }
+    }
+
+    // 3b. Quiet hours — TCPA / TRAI DND / PECR / generic-day windows.
+    // The service returns ALLOW / DEFER / BLOCK based on recipient
+    // local time. DEFER pushes the message forward to the next allowed
+    // hour; BLOCK is a hard refuse (used for no-bypass rules like
+    // India DND on promotional SMS). EMAIL and PUSH are bypassed by
+    // the service itself.
+    const qhChannel = mapToQuietHoursChannel(input.channel);
+    if (qhChannel) {
+      const qh = await this.quietHours
+        .decide({
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          channel: qhChannel,
+          recipientIdentifier: input.to,
+          contactId: input.contactId,
+        })
+        .catch((e) => {
+          this.log.warn(`quiet-hours decide skipped: ${e?.message}`);
+          return null;
+        });
+      if (qh) {
+        if (qh.action === 'BLOCK') {
+          throw new ForbiddenException(`quiet-hours BLOCK (${qh.ruleKey}): ${qh.reason}`);
+        }
+        if (qh.action === 'DEFER' && qh.scheduledFor) {
+          // Push the message forward. Persist as SCHEDULED so the
+          // scheduler picks it up at the right local hour. Caller-
+          // supplied scheduledFor wins only if it's later than the
+          // quiet-hours deferral target (caller explicitly wanted a
+          // later send).
+          const deferUntil = new Date(qh.scheduledFor);
+          if (!input.scheduledFor || input.scheduledFor < deferUntil) {
+            input.scheduledFor = deferUntil;
+            status = 'SCHEDULED';
+          }
+          gateMetadata.quietHours = {
+            action: 'DEFER',
+            ruleKey: qh.ruleKey,
+            scheduledFor: qh.scheduledFor,
+          };
+        } else {
+          gateMetadata.quietHours = { action: qh.action, ruleKey: qh.ruleKey };
+        }
+      }
+    }
+
+    // 3c. Email scorer — heuristic spam/quality grade on the rendered
+    // email (subject + html + text). Cheap (~1 ms, pure function). Grade
+    // F is fatal: subject empty, suspended TLD links, or stacked spam
+    // phrases that virtually guarantee deferral by major MTAs. Grades
+    // A–D stamp on metadataJson.gates.emailScorer for analytics — the
+    // operator can see grade trends in the dashboard.
+    if (input.channel.toUpperCase() === 'EMAIL' && rendered) {
+      const scored = scoreEmail(this.emailScorer, rendered);
+      if (scored) {
+        if (scored.grade === 'F') {
+          throw new ForbiddenException(
+            `email-scorer F (${scored.score}): ` +
+              scored.findings
+                .filter((f) => f.severity === 'ERROR')
+                .slice(0, 3)
+                .map((f) => f.id)
+                .join(','),
+          );
+        }
+        gateMetadata.emailScorer = {
+          grade: scored.grade,
+          score: scored.score,
+          errorCount: scored.findings.filter((f) => f.severity === 'ERROR').length,
+        };
+      }
+    }
+
+    // 3d. Send-time optimization — when the caller didn't pin a
+    // scheduledFor AND we haven't already deferred (quiet-hours could
+    // have set status='SCHEDULED' above), ask SendTimeService for the
+    // recipient's best engagement hour. If recommendedAt is non-null +
+    // within the next 24h, defer to it. Best-effort: a cold contact
+    // (insufficient history) returns recommendedAt=null and we ALLOW
+    // immediate send.
+    if (
+      status !== 'SCHEDULED' &&
+      input.contactId &&
+      isSendTimeChannel(input.channel)
+    ) {
+      const recommendation = await this.sendTime
+        .recommend({
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          contactId: input.contactId,
+          channel: input.channel.toUpperCase() as BestTime['channel'],
+        })
+        .catch((e) => {
+          this.log.warn(`send-time recommend skipped: ${e?.message}`);
+          return null;
+        });
+      if (recommendation && recommendation.recommendedAt && !recommendation.cold) {
+        const target = new Date(recommendation.recommendedAt);
+        const windowMs = 24 * 60 * 60 * 1000;
+        if (target.getTime() > Date.now() && target.getTime() - Date.now() < windowMs) {
+          input.scheduledFor = target;
+          status = 'SCHEDULED';
+          gateMetadata.sendTime = {
+            deferred: true,
+            scheduledFor: recommendation.recommendedAt,
+            bestHour: recommendation.bestHour,
+            engagement: recommendation.bestEngagement,
+          };
+        } else {
+          gateMetadata.sendTime = {
+            deferred: false,
+            bestHour: recommendation.bestHour,
+            engagement: recommendation.bestEngagement,
+          };
+        }
       }
     }
 
@@ -356,6 +621,61 @@ function extractBodyText(
     return JSON.stringify(body);
   }
   return '';
+}
+
+// Pull the subject line out of a rendered template blob, if present.
+// Used by the abuse scanner so subject-only phish patterns still trip.
+function extractSubject(rendered: Record<string, unknown> | null): string | undefined {
+  if (!rendered) return undefined;
+  const s = rendered.subject;
+  return typeof s === 'string' && s.trim() ? s : undefined;
+}
+
+// Extract (subject, bodyHtml, bodyText) from the template-rendered blob
+// and run it through EmailScorerService. Returns null when there's
+// nothing to score (template render produced no surfaces).
+function scoreEmail(
+  scorer: EmailScorerService,
+  rendered: Record<string, unknown>,
+): ReturnType<EmailScorerService['score']> | null {
+  const subject = typeof rendered.subject === 'string' ? rendered.subject : '';
+  const bodyHtml = typeof rendered.html === 'string' ? rendered.html : null;
+  const bodyText =
+    typeof rendered.text === 'string'
+      ? rendered.text
+      : typeof rendered.body === 'string'
+        ? rendered.body
+        : null;
+  if (!subject && !bodyHtml && !bodyText) return null;
+  return scorer.score({ subject, bodyHtml, bodyText });
+}
+
+// Channels send-time supports. Voice + RCS + social are excluded —
+// engagement signal there isn't well-formed for hour-of-day optimization.
+function isSendTimeChannel(channel: string): boolean {
+  const c = channel.toUpperCase();
+  return c === 'EMAIL' || c === 'SMS' || c === 'WHATSAPP' || c === 'PUSH';
+}
+
+// True for channels that route over the PSTN and are subject to DNC
+// list checks. WhatsApp and RCS technically share underlying numbers
+// but DNC laws target voice + SMS specifically — keep the check
+// narrow to avoid false-positive refuses on conversational channels.
+function channelHitsPstn(channel: string): boolean {
+  const c = channel.toUpperCase();
+  return c === 'SMS' || c === 'VOICE';
+}
+
+// Map our channel enum to quiet-hours' narrower set. Returns null for
+// channels the quiet-hours service rules don't cover (currently social
+// DMs); the service itself short-circuits EMAIL / PUSH internally.
+function mapToQuietHoursChannel(channel: string): QuietHoursChannel | null {
+  const c = channel.toUpperCase();
+  if (c === 'EMAIL' || c === 'SMS' || c === 'WHATSAPP' ||
+      c === 'PUSH' || c === 'VOICE' || c === 'RCS') {
+    return c as QuietHoursChannel;
+  }
+  return null;
 }
 
 // Map our channel enum to channel-quota's narrower set. Returns null for

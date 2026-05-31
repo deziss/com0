@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service.js';
+import { ContactDedupService } from '../contact-dedup/contact-dedup.service.js';
 
 export interface UpsertContactInput {
   externalId?: string;
@@ -47,9 +48,12 @@ interface ContactRow {
 
 @Injectable()
 export class ContactService {
+  private readonly log = new Logger(ContactService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly customFields: CustomFieldsService,
+    private readonly dedup: ContactDedupService,
   ) {}
 
   @Audit('contact.upsert', { resourceType: 'Contact' })
@@ -142,6 +146,10 @@ export class ContactService {
         input.consent?.push ?? null,
         input.consent?.voice ?? null,
       );
+      // Post-write dedup scan: an UPDATE can introduce a new email or
+      // phone that collides with another contact. Best-effort fanout —
+      // any failure here must not roll back the upsert.
+      this.fanoutDedup(tenantId, row.id);
       return row;
     }
 
@@ -169,7 +177,23 @@ export class ContactService {
       input.consent?.push ?? null,
       input.consent?.voice ?? null,
     );
+    // Newly-inserted contact: scan for email/phone collisions. Hits land
+    // in contact_merge_candidates for the merge-review queue; no auto-
+    // merge — operators (or future auto-merge rules) decide.
+    this.fanoutDedup(tenantId, row.id);
     return row;
+  }
+
+  // Fire-and-forget dedup scan against a single contact. Returns void
+  // and never throws into the caller.
+  private fanoutDedup(tenantId: string, contactId: string): void {
+    this.dedup
+      .findCandidatesForContact(tenantId, contactId)
+      .catch((err: unknown) =>
+        this.log.warn(
+          `dedup fanout skipped for ${contactId}: ${(err as Error)?.message ?? err}`,
+        ),
+      );
   }
 
   async list(

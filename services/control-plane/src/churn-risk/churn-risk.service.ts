@@ -17,6 +17,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
+import { EngagementScoreService } from '../engagement-score/engagement-score.service.js';
 
 export type ChurnBucket = 'HEALTHY' | 'WATCH' | 'AT_RISK' | 'CRITICAL';
 
@@ -47,6 +48,8 @@ interface TenantStats {
   channelBreadth: number;            // distinct channels used
   daysSinceLastLogin: number;
   contractMonthsRemaining: number | null;
+  contactsDeadPercent?: number;
+  contactsDriftingPercent?: number;
 }
 
 const SIGNALS: SignalDef[] = [
@@ -123,7 +126,10 @@ const SIGNALS: SignalDef[] = [
 
 @Injectable()
 export class ChurnRiskService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly engagement: EngagementScoreService,
+  ) {}
 
   // ---------- Worker tick -------------------------------------------------
 
@@ -323,6 +329,19 @@ export class ChurnRiskService {
       ? Math.floor((now.getTime() - lastLogin.lastLoginAt.getTime()) / day)
       : 999;
 
+    // Best-effort engagement rollup. Failure to read engagement doesn't
+    // block churn scoring — the stats just lack the engagement axis.
+    let contactsDeadPercent = 0;
+    let contactsDriftingPercent = 0;
+    try {
+      const dist = await this.engagement.bucketDistribution(tenantId);
+      const total = Object.values(dist).reduce((s: number, n) => s + Number(n), 0) || 1;
+      contactsDeadPercent = Number(dist.DEAD ?? 0) / total;
+      contactsDriftingPercent = Number(dist.DRIFTING ?? 0) / total;
+    } catch {
+      // engagement service hiccup — leave defaults
+    }
+
     // Support tickets, sentiment, billing failures, API error rate are
     // synthesized placeholders here — the production scorer joins the
     // support-desk, billing, and ingress-log subsystems. Producing zeros
@@ -337,6 +356,8 @@ export class ChurnRiskService {
       channelBreadth,
       daysSinceLastLogin,
       contractMonthsRemaining: null,
+      contactsDeadPercent,
+      contactsDriftingPercent,
     };
   }
 }

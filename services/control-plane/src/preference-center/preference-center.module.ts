@@ -4,8 +4,10 @@ import {
   PreferenceCenterController,
   PreferenceCenterPublicController,
 } from './preference-center.controller.js';
+import { ConsentModule } from '../consent/consent.module.js';
 
 @Module({
+  imports: [ConsentModule],
   controllers: [PreferenceCenterController, PreferenceCenterPublicController],
   providers: [PreferenceCenterService],
   exports: [PreferenceCenterService],

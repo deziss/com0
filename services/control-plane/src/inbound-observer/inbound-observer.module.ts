@@ -5,6 +5,8 @@ import { JourneyTimelineModule } from '../journey-timeline/journey-timeline.modu
 import { CsatFeedbackModule } from '../csat-feedback/csat-feedback.module.js';
 import { InboxSnoozeModule } from '../inbox-snooze/inbox-snooze.module.js';
 import { OutOfOfficeModule } from '../out-of-office/out-of-office.module.js';
+import { ConsentModule } from '../consent/consent.module.js';
+import { SuppressionModule } from '../suppression/suppression.module.js';
 
 @Module({
   imports: [
@@ -13,6 +15,8 @@ import { OutOfOfficeModule } from '../out-of-office/out-of-office.module.js';
     CsatFeedbackModule,
     InboxSnoozeModule,
     OutOfOfficeModule,
+    ConsentModule,
+    SuppressionModule,
   ],
   controllers: [InboundObserverController],
 })

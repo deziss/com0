@@ -30,6 +30,7 @@ import {
 } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { ConsentService } from '../consent/consent.service.js';
 
 export interface PreferenceCenterConfig {
   id: string;
@@ -59,7 +60,10 @@ const SIGNING_KEY = () =>
 
 @Injectable()
 export class PreferenceCenterService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly consent: ConsentService,
+  ) {}
 
   // ---------- Config CRUD -------------------------------------------------
 
@@ -205,6 +209,7 @@ export class PreferenceCenterService {
   async unsubscribeAll(input: {
     tenantId: string;
     contactId: string;
+    projectId?: string;
     ipAddress?: string;
     userAgent?: string;
   }): Promise<void> {
@@ -217,6 +222,11 @@ export class PreferenceCenterService {
       status: 'HARD_UNSUBSCRIBE',
       source: 'preference_center',
     });
+    if (input.projectId) {
+      await this.consent
+        .revokeAll(input.projectId, input.contactId, 'PREFERENCE_CENTER_UNSUBSCRIBE')
+        .catch(() => undefined);
+    }
   }
 
   // Called by the suppression service before every dispatch.

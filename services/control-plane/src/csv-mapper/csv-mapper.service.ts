@@ -167,6 +167,15 @@ export class CsvMapperService {
     if (result === 0) throw new NotFoundException('csv mapping not found');
   }
 
+  // ---------- Validation --------------------------------------------------
+
+  // Public wrapper so other services (contact-imports, bulk send) can
+  // validate a caller-supplied map without going through create/update.
+  // Throws BadRequestException on first invalid mapping.
+  validate(targetType: TargetType, columnMap: Record<string, string>): void {
+    validateColumnMap(targetType, columnMap);
+  }
+
   // ---------- Inference ---------------------------------------------------
 
   // Given a list of CSV headers, suggest the best matching saved template

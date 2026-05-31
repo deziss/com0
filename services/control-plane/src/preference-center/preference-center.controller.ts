@@ -127,6 +127,7 @@ export class PreferenceCenterPublicController {
       ?? req.socket.remoteAddress;
     await this.prefs.unsubscribeAll({
       tenantId: claims.tenantId,
+      projectId: claims.projectId,
       contactId: claims.contactId,
       ipAddress: ip,
       userAgent: req.headers['user-agent'],

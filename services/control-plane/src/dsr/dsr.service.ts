@@ -14,6 +14,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { ConsentService } from '../consent/consent.service.js';
 
 type Kind = 'EXPORT' | 'DELETE' | 'RECTIFY' | 'RESTRICT' | 'OBJECT';
 type SubjectKind = 'EMAIL' | 'PHONE' | 'EXTERNAL_ID';
@@ -67,7 +68,10 @@ type RawDsrRow = {
 
 @Injectable()
 export class DsrService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly consent: ConsentService,
+  ) {}
 
   async create(input: DsrCreateInput): Promise<DsrRow> {
     const id = crypto.randomUUID();
@@ -224,6 +228,29 @@ export class DsrService {
       );
       counts.suppression = Number(supResult.count);
 
+      // Best-effort consent revocation: resolve contact ids matching the
+      // subject (pre-deletion lookup would be empty post-DELETE, so we run it
+      // here against the just-deleted ids via a CTE-less re-query is not
+      // possible; instead resolve by identifier in consent_grants directly).
+      try {
+        const projectId = input.projectId ?? input.tenantId;
+        const contactRows = await this.prisma.$queryRawUnsafe<{ contact_id: string }[]>(
+          `SELECT DISTINCT contact_id FROM consent_grants
+           WHERE tenant_id = $1::uuid
+             AND lower(identifier) = lower($2)
+             AND contact_id IS NOT NULL`,
+          input.tenantId,
+          input.subjectId,
+        ).catch(() => [] as { contact_id: string }[]);
+        for (const { contact_id } of contactRows) {
+          await this.consent
+            .revokeAll(projectId, contact_id, `DSR_${input.kind}`)
+            .catch(() => undefined);
+        }
+      } catch {
+        // best-effort; suppression-entries already cover operational deny
+      }
+
       return { counts };
     }
 
@@ -283,6 +310,22 @@ export class DsrService {
           // swallow — suppression is best-effort when project_id is null
         });
       }
+
+      // Best-effort consent revocation alongside suppression.
+      try {
+        const contactRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+          `SELECT id FROM contacts WHERE ${cWhere}`,
+          ...cParams,
+        ).catch(() => [] as { id: string }[]);
+        for (const { id } of contactRows) {
+          await this.consent
+            .revokeAll(projectId, id, `DSR_${input.kind}`)
+            .catch(() => undefined);
+        }
+      } catch {
+        // best-effort; suppression-entries already cover operational deny
+      }
+
       return { counts: { contacts: Number(result.count) } };
     }
 

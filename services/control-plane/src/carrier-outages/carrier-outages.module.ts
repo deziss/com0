@@ -5,8 +5,10 @@ import {
   CarrierOutagesPublicController,
   CarrierOutagesInternalController,
 } from './carrier-outages.controller.js';
+import { ProviderFailoverModule } from '../provider-failover/provider-failover.module.js';
 
 @Module({
+  imports: [ProviderFailoverModule],
   controllers: [
     CarrierOutagesAdminController,
     CarrierOutagesPublicController,

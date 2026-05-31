@@ -240,9 +240,9 @@ export class ContactDedupService {
          0.90 AS score,
          ARRAY['PHONE_EXACT'] AS conditions
        FROM contacts a
-       JOIN contacts b ON a.phone_number = b.phone_number
+       JOIN contacts b ON a.phone_e164 = b.phone_e164
          AND a.id != b.id AND b.deleted_at IS NULL
-       WHERE a.tenant_id = $1 AND a.deleted_at IS NULL AND a.phone_number IS NOT NULL
+       WHERE a.tenant_id = $1 AND a.deleted_at IS NULL AND a.phone_e164 IS NOT NULL
        LIMIT 500`,
       tenantId,
     );
@@ -261,5 +261,57 @@ export class ContactDedupService {
     }
 
     return { scanned: allPairs.length, candidates: inserted };
+  }
+
+  // Narrower scan: emit merge candidates only for pairs involving one
+  // specific contact. Called inline after ContactService.upsert as a
+  // best-effort fanout so a fresh duplicate is surfaced in the merge-
+  // review queue without waiting for the next tenant-wide runScan().
+  // Cost: two indexed point lookups; safe on the hot path.
+  async findCandidatesForContact(
+    tenantId: string,
+    contactId: string,
+  ): Promise<{ candidates: number }> {
+    const pairs = await this.prisma.$queryRawUnsafe<Row[]>(
+      `WITH target AS (
+         SELECT id, email, phone_e164 FROM contacts
+         WHERE id = $2 AND tenant_id = $1 AND deleted_at IS NULL
+       )
+       SELECT
+         LEAST(t.id, b.id)    AS id_a,
+         GREATEST(t.id, b.id) AS id_b,
+         CASE
+           WHEN LOWER(t.email) = LOWER(b.email) THEN 0.95
+           ELSE 0.90
+         END AS score,
+         CASE
+           WHEN LOWER(t.email) = LOWER(b.email) THEN ARRAY['EMAIL_EXACT']
+           ELSE ARRAY['PHONE_EXACT']
+         END AS conditions
+       FROM target t
+       JOIN contacts b
+         ON b.id != t.id
+         AND b.tenant_id = $1
+         AND b.deleted_at IS NULL
+         AND (
+           (t.email IS NOT NULL AND LOWER(t.email) = LOWER(b.email))
+           OR (t.phone_e164 IS NOT NULL AND t.phone_e164 = b.phone_e164)
+         )
+       LIMIT 50`,
+      tenantId,
+      contactId,
+    );
+    let inserted = 0;
+    for (const pair of pairs) {
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO contact_merge_candidates
+           (tenant_id, contact_id_a, contact_id_b, score, matched_conditions)
+         VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (contact_id_a, contact_id_b) DO NOTHING`,
+        tenantId, pair['id_a'], pair['id_b'], pair['score'], pair['conditions'],
+      );
+      inserted++;
+    }
+    return { candidates: inserted };
   }
 }

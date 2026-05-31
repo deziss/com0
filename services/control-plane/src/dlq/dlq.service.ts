@@ -221,6 +221,49 @@ export class DlqService {
       input.reason?.slice(0, 500) ?? null,
     );
   }
+
+  async recordFailure(input: {
+    tenantId: string;
+    projectId: string;
+    channel: string;
+    messageId: string;
+    idempotencyKey?: string | null;
+    failureReason: string;
+    providerErrorCode?: string;
+    providerErrorMsg?: string;
+    payloadJson?: unknown;
+  }): Promise<void> {
+    // Best-effort: a DLQ-side error must not break the failure path
+    // itself. The message is already marked FAILED in the messages table;
+    // a DLQ-row insert failure means operators can't retry it from the
+    // dashboard, but the recipient is still informed and stats are right.
+    try {
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO dlq_messages
+           (tenant_id, project_id, channel, message_id, idempotency_key,
+            failure_reason, attempts, provider_error_code, provider_error_msg,
+            payload_json, status, enqueued_at)
+         VALUES ($1::uuid, $2::uuid, $3, $4::uuid, $5,
+                 $6, 1, $7, $8, COALESCE($9::jsonb, '{}'::jsonb), 'PENDING', now())
+         ON CONFLICT (message_id) DO NOTHING`,
+        input.tenantId,
+        input.projectId,
+        input.channel,
+        input.messageId,
+        input.idempotencyKey ?? null,
+        input.failureReason,
+        input.providerErrorCode ?? null,
+        input.providerErrorMsg ?? null,
+        input.payloadJson ? JSON.stringify(input.payloadJson) : null,
+      );
+    } catch (err) {
+      // Schema may not have `ON CONFLICT (message_id)` index in dev; fall
+      // back to plain insert + ignore duplicate-key errors.
+      if (!/duplicate key|unique/i.test((err as Error).message ?? '')) {
+        throw err;
+      }
+    }
+  }
 }
 
 // ---------- Row mapper ---------------------------------------------------

@@ -1,9 +1,13 @@
 import {
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
+  forwardRef,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
+import { MessageService } from '../messaging/message.service.js';
 
 export type CampaignStatus =
   | 'DRAFT'
@@ -46,7 +50,13 @@ const ALLOWED_TRANSITIONS: Record<CampaignStatus, CampaignStatus[]> = {
 
 @Injectable()
 export class CampaignsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly log = new Logger(CampaignsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(forwardRef(() => MessageService))
+    private readonly messages: MessageService,
+  ) {}
 
   // ---------- CRUD ---------------------------------------------------------
 
@@ -190,6 +200,92 @@ export class CampaignsService {
     return { queued };
   }
 
+  // Drain PENDING campaign_messages for a campaign and ship them
+  // through MessageService.enqueue. The dispatcher's normal status
+  // updates flow back through updateMessageStatus() so campaign counters
+  // converge. Returns counts so the caller (campaign worker / manual
+  // launch endpoint) can decide whether to schedule another batch.
+  async launchPending(
+    campaignId: string,
+    tenantId: string,
+    batchSize = 100,
+  ): Promise<{ enqueued: number; failed: number; remaining: boolean }> {
+    type Row = {
+      contact_id: string;
+      channel: string;
+      project_id: string;
+      template_id: string | null;
+      email: string | null;
+      phone_e164: string | null;
+      whatsapp_e164: string | null;
+    };
+    // Pull PENDING campaign_messages with the campaign + contact data
+    // we need to call MessageService.enqueue in one shot.
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT cm.contact_id,
+              cm.channel,
+              c.project_id,
+              c.template_id,
+              ct.email,
+              ct.phone_e164,
+              ct.whatsapp_e164
+         FROM campaign_messages cm
+         JOIN campaigns c ON c.id = cm.campaign_id AND c.tenant_id = $2::uuid
+         JOIN contacts  ct ON ct.id = cm.contact_id AND ct.deleted_at IS NULL
+        WHERE cm.campaign_id = $1::uuid AND cm.status = 'PENDING'
+        ORDER BY cm.queued_at ASC
+        LIMIT $3
+        FOR UPDATE OF cm SKIP LOCKED`,
+      campaignId, tenantId, batchSize,
+    );
+    let enqueued = 0;
+    let failed = 0;
+    for (const r of rows) {
+      const to = resolveRecipient(r.channel, r);
+      if (!to) {
+        // Missing identifier for this channel — flip to FAILED so the
+        // campaign stats reflect it and a retry of the batch won't pick
+        // the same row up again.
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE campaign_messages
+              SET status = 'FAILED', sent_at = now()
+            WHERE campaign_id = $1::uuid AND contact_id = $2::uuid`,
+          campaignId, r.contact_id,
+        );
+        failed++;
+        continue;
+      }
+      try {
+        const msg = await this.messages.enqueue({
+          tenantId,
+          projectId: r.project_id,
+          channel: r.channel,
+          to,
+          contactId: r.contact_id,
+          templateId: r.template_id ?? undefined,
+          metadata: { campaignId },
+        });
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE campaign_messages
+              SET status = 'SENDING', message_id = $3::uuid, sent_at = now()
+            WHERE campaign_id = $1::uuid AND contact_id = $2::uuid`,
+          campaignId, r.contact_id, msg.id,
+        );
+        enqueued++;
+      } catch (err) {
+        this.log.warn(`launchPending enqueue ${r.contact_id}: ${(err as Error).message}`);
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE campaign_messages
+              SET status = 'FAILED', sent_at = now()
+            WHERE campaign_id = $1::uuid AND contact_id = $2::uuid`,
+          campaignId, r.contact_id,
+        );
+        failed++;
+      }
+    }
+    return { enqueued, failed, remaining: rows.length === batchSize };
+  }
+
   async updateMessageStatus(campaignId: string, contactId: string, status: string, messageId?: string) {
     const col = {
       SENT: 'messages_sent', DELIVERED: 'messages_delivered',
@@ -228,4 +324,18 @@ export class CampaignsService {
       delta, campaignId,
     );
   }
+}
+
+// Channel → contact-identifier column. Email and SMS are obvious; WhatsApp
+// prefers whatsapp_e164 but falls back to phone_e164 since Meta accepts
+// the same number for both surfaces.
+function resolveRecipient(
+  channel: string,
+  row: { email: string | null; phone_e164: string | null; whatsapp_e164: string | null },
+): string | null {
+  const c = channel.toUpperCase();
+  if (c === 'EMAIL') return row.email;
+  if (c === 'SMS' || c === 'VOICE' || c === 'RCS') return row.phone_e164;
+  if (c === 'WHATSAPP') return row.whatsapp_e164 ?? row.phone_e164;
+  return null;
 }

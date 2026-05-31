@@ -3,7 +3,13 @@ import {
   UseGuards, HttpCode, HttpStatus,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { IsString, IsOptional, IsInt, IsObject, Min } from 'class-validator';
+import {
+  IsArray,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import { ContactImportsService } from './contact-imports.service.js';
 
 class CreateImportJobDto {
@@ -14,6 +20,17 @@ class CreateImportJobDto {
   @IsOptional() @IsObject() optionsJson?: Record<string, any>;
   @IsString() createdBy!: string;
   @IsString() tenantId!: string;
+}
+
+class SuggestMappingDto {
+  @IsString() tenantId!: string;
+  @IsArray() @IsString({ each: true }) headers!: string[];
+}
+
+class PreviewImportDto {
+  @IsString() tenantId!: string;
+  @IsObject() columnMap!: Record<string, string>;
+  @IsArray() rows!: Record<string, string>[];
 }
 
 @UseGuards(AuthGuard('jwt'))
@@ -47,6 +64,26 @@ export class ContactImportsController {
   @Post()
   create(@Param('projectId') projectId: string, @Body() body: CreateImportJobDto) {
     return this.svc.createJob(projectId, body.tenantId, body.createdBy, body);
+  }
+
+  // Pre-flight: dashboard parses CSV headers client-side and posts them
+  // here; we return the best matching saved template + auto-inferred map.
+  @Post('suggest-mapping')
+  @HttpCode(HttpStatus.OK)
+  suggestMapping(@Body() body: SuggestMappingDto) {
+    return this.svc.suggestMapping(body.tenantId, body.headers);
+  }
+
+  // Pre-flight: render the first 20 rows under a candidate map. Returns
+  // unmapped headers + missing required fields so the dashboard can refuse
+  // to start the job if (e.g.) no email column is mapped.
+  @Post('preview')
+  @HttpCode(HttpStatus.OK)
+  preview(@Body() body: PreviewImportDto) {
+    return this.svc.previewImport(body.tenantId, {
+      columnMap: body.columnMap,
+      rows: body.rows,
+    });
   }
 
   @Post(':id/cancel')

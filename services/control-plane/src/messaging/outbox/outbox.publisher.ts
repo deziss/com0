@@ -4,6 +4,7 @@ import { PrismaService } from '../../common/prisma.service.js';
 import { RabbitProducer } from '../producer/rabbit.producer.js';
 import { KafkaProducer } from '../producer/kafka.producer.js';
 import { PUB_SUB } from '../../graphql/message.resolver.js';
+import { DlqService } from '../../dlq/dlq.service.js';
 
 /**
  * Drains `outbox_records` rows in PENDING state, publishing each to its
@@ -23,6 +24,7 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly rabbit: RabbitProducer,
     private readonly kafka: KafkaProducer,
+    private readonly dlq: DlqService,
     @Optional() @Inject(PUB_SUB) private readonly pubsub?: PubSub,
   ) {}
 
@@ -89,15 +91,32 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
           }
         } catch (err) {
           this.logger.warn(`outbox row ${row.id} publish failed: ${(err as Error).message}`);
+          const nextStatus = row.attempts + 1 >= 7 ? 'FAILED' : 'PENDING';
           // eslint-disable-next-line no-await-in-loop
           await this.prisma.outboxRecord.update({
             where: { id: row.id },
             data: {
               attempts: { increment: 1 },
               lastError: (err as Error).message,
-              status: row.attempts + 1 >= 7 ? 'FAILED' : 'PENDING',
+              status: nextStatus,
             },
           });
+          if (nextStatus === 'FAILED') {
+            // eslint-disable-next-line no-await-in-loop
+            await this.dlq.recordFailure({
+              tenantId: row.tenantId,
+              projectId: row.projectId,
+              channel: row.topic.startsWith('com0.dispatch.')
+                ? row.topic.slice('com0.dispatch.'.length)
+                : row.topic,
+              messageId: row.aggregateId,
+              failureReason: (err as Error).message,
+              providerErrorMsg: (err as Error).message,
+              payloadJson: row.payloadJson,
+            }).catch((dlqErr) => {
+              this.logger.warn(`dlq record failed for ${row.id}: ${(dlqErr as Error).message}`);
+            });
+          }
         }
       }
     } finally {

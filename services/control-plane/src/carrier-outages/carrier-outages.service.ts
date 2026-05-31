@@ -20,10 +20,12 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { ProviderFailoverService } from '../provider-failover/provider-failover.service.js';
 
 export type OutageKind = 'PROVIDER' | 'CARRIER';
 export type OutageStatus = 'INVESTIGATING' | 'IDENTIFIED' | 'MONITORING' | 'RESOLVED';
@@ -60,9 +62,19 @@ export interface OutageUpdate {
   createdAt: string;
 }
 
+// Severities at which we automatically trip provider circuits across all
+// projects. DEGRADED is informational (status page) but should NOT trip
+// breakers — operators still want traffic going through to gather data.
+const TRIP_SEVERITIES = new Set(['PARTIAL_OUTAGE', 'MAJOR_OUTAGE']);
+
 @Injectable()
 export class CarrierOutagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly log = new Logger(CarrierOutagesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly failover: ProviderFailoverService,
+  ) {}
 
   // ---------- Reads -------------------------------------------------------
 
@@ -229,7 +241,12 @@ export class CarrierOutagesService {
       body: input.summary,
       postedBy: input.createdBy,
     });
-    return this.get(id);
+    const created = await this.get(id);
+    // Trip provider circuits for affected (provider × channel) tuples if
+    // this is a PROVIDER outage at trip-worthy severity. Best-effort: a
+    // failover-side error must not block outage creation.
+    await this.propagateToFailover(created, /* previousStatus */ null, /* previousSeverity */ null);
+    return created;
   }
 
   async update(id: string, patch: {
@@ -242,6 +259,8 @@ export class CarrierOutagesService {
     displayLabel?: string;
   }): Promise<Outage> {
     const cur = await this.get(id);
+    const previousStatus = cur.status;
+    const previousSeverity = cur.severity;
     const updates: string[] = [`updated_at = now()`];
     const params: unknown[] = [];
     if (patch.status !== undefined) {
@@ -278,7 +297,12 @@ export class CarrierOutagesService {
       `UPDATE carrier_outages SET ${updates.join(',')} WHERE id = $1::uuid`,
       id, ...params,
     );
-    return this.get(id);
+    const updated = await this.get(id);
+    // Propagate state transitions to provider-failover: opens circuits
+    // when severity escalates into PARTIAL_OUTAGE+, closes them when the
+    // outage resolves or de-escalates.
+    await this.propagateToFailover(updated, previousStatus, previousSeverity);
+    return updated;
   }
 
   async resolve(id: string, finalNote: string, postedBy?: string): Promise<Outage> {
@@ -311,6 +335,54 @@ export class CarrierOutagesService {
       `SELECT * FROM carrier_outage_updates WHERE id = $1::uuid`, id,
     );
     return toUpdate(rows[0]);
+  }
+
+  // ---------- Failover propagation ----------------------------------------
+  //
+  // Translate the outage's (kind, target, severity, status, channels) into
+  // force-open / force-close calls on provider-failover. Only PROVIDER-kind
+  // outages affect the circuit-breaker table; CARRIER outages are
+  // dispatcher-side concerns surfaced via getActiveForRoute(). All calls
+  // are best-effort — outage creation must not fail if failover is down.
+
+  private async propagateToFailover(
+    outage: Outage,
+    previousStatus: OutageStatus | null,
+    previousSeverity: Severity | null,
+  ): Promise<void> {
+    if (outage.kind !== 'PROVIDER') return;
+    if (!outage.affectedChannels.length) return; // no channels = nothing to trip
+
+    const wasTripped =
+      previousStatus !== null &&
+      previousStatus !== 'RESOLVED' &&
+      previousSeverity !== null &&
+      TRIP_SEVERITIES.has(previousSeverity);
+    const isTripped =
+      outage.status !== 'RESOLVED' && TRIP_SEVERITIES.has(outage.severity);
+
+    try {
+      if (isTripped && !wasTripped) {
+        for (const channel of outage.affectedChannels) {
+          await this.failover.forceOpenAcrossProjects(
+            outage.target,
+            channel.toUpperCase(),
+            `${outage.severity}: ${outage.displayLabel}`,
+          );
+        }
+      } else if (!isTripped && wasTripped) {
+        for (const channel of outage.affectedChannels) {
+          await this.failover.forceCloseAcrossProjects(
+            outage.target,
+            channel.toUpperCase(),
+          );
+        }
+      }
+    } catch (err) {
+      this.log.warn(
+        `failover propagation failed for outage ${outage.id}: ${(err as Error).message}`,
+      );
+    }
   }
 }
 

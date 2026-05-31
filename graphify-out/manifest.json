@@ -2212,20 +2212,20 @@
     "hash": "a99c191ca4c799c72286cae90892e3ac"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/app.module.ts": {
-    "mtime": 1780166781.7028832,
-    "hash": "32174acdad4602a173df76681898b138"
+    "mtime": 1780206676.4939327,
+    "hash": "cf689e75fc7830bb92eb59bad075a464"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/saved-replies/saved-replies.controller.ts": {
     "mtime": 1777869395.0734518,
     "hash": "5968bf1e4d2988b64e11028335dd537a"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/saved-replies/saved-replies.module.ts": {
-    "mtime": 1777869402.0008428,
-    "hash": "2e4d4ca4f2ca10b7850cd78694a18389"
+    "mtime": 1780209367.9850569,
+    "hash": "4f9456fed5262d4dbd6c3e4ddf21a57f"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/saved-replies/saved-replies.service.ts": {
-    "mtime": 1777869373.0611982,
-    "hash": "4fe91f868867a3a80c0761598d5f6c74"
+    "mtime": 1780209351.9882421,
+    "hash": "29e5acdea543a730d4ce2e70b57fb277"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/webhook-transforms/webhook-transforms.module.ts": {
     "mtime": 1778775305.8959932,
@@ -2256,8 +2256,8 @@
     "hash": "015ce9526e258c99cf38c3acd569b650"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/conversations/conversations.module.ts": {
-    "mtime": 1777914255.1924348,
-    "hash": "e6a7cd853cc9839e5e9bea2e84902570"
+    "mtime": 1780206895.1723197,
+    "hash": "04b4ef6858009dfe50317e2718ba24b0"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/conversations/merge-split.service.ts": {
     "mtime": 1778868422.2141733,
@@ -2316,8 +2316,8 @@
     "hash": "6f075393545a699b176eec94b6d7c307"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/conversations/reassignments.service.ts": {
-    "mtime": 1777914118.9378903,
-    "hash": "e0e048543bb282aa516dbdd155889f34"
+    "mtime": 1780206881.1486301,
+    "hash": "ff52aa6101ef5772ef5bdbd9c9afa534"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/warmup-ramp/warmup-ramp.service.ts": {
     "mtime": 1780164484.8728094,
@@ -2536,16 +2536,16 @@
     "hash": "8efd564e5daa127d8334bbf6998d1bb5"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/sender-identities/sender-identities.module.ts": {
-    "mtime": 1778836727.1565723,
-    "hash": "b1357bd2a533df405b08042b61f2d32b"
+    "mtime": 1780209447.278423,
+    "hash": "ed439195bcca8b6fbba92a7d3287af9b"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/sender-identities/sender-identities.controller.ts": {
     "mtime": 1778836662.2088246,
     "hash": "2d9586dc77dd1944522b9d6dd31fc6a8"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/sender-identities/sender-identities.service.ts": {
-    "mtime": 1778836544.689753,
-    "hash": "13ac501b71afcb36a8e6db6719e9a443"
+    "mtime": 1780209430.6767898,
+    "hash": "25f4c7f33a8c43b001a6db47525274e0"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/provider-failover/provider-failover.controller.ts": {
     "mtime": 1778991351.2815375,
@@ -2784,8 +2784,8 @@
     "hash": "85b572e1db7325b6cdce1ddc7b392f19"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/sso/sso.controller.ts": {
-    "mtime": 1778745643.0199237,
-    "hash": "77b63f806f60722f17b92ed8fda0af3b"
+    "mtime": 1780207692.1498694,
+    "hash": "60a91e42a322baaf939933e990923d89"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/knowledge/knowledge.service.ts": {
     "mtime": 1778840091.8102212,
@@ -2836,8 +2836,8 @@
     "hash": "aaa2bd2ef0d95f3e5a66b0aa54e804b4"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/api-key-rotation/api-key-rotation.controller.ts": {
-    "mtime": 1780045534.7861385,
-    "hash": "4b7aa95193504ba629fcc3e575a818b5"
+    "mtime": 1780207224.1838608,
+    "hash": "8ec8455c16152dedf07f5d9c03ae17ca"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/api-key-rotation/api-key-rotation.service.ts": {
     "mtime": 1780045520.3358977,
@@ -2948,8 +2948,8 @@
     "hash": "0731d648108b385e8d8797d5160c6278"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/dsr/dsr.controller.ts": {
-    "mtime": 1777824653.3831668,
-    "hash": "63d2b0d957083090fa1eb44fffa7b2d2"
+    "mtime": 1780207627.1826327,
+    "hash": "dcb735ecf9efdee12e796949a53ee7ff"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/dsr/dsr.module.ts": {
     "mtime": 1777824663.6548972,
@@ -2988,8 +2988,8 @@
     "hash": "4598ec6f004984f47177fda7fb50d1e9"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/auth/api-key.controller.ts": {
-    "mtime": 1778921358.1809056,
-    "hash": "a6ace71f0454645d2e62803f5ab885df"
+    "mtime": 1780207855.5913057,
+    "hash": "a6c6d52441d86dc440a4f0af937db485"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/auth/api-key.service.ts": {
     "mtime": 1778865300.6571853,
@@ -3088,12 +3088,12 @@
     "hash": "f4f3d54f1fbd434351a6b6dafe7c8c1f"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/optin-forms/optin-forms.module.ts": {
-    "mtime": 1778836735.6590047,
-    "hash": "fb61e3b6653561859d47802329f0b987"
+    "mtime": 1780206842.3431513,
+    "hash": "9e880787838f47206d08d9f5e27eae2e"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/optin-forms/optin-forms.controller.ts": {
-    "mtime": 1778836699.082726,
-    "hash": "1984129b2e40dd7c14bb7e081a341683"
+    "mtime": 1780206829.9866502,
+    "hash": "8fc1cbbb4ed69f6e3b01de5eb47ad060"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/optin-forms/optin-forms.service.ts": {
     "mtime": 1778836596.3353786,
@@ -3162,6 +3162,14 @@
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/streams/streams.service.ts": {
     "mtime": 1778907506.63999,
     "hash": "f8f7b1ed7adee88d537db3d12b338085"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/inbound-observer/inbound-observer.module.ts": {
+    "mtime": 1780210521.6452405,
+    "hash": "c0fccb23ef47378a065c38aa20aaafd5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/inbound-observer/inbound-observer.controller.ts": {
+    "mtime": 1780210503.72594,
+    "hash": "870e12e2ae19861c58d30fe753f7a86f"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/csat-feedback/csat-feedback.service.ts": {
     "mtime": 1780073476.119767,
@@ -3244,8 +3252,8 @@
     "hash": "63f6469c7c2b24e34bf101eaaf23188f"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/messaging/message.service.ts": {
-    "mtime": 1779303621.739225,
-    "hash": "f1e975bc26346040a2e94383af03338d"
+    "mtime": 1780210258.0118937,
+    "hash": "acaedcd05f6ac2e061df71a0d30f4ac8"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/messaging/attachments.controller.ts": {
     "mtime": 1777836380.689889,
@@ -3260,8 +3268,8 @@
     "hash": "3d2f069065b225c83f9f21b5c8372b05"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/messaging/messaging.module.ts": {
-    "mtime": 1777836431.0829024,
-    "hash": "fb5e83884c8d65eeb5181bb7d8709ef8"
+    "mtime": 1780209914.2095752,
+    "hash": "0c51f4035cff9d973f0a3d52d20d9f5c"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/messaging/outbox/outbox.publisher.ts": {
     "mtime": 1779303638.6256087,
@@ -3348,8 +3356,8 @@
     "hash": "538b4fd7e174bf1b357854b395e94b63"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/oauth-apps/oauth-apps.controller.ts": {
-    "mtime": 1780045749.2368963,
-    "hash": "0aeb3ad52677796beebc66d94d56c602"
+    "mtime": 1780207747.69877,
+    "hash": "53a8fa7e16d940c3c53a457fa19a6980"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/oauth-apps/oauth-apps.module.ts": {
     "mtime": 1780045755.85682,
@@ -3464,16 +3472,16 @@
     "hash": "88bee219418572f9f505f6c5c2c43c92"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/bounce-handler/bounce-handler.module.ts": {
-    "mtime": 1778838739.3759418,
-    "hash": "c039500892352021298e727d5d599620"
+    "mtime": 1780206359.21564,
+    "hash": "cb1ab2f00f1c273993c6ed1b7c9e5cf2"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/bounce-handler/bounce-handler.controller.ts": {
     "mtime": 1778838676.0575395,
     "hash": "7b4f3770062c78b09ff4903aa3d41169"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/bounce-handler/bounce-handler.service.ts": {
-    "mtime": 1778991726.6111841,
-    "hash": "97e7064f282bfa45bc43bb4708a417bd"
+    "mtime": 1780206329.5192745,
+    "hash": "066658488bc2a0b735b4fe4bad1e878b"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/invites/invites.module.ts": {
     "mtime": 1777805440.6336086,
@@ -3556,12 +3564,12 @@
     "hash": "ccde030acd62f2a71cd393fc75c911e1"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/email-tracking/tracking.module.ts": {
-    "mtime": 1777872650.095896,
-    "hash": "ee1d1f20aa7c20f5560574aab2c13c73"
+    "mtime": 1780206343.6521883,
+    "hash": "3d6020d6bf17b8668aedeedfd10cf047"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/email-tracking/tracking.service.ts": {
-    "mtime": 1777872628.6910565,
-    "hash": "a41c667d850f62e9e6536c935c222b2b"
+    "mtime": 1780206273.1960123,
+    "hash": "7b415d1f4e85d5b3263525baf475c33a"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/slack/slack.controller.ts": {
     "mtime": 1777869509.4625142,
@@ -4020,12 +4028,16 @@
     "hash": "db2afa9de641524c1d5c398857de08ad"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/step-up-auth/step-up-auth.service.ts": {
-    "mtime": 1780071744.3750668,
-    "hash": "088115f3a335d8800650c926aa424cfd"
+    "mtime": 1780207606.4902909,
+    "hash": "91b8895cf10d731a37163198c6e9556e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/step-up-auth/step-up.guard.ts": {
+    "mtime": 1780207166.3701646,
+    "hash": "26b367b9f5173d4208c508aba44e6a09"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/step-up-auth/step-up-auth.module.ts": {
-    "mtime": 1780071823.6542792,
-    "hash": "e7fbcbefbd1dad8be6926daab9ad16fc"
+    "mtime": 1780207180.6136398,
+    "hash": "4eba0bfbdd04f3a2191c1cbf1c174697"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/billing/stripe-webhook.controller.ts": {
     "mtime": 1779303210.7089133,
@@ -4128,16 +4140,16 @@
     "hash": "6130124d7ad896c643c229264cb01653"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/contacts/contacts.module.ts": {
-    "mtime": 1777795027.1523185,
-    "hash": "11810a7849c2579d74a34ce6c97d444e"
+    "mtime": 1780210374.397787,
+    "hash": "946a67e22ae7fd21bdec4d66e2ef405b"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/contacts/contact.controller.ts": {
     "mtime": 1777795012.1572194,
     "hash": "a7f4b18cdb9daeec6a2c3bc3a0f1914e"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/contacts/contact.service.ts": {
-    "mtime": 1778991487.3553765,
-    "hash": "02a89114ab8e9021d0c385a9c598852a"
+    "mtime": 1780210351.1040788,
+    "hash": "9e186ee188afde3891701f1b51e1b24b"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/provider-health/provider-health.service.ts": {
     "mtime": 1777873937.4133096,
@@ -4164,8 +4176,8 @@
     "hash": "80f8b060fb8b9bcd47a2b0f22e7b3f71"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/templates/template.service.ts": {
-    "mtime": 1778865200.903902,
-    "hash": "4e62494a2e4f4c4f69e0eab5baa6ed83"
+    "mtime": 1780210228.5823195,
+    "hash": "75c6f16caac41be69c1c3c66ef5fc056"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/templates/translation.service.ts": {
     "mtime": 1778868338.3973389,
@@ -4176,8 +4188,8 @@
     "hash": "1922ca94acf67eedcd4eef05bb9fdc42"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/templates/template.module.ts": {
-    "mtime": 1777872735.2332351,
-    "hash": "644068cc085b05683d321777a8c3a976"
+    "mtime": 1780210244.4567153,
+    "hash": "9c9ca2a2a02d535fc8f5a933aa211512"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/templates/translation.controller.ts": {
     "mtime": 1777872724.0633812,
@@ -4192,8 +4204,8 @@
     "hash": "d8bded0ac31a4c38fc4ebaf9d43e5568"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/templates/template.controller.ts": {
-    "mtime": 1778939030.5159812,
-    "hash": "0a86df9c0768c9e45182e85ec5b26dd9"
+    "mtime": 1780208751.2370331,
+    "hash": "f670ea0fc971c8082caf6076c3ee74ab"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/templates/whatsapp/hsm.service.ts": {
     "mtime": 1778990671.0718272,
@@ -4228,12 +4240,12 @@
     "hash": "6549168645e4aa99c386b21ee5f1f5ea"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/routing/routing.module.ts": {
-    "mtime": 1777833697.8874893,
-    "hash": "3c5b0aebe5076893aa5d68e71962e890"
+    "mtime": 1780209531.750636,
+    "hash": "cb3b8ca70223e1d43ccbcbb723376aa9"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/routing/routing.service.ts": {
-    "mtime": 1777833663.8406894,
-    "hash": "10002f20b4db7e415db417c4a93c3e79"
+    "mtime": 1780209513.8253222,
+    "hash": "356143763e4ee3587e660be13d5da483"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/routing/routing.controller.ts": {
     "mtime": 1777833687.3049297,
@@ -4276,8 +4288,8 @@
     "hash": "2cba92c40ca35acb44e3d409afad2d58"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/webhooks/webhook.service.ts": {
-    "mtime": 1778864412.8081954,
-    "hash": "bc50ad427184af114135b04b29aa879d"
+    "mtime": 1780209271.4489355,
+    "hash": "7f4315563f355f235164debd77dd5c37"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/webhooks/webhook.controller.ts": {
     "mtime": 1778921579.5029042,
@@ -4296,8 +4308,8 @@
     "hash": "4f281ecfbe92534d368190536a324630"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/webhooks/webhook.module.ts": {
-    "mtime": 1777886573.3979976,
-    "hash": "5f879b29a114a7f82c2a24c41358ff9e"
+    "mtime": 1780209293.9057748,
+    "hash": "1e63dfbd3db2f245b03831d588ace1aa"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/webhooks/v2/transform.controller.ts": {
     "mtime": 1777886562.5249977,
@@ -4320,16 +4332,16 @@
     "hash": "b4b525c1c2d1b94cc05938cbcd331589"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/tenant/tenant.service.ts": {
-    "mtime": 1778864384.8039317,
-    "hash": "16dc7f803672c7e8d75db22b63dda6f2"
+    "mtime": 1780209705.8397024,
+    "hash": "9d12dc7a7384e4f239dd3fa048c6b0cc"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/tenant/tenant.module.ts": {
-    "mtime": 1777783342.6834898,
-    "hash": "fb745b1b91fd00b9cd973d03501dd855"
+    "mtime": 1780209766.6176872,
+    "hash": "1faa279eb1c8672039272860723a5ee1"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/tenant/tenant.controller.ts": {
-    "mtime": 1777783365.561284,
-    "hash": "a0e8c5266c34359bf43b1d2ba0ebc5c0"
+    "mtime": 1780209742.9980843,
+    "hash": "84fc995b41c3351c8832aad7ca500c1f"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agent-skills/agent-skills.controller.ts": {
     "mtime": 1780165607.132044,
@@ -4492,20 +4504,24 @@
     "hash": "34d3fbd0eefdf655a12e40589c5a5a1d"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agents/agents.module.ts": {
-    "mtime": 1777833582.7764027,
-    "hash": "8eaad2991bae3f7f52af73c4487033a0"
+    "mtime": 1780209081.4894886,
+    "hash": "58ddab014fb9eaa3870e685b37c2bf7b"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agents/agent.service.ts": {
     "mtime": 1778865231.7321239,
     "hash": "2e710a4b24c4da87652b0cb71420025f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agents/agent-run-callback.controller.ts": {
+    "mtime": 1780205807.9828064,
+    "hash": "135cc343743388edac208d80705c3c8b"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agents/agent.controller.ts": {
     "mtime": 1777795229.8015783,
     "hash": "32a095cbf8af1ff8acdb89a2914c2cf2"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agents/agent-management.controller.ts": {
-    "mtime": 1779017728.3661516,
-    "hash": "467ac0d35c6215f5f940242a41b0d416"
+    "mtime": 1780209045.2549186,
+    "hash": "78ef35c996c04a08ef422fd5c441e9eb"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agents/evals/eval.controller.ts": {
     "mtime": 1777833560.9612489,

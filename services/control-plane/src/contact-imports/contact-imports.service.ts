@@ -1,12 +1,16 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import { CsvMapperService } from '../csv-mapper/csv-mapper.service.js';
 
 const MAX_ERROR_ROWS = 1_000;
 
 @Injectable()
 export class ContactImportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly csvMapper: CsvMapperService,
+  ) {}
 
   // ── Upload token ──────────────────────────────────────────────────────────
 
@@ -63,6 +67,12 @@ export class ContactImportsService {
     columnMapping?: Record<string, string>; optionsJson?: Record<string, any>;
     sourceType?: string;
   }) {
+    // Validate caller-supplied mapping through the canonical csv-mapper
+    // rules so the worker doesn't waste compute parsing a CSV that maps
+    // to fields that don't exist on the Contact model.
+    if (input.columnMapping && Object.keys(input.columnMapping).length > 0) {
+      this.csvMapper.validate('CONTACT', input.columnMapping);
+    }
     const [row] = await this.prisma.$queryRawUnsafe<any[]>(
       `INSERT INTO contact_import_jobs
          (project_id, tenant_id, name, source_type, file_key, file_size_bytes,
@@ -156,6 +166,34 @@ export class ContactImportsService {
           SET status = 'FAILED', error_msg = $2, completed_at = now(), updated_at = now()
         WHERE id = $1`, id, errorMsg,
     );
+  }
+
+  // ── Mapping helpers (dashboard pre-flight) ────────────────────────────────
+
+  // Given the headers from the user's uploaded CSV, return the best saved
+  // mapping + an auto-inferred column map. Dashboard uses this to pre-fill
+  // the mapping editor so the user only fixes the unmapped columns.
+  suggestMapping(tenantId: string, headers: string[]) {
+    return this.csvMapper.suggest({
+      tenantId,
+      headers,
+      targetType: 'CONTACT',
+    });
+  }
+
+  // Render the first ~20 rows under a candidate mapping. Returns which
+  // headers are unmapped + which required fields are missing so the
+  // dashboard can block the "Start import" button if e.g. email is absent.
+  previewImport(
+    tenantId: string,
+    input: { columnMap: Record<string, string>; rows: Record<string, string>[] },
+  ) {
+    return this.csvMapper.preview({
+      tenantId,
+      targetType: 'CONTACT',
+      columnMap: input.columnMap,
+      rows: input.rows,
+    });
   }
 
   async getErrors(jobId: string, projectId: string) {
