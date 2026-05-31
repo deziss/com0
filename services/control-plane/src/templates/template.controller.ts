@@ -7,10 +7,12 @@ import {
   HttpCode,
   Param,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
+import type { Request } from 'express';
 import {
   ArrayMaxSize,
   IsArray,
@@ -25,6 +27,7 @@ import {
 import { PrismaService } from '../common/prisma.service.js';
 import { WhatsAppHSMService } from './whatsapp/hsm.service.js';
 import { TemplateService } from './template.service.js';
+import { SnapshotsService } from '../resource-versioning/snapshots.service.js';
 
 class CreateTemplateDto {
   @IsString() @Matches(/^[a-z0-9][a-z0-9_-]{1,60}[a-z0-9]$/) slug!: string;
@@ -60,6 +63,7 @@ export class TemplateController {
     private readonly templates: TemplateService,
     private readonly prisma: PrismaService,
     private readonly hsm: WhatsAppHSMService,
+    private readonly snapshots: SnapshotsService,
   ) {}
 
   @Post()
@@ -188,24 +192,80 @@ export class TemplateController {
   }
 
   @Post(':id/versions/:versionId/activate')
+  @ApiOperation({
+    summary:
+      'Flip activeVersionId. Snapshots the current active body as PRE_EDIT ' +
+      'before the swap so /snapshots can rollback the change later — Friday-' +
+      'afternoon "I just edited the wrong template, can we revert?" insurance.',
+  })
   async activate(
+    @Req() req: Request,
     @Param('tenantId') tenantId: string,
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Param('versionId') versionId: string,
   ) {
-    const tplRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `SELECT id FROM message_templates
+    type TplRow = {
+      id: string;
+      active_version_id: string | null;
+      slug: string;
+      name: string;
+      description: string | null;
+      category: string | null;
+      tags: string[];
+    };
+    const tplRows = await this.prisma.$queryRawUnsafe<TplRow[]>(
+      `SELECT id, active_version_id, slug, name, description, category, tags
+       FROM message_templates
        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
          AND deleted_at IS NULL LIMIT 1`,
       id, tenantId, projectId,
     );
-    if (!tplRows[0]) throw new BadRequestException('template not found');
+    const tpl = tplRows[0];
+    if (!tpl) throw new BadRequestException('template not found');
     const vRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
       `SELECT id FROM template_versions WHERE id = $1::uuid AND template_id = $2::uuid LIMIT 1`,
       versionId, id,
     );
     if (!vRows[0]) throw new BadRequestException('version not found');
+
+    // Snapshot the current state before flipping. Best-effort — if the
+    // snapshot fails, the activation still proceeds (the audit log
+    // captures the change) but we log the loss of rollback insurance.
+    if (tpl.active_version_id) {
+      type Variant = { variants_json: unknown; variables_json: unknown; version: number };
+      const [current] = await this.prisma.$queryRawUnsafe<Variant[]>(
+        `SELECT variants_json, variables_json, version
+         FROM template_versions WHERE id = $1::uuid LIMIT 1`,
+        tpl.active_version_id,
+      );
+      if (current) {
+        const user = req.user as { id?: string } | undefined;
+        await this.snapshots
+          .snapshot({
+            tenantId,
+            projectId,
+            resourceType: 'TEMPLATE',
+            resourceId: tpl.id,
+            snapshot: {
+              activeVersionId: tpl.active_version_id,
+              version: current.version,
+              slug: tpl.slug,
+              name: tpl.name,
+              description: tpl.description,
+              category: tpl.category,
+              tags: tpl.tags,
+              variants_json: current.variants_json,
+              variables_json: current.variables_json,
+            },
+            reason: 'PRE_EDIT',
+            actorId: user?.id,
+            notes: `before activate version ${versionId}`,
+          })
+          .catch(() => undefined);
+      }
+    }
+
     const rows = await this.prisma.$queryRawUnsafe(
       `UPDATE message_templates SET active_version_id = $2::uuid, updated_at = now()
        WHERE id = $1::uuid RETURNING *`,

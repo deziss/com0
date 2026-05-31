@@ -13,6 +13,7 @@ import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import type { Request } from 'express';
 import { ApiKeyRotationService } from './api-key-rotation.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import { StepUp } from '../step-up-auth/step-up.guard.js';
 
 class InitiateDto {
   @IsOptional() @IsInt() @Min(1) @Max(30) overlapDays?: number;
@@ -30,12 +31,14 @@ export class ApiKeyRotationController {
   constructor(private readonly rotation: ApiKeyRotationService) {}
 
   @Post()
+  @StepUp('api_key.rotate', { resourceFrom: 'params.keyId', type: 'ApiKey' })
   @Audit('api_key.rotation.initiate', { resourceType: 'ApiKey' })
   @ApiOperation({
     summary:
       'Start a dual-validity rotation: provisions a new key, returns its ' +
       'secret ONCE, lets both keys validate for an overlap window (default ' +
-      '7 days), then expires the old key automatically.',
+      '7 days), then expires the old key automatically. Requires a fresh ' +
+      'step-up challenge — see /step-up/challenges with action=api_key.rotate.',
   })
   initiate(
     @Req() req: Request,

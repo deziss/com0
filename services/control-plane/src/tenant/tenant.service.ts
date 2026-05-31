@@ -1,6 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import { TrialConversionService } from '../trial-conversion/trial-conversion.service.js';
+import { OnboardingSequenceService } from '../onboarding-sequence/onboarding-sequence.service.js';
 
 interface TenantRow {
   id: string;
@@ -23,14 +25,24 @@ interface TenantRow {
 
 @Injectable()
 export class TenantService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly log = new Logger(TenantService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly trial: TrialConversionService,
+    private readonly onboarding: OnboardingSequenceService,
+  ) {}
 
   @Audit('tenant.create', { resourceType: 'Tenant' })
   async create(input: {
     ownerUserId: string;
+    ownerEmail?: string;
+    ownerName?: string;
     name: string;
     slug: string;
     region?: string;
+    trialPlanTier?: string;
+    trialDurationDays?: number;
   }) {
     const [tenant] = await this.prisma.$queryRawUnsafe<TenantRow[]>(
       `INSERT INTO tenants (name, slug, status, region)
@@ -46,6 +58,28 @@ export class TenantService {
       tenant.id,
       input.ownerUserId,
     );
+
+    // Fan out to onboarding + trial. Both are best-effort: a tenant
+    // shouldn't fail to create if the growth-side wiring is unhappy.
+    await this.trial
+      .startTrial({
+        tenantId: tenant.id,
+        planTier: input.trialPlanTier ?? 'STARTER',
+        durationDays: input.trialDurationDays ?? 14,
+        startedBy: input.ownerUserId,
+      })
+      .catch((err) => this.log.warn(`trial enroll skipped: ${err?.message ?? err}`));
+
+    if (input.ownerEmail) {
+      await this.onboarding
+        .enroll({
+          tenantId: tenant.id,
+          recipientEmail: input.ownerEmail,
+          recipientName: input.ownerName,
+        })
+        .catch((err) => this.log.warn(`onboarding enroll skipped: ${err?.message ?? err}`));
+    }
+
     return tenant;
   }
 

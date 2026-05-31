@@ -5,8 +5,10 @@ import {
   OptinFormsPublicController,
   OptinFormsInternalController,
 } from './optin-forms.controller.js';
+import { BotVerificationModule } from '../bot-verification/bot-verification.module.js';
 
 @Module({
+  imports: [BotVerificationModule],
   controllers: [OptinFormsController, OptinFormsPublicController, OptinFormsInternalController],
   providers: [OptinFormsService],
   exports: [OptinFormsService],

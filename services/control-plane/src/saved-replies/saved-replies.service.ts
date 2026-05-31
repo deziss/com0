@@ -12,6 +12,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { SnapshotsService } from '../resource-versioning/snapshots.service.js';
 
 export interface SavedReply {
   id: string;
@@ -28,7 +29,10 @@ export interface SavedReply {
 
 @Injectable()
 export class SavedRepliesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly snapshots: SnapshotsService,
+  ) {}
 
   async list(
     tenantId: string,
@@ -134,6 +138,18 @@ export class SavedRepliesService {
     }>,
   ): Promise<SavedReply> {
     const existing = await this.get(tenantId, projectId, id);
+    // PRE_EDIT snapshot for canned-reply rollback.
+    await this.snapshots
+      .snapshot({
+        tenantId,
+        projectId,
+        resourceType: 'SAVED_REPLY',
+        resourceId: id,
+        snapshot: existing as unknown as Record<string, unknown>,
+        reason: 'PRE_EDIT',
+        notes: 'before saved-reply update',
+      })
+      .catch(() => undefined);
     await this.prisma.$executeRawUnsafe(
       `UPDATE saved_replies
        SET title = COALESCE($1, title),

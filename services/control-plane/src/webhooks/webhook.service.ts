@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { SnapshotsService } from '../resource-versioning/snapshots.service.js';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
@@ -47,7 +48,10 @@ interface DeliveryRow {
 
 @Injectable()
 export class WebhookService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly snapshots: SnapshotsService,
+  ) {}
 
   @Audit('webhook.create', { resourceType: 'Webhook' })
   async create(input: CreateWebhookInput) {
@@ -107,6 +111,25 @@ export class WebhookService {
     id: string,
     patch: { url?: string; topics?: string[]; enabled?: boolean; headers?: Record<string, string> },
   ) {
+    // PRE_EDIT snapshot — "we accidentally pointed the webhook at the
+    // wrong endpoint" rollback insurance. Best-effort.
+    const [current] = await this.prisma.$queryRawUnsafe<WebhookRow[]>(
+      `SELECT * FROM webhooks WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+      id, tenantId, projectId,
+    );
+    if (current) {
+      await this.snapshots
+        .snapshot({
+          tenantId,
+          projectId,
+          resourceType: 'WEBHOOK',
+          resourceId: id,
+          snapshot: current as unknown as Record<string, unknown>,
+          reason: 'PRE_EDIT',
+          notes: 'before webhook update',
+        })
+        .catch(() => undefined);
+    }
     const [row] = await this.prisma.$queryRawUnsafe<WebhookRow[]>(
       `UPDATE webhooks
        SET url          = COALESCE($4, url),

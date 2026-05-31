@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
+import { SnapshotsService } from '../resource-versioning/snapshots.service.js';
 
 export type IdentityStatus =
   | 'PENDING'
@@ -38,7 +39,10 @@ const ALLOWED_TRANSITIONS: Partial<Record<IdentityStatus, IdentityStatus[]>> = {
 
 @Injectable()
 export class SenderIdentitiesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly snapshots: SnapshotsService,
+  ) {}
 
   // ---------- Identity CRUD ------------------------------------------------
 
@@ -101,6 +105,21 @@ export class SenderIdentitiesService {
     if (!allowed.includes(to)) {
       throw new BadRequestException(`Cannot transition identity from ${from} to ${to}`);
     }
+
+    // PRE_EDIT snapshot — sender state changes (verify/retire/suspend)
+    // are non-trivial to undo manually; snapshot keeps a rollback path.
+    await this.snapshots
+      .snapshot({
+        tenantId,
+        projectId: identity['projectId'] as string,
+        resourceType: 'SENDER',
+        resourceId: id,
+        snapshot: identity as Record<string, unknown>,
+        reason: 'PRE_EDIT',
+        actorId,
+        notes: `before sender transition ${from} → ${to}`,
+      })
+      .catch(() => undefined);
 
     const extraCols: string[] = [];
     if (to === 'ACTIVE') extraCols.push('verified_at = COALESCE(verified_at, now())');

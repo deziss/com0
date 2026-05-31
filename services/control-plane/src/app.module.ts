@@ -138,6 +138,7 @@ import { BrowserExtensionModule } from './browser-extension/browser-extension.mo
 import { ResellerAccountsModule } from './reseller-accounts/reseller-accounts.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { PromoCodesModule } from './promo-codes/promo-codes.module.js';
+import { InboundObserverModule } from './inbound-observer/inbound-observer.module.js';
 import { SsoModule } from './sso/sso.module.js';
 import { PreferenceCenterModule } from './preference-center/preference-center.module.js';
 import { DlqModule } from './dlq/dlq.module.js';
@@ -323,6 +324,7 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     ResellerAccountsModule,
     CustomFieldsModule,
     PromoCodesModule,
+    InboundObserverModule,
     SsoModule,
     PreferenceCenterModule,
     DlqModule,

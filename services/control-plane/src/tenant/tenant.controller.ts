@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsString, Matches, IsOptional, MinLength, MaxLength } from 'class-validator';
+import { IsEmail, IsInt, IsString, Matches, IsOptional, Max, Min, MinLength, MaxLength } from 'class-validator';
 import type { Request } from 'express';
 import { TenantService } from './tenant.service.js';
 
@@ -10,6 +10,16 @@ class CreateTenantDto {
   @IsString() @Matches(/^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/, { message: 'slug must be lowercase kebab' })
   slug!: string;
   @IsOptional() @IsString() region?: string;
+  // Optional: owner email + name drive the onboarding email drip
+  // enrollment. When the dashboard signup form omits these, the drip is
+  // skipped silently — tenant creation still succeeds.
+  @IsOptional() @IsEmail() ownerEmail?: string;
+  @IsOptional() @IsString() ownerName?: string;
+  // Optional: trial plan + duration override. Defaults are STARTER / 14
+  // days; sales reps can supply different values when creating a tenant
+  // on behalf of an enterprise prospect.
+  @IsOptional() @IsString() trialPlanTier?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(90) trialDurationDays?: number;
 }
 
 @ApiTags('tenants')

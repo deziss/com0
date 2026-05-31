@@ -1,4 +1,1500 @@
 {
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/tools/eval_pr_comment.py": {
+    "mtime": 1779018442.8578272,
+    "hash": "babf4460572e725f4267daef8c5f8e62"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/tools/openapi-generator/run.mjs": {
+    "mtime": 1777796284.4885314,
+    "hash": "1c4c32d86f5fa430608cf9f9282f5756"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/tools/load-test/k6/stress.js": {
+    "mtime": 1779090653.5925446,
+    "hash": "9e1eec847a01b7de4d0e674df5ab69b1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/tools/load-test/k6/soak.js": {
+    "mtime": 1779090642.3077793,
+    "hash": "ecb7202e3498d78444cfc86098319587"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/tools/load-test/k6/smoke.js": {
+    "mtime": 1779090632.372667,
+    "hash": "62df84df6e025e039a2cad627b01c19e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/postcss.config.mjs": {
+    "mtime": 1777809545.2729957,
+    "hash": "080f196aecb965b104b0054f741e89e6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/layout.tsx": {
+    "mtime": 1777887311.2579932,
+    "hash": "85c5d81774875445957ae2f0c26e35af"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/page.tsx": {
+    "mtime": 1777809602.8439867,
+    "hash": "8b72f94fc27e9a1361ae99d339dcb977"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/authentication/page.tsx": {
+    "mtime": 1777834298.5212057,
+    "hash": "6dacb1ee5bf06b97a5ca70075ab3a61e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/reference/messages/page.tsx": {
+    "mtime": 1777834326.120662,
+    "hash": "8a5c07ad1809253f3b78fd17d9eb9808"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/reference/explorer/page.tsx": {
+    "mtime": 1777834472.4453824,
+    "hash": "0a54385f5ec9357eb926bae029acb4e4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/reference/webhooks/page.tsx": {
+    "mtime": 1777834352.0486183,
+    "hash": "5ae8353037afbbc4ea15fa9a6c8ebc63"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/reference/openapi/page.tsx": {
+    "mtime": 1777809667.7787683,
+    "hash": "2264aedce6e061a6e081ae208b3d60af"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/sdks/page.tsx": {
+    "mtime": 1777809647.1888041,
+    "hash": "cc10a89f3fe7fc1931ca5aaac50e6abc"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/quickstart/page.tsx": {
+    "mtime": 1777809629.1299772,
+    "hash": "db39b00e6a6fba8a10e803e074fef25c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/security/page.tsx": {
+    "mtime": 1777887274.8609934,
+    "hash": "6dd9c676832c0dc8cca6e8479c19c9d4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/security/policy/page.tsx": {
+    "mtime": 1777836783.3655279,
+    "hash": "015f74f9d65c58d7f5c027eaabe0176d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/security/acknowledgments/page.tsx": {
+    "mtime": 1777887298.469993,
+    "hash": "26deb1f244b1dfb5168213624ff4cb8b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/concepts/architecture/page.tsx": {
+    "mtime": 1777834381.764598,
+    "hash": "4577e26c78cc057f8f59b4af8686a5b7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/concepts/security/page.tsx": {
+    "mtime": 1777834409.359023,
+    "hash": "b51f671490b4ae1b3e4044a44087d424"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/docs/app/concepts/billing/page.tsx": {
+    "mtime": 1777834432.5172758,
+    "hash": "2a0a7b9bc70e4b00b75dbbf07b74722a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/status/postcss.config.mjs": {
+    "mtime": 1777804777.473452,
+    "hash": "080f196aecb965b104b0054f741e89e6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/status/next.config.ts": {
+    "mtime": 1777804759.7862127,
+    "hash": "1ccd41f2868fbf3caba1a9d07a0a6405"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/status/app/layout.tsx": {
+    "mtime": 1777804799.936722,
+    "hash": "792d02b15f285b53cc9e483a7d3bc062"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/status/app/page.tsx": {
+    "mtime": 1777836006.90384,
+    "hash": "d3b1f52378bd1ba94a53580f04129a61"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/status/app/SubscribeForm.tsx": {
+    "mtime": 1777836020.8710744,
+    "hash": "c84fe23cf0574a07d0463408992f9e98"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/codegen.ts": {
+    "mtime": 1777784358.32598,
+    "hash": "3ab30343fec51e4ecb409a478394671d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/postcss.config.mjs": {
+    "mtime": 1777784151.8916633,
+    "hash": "c346c93ab17884f79e1b61016a55d6cf"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/next.config.ts": {
+    "mtime": 1777784133.7304556,
+    "hash": "5613453e46153985f42e40a1d54fd5b7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/vitest.config.ts": {
+    "mtime": 1778989105.0798023,
+    "hash": "2320b66b4c720d15b772b63bac40973a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/vitest.setup.ts": {
+    "mtime": 1778989114.381142,
+    "hash": "0082fff7b5b102ce6e559aed30fb3d26"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/ui/button.tsx": {
+    "mtime": 1777784369.7221477,
+    "hash": "9a7009ad1e24923fe5b6ad3dbe259e72"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/ui/input.tsx": {
+    "mtime": 1777883610.883497,
+    "hash": "c3a7bcccdb9f018b28de51d968ead3ff"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/evals/report-detail.tsx": {
+    "mtime": 1779016372.6877096,
+    "hash": "417100856d8d1319c731a5bd7aa1a45a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/evals/eval-suite-panel.tsx": {
+    "mtime": 1779016390.7778745,
+    "hash": "65d14e9ff036e98ed99363b6c3dda6e2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/evals/eval-suite-panel.stories.tsx": {
+    "mtime": 1779085785.0286102,
+    "hash": "d2ad659b6ce5c1473d707bf057eb250b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/evals/report-card.stories.tsx": {
+    "mtime": 1779085000.5119615,
+    "hash": "8fb730f2af0bd6c8be4696ab57d1aece"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/evals/report-card.tsx": {
+    "mtime": 1779016352.1155477,
+    "hash": "6324f627d85ccecb8296b450c71487ea"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/cost/message-cost-drilldown.tsx": {
+    "mtime": 1778988757.4093976,
+    "hash": "f17023197b84def28bc543ef98de2391"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/ivr/inspector.tsx": {
+    "mtime": 1777804931.6235344,
+    "hash": "5f5fb4a77c3298bb609843fa629acbc6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/ivr/dsl.ts": {
+    "mtime": 1777804871.58664,
+    "hash": "6c667254b728f0726f22606e8a88991a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/ivr/ivr-node.tsx": {
+    "mtime": 1777804893.3729835,
+    "hash": "fda1395f0ae40c01418b23c87e64a44c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/softphone/VideoRoom.tsx": {
+    "mtime": 1779301460.5055182,
+    "hash": "b0593548f7c645e13b794f69e78bf29c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/softphone/Softphone.tsx": {
+    "mtime": 1777836653.310041,
+    "hash": "669bbaa525b42a273fda7a88590c49f2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/streams/replication-status-card.tsx": {
+    "mtime": 1778988274.6161237,
+    "hash": "0ad792015c2d8fd9ed983147cf3f54da"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/messaging/deliverability-card.tsx": {
+    "mtime": 1777818988.2372005,
+    "hash": "a05dbc679d20b4a5409c0cecdc181f01"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/messaging/message-row.tsx": {
+    "mtime": 1777786226.469624,
+    "hash": "1830a18142c3dd7c3586564f6b99ee4e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/messaging/metric-card.tsx": {
+    "mtime": 1777786214.596159,
+    "hash": "60642839fb2db3057eaf7939f57a6a5c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/compose/csv.ts": {
+    "mtime": 1777820321.8185785,
+    "hash": "b618054b7c6ef827a523228a1fa0d2a6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/compose/agent-form.tsx": {
+    "mtime": 1777797470.4033751,
+    "hash": "56b4854775786a231434cb1fb153955a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/compose/channel-fields.tsx": {
+    "mtime": 1777787353.0285597,
+    "hash": "0f0df5ed2f018524dbe61f1296d98655"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/compose/json-editor.tsx": {
+    "mtime": 1777796749.5623958,
+    "hash": "23bb9c5ef88cb2b613de6f7d7f59271d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/compose/schema.ts": {
+    "mtime": 1777787368.894137,
+    "hash": "f00fda9b55c466a16554e755a4512d9b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/onboarding/OnboardingChecklist.tsx": {
+    "mtime": 1777872834.0561106,
+    "hash": "dd9b0f8d5d35ae94d12475ff44b7f880"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/numbers/number-search-panel.tsx": {
+    "mtime": 1778992088.177779,
+    "hash": "120775f28fb1b5b823c2f2a3c0fd7b83"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/workflow/agent-graph-canvas.stories.tsx": {
+    "mtime": 1779085772.9474962,
+    "hash": "8c3bf1449d60236b28abe214290db81c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/workflow/inspector.tsx": {
+    "mtime": 1777803521.9318333,
+    "hash": "93b2444d057a6075a4f7718099461ff2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/workflow/dsl.ts": {
+    "mtime": 1777803451.2501688,
+    "hash": "10a9842bd98137c7921f70fad37ee013"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/workflow/agent-graph-canvas.tsx": {
+    "mtime": 1779018208.8821254,
+    "hash": "84cc5bdef6d992fb50143128b465a2be"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/workflow/wf-node.tsx": {
+    "mtime": 1777803481.154699,
+    "hash": "a02b5e01f1721ac2e0904aa8c1f8b4ac"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/templates/gallery.ts": {
+    "mtime": 1777815017.543839,
+    "hash": "7145eb2e67493fb892ccb16f8d070d8b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/templates/hsm-status-panel.tsx": {
+    "mtime": 1778988729.9708123,
+    "hash": "9975dc280f7077748d0e38d7581bba85"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/templates/gallery-modal.tsx": {
+    "mtime": 1777815046.4339945,
+    "hash": "653524c8e5cdd4eddfa2fd3c8ff49538"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/settings/byok-panel.tsx": {
+    "mtime": 1779084919.562962,
+    "hash": "e9854358482189c810c7f42a43d3ff64"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/components/settings/byok-panel.stories.tsx": {
+    "mtime": 1779085794.4988894,
+    "hash": "6396690c627f5896544a37a39cdb162a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/layout.tsx": {
+    "mtime": 1777784185.7356434,
+    "hash": "89b37bdc499fc35c0df6b446ea596432"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/page.tsx": {
+    "mtime": 1777784195.2677617,
+    "hash": "18987ae096584a8657b7aea497445800"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/auth/sso/complete/page.tsx": {
+    "mtime": 1777883679.0531688,
+    "hash": "eb963d564ee5c2ece78e1e0a70c2f5b2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/preferences/page.tsx": {
+    "mtime": 1777883664.2035868,
+    "hash": "b608b02745335c5c231f0cfb4dfeaa41"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(auth)/forgot-password/page.tsx": {
+    "mtime": 1779301656.637918,
+    "hash": "2aad2510a3dc3fb79969e5c607b8db3e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(auth)/signup/page.tsx": {
+    "mtime": 1779301492.6174467,
+    "hash": "73933404707808c78c3d70532e874772"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(auth)/login/page.tsx": {
+    "mtime": 1779301667.3741984,
+    "hash": "0a53529fb0c336196cc89805a2803af1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/compliance/page.tsx": {
+    "mtime": 1779099786.7624342,
+    "hash": "23f94acc728aed4ddc172308d7685ef4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/layout.tsx": {
+    "mtime": 1777808633.2923126,
+    "hash": "aff0bf93594ebb7d3eeea42cced15b6c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/conversations/page.tsx": {
+    "mtime": 1777791537.552372,
+    "hash": "0a820367fc81372c999b1c2767db315a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/tools/page.tsx": {
+    "mtime": 1777807884.9175484,
+    "hash": "2934b6484f06a9bd74c4c2ce081599bd"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/channels/page.tsx": {
+    "mtime": 1777794857.7021098,
+    "hash": "2345aeb4f872d044380aa86d0dad8bf2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/channels/email-domains/page.tsx": {
+    "mtime": 1777835572.064837,
+    "hash": "ff73053d192137455469daaf084eba49"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/channels/voice/[flowId]/page.tsx": {
+    "mtime": 1777804988.9489365,
+    "hash": "eb6d55424b3ba9a287ae2d16b619491c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/knowledge/page.tsx": {
+    "mtime": 1777804485.7529795,
+    "hash": "53f12c24ead6071a563af88c00cb138c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/overview/page.tsx": {
+    "mtime": 1777819233.2896428,
+    "hash": "80ae03ecfd5ccb9a83b3ab2b4506b72c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/messages/page.tsx": {
+    "mtime": 1777787435.9882832,
+    "hash": "71501da7772cc89c7377a01f934e3467"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/streams/page.tsx": {
+    "mtime": 1778988355.2839875,
+    "hash": "9ade419693320315744d91b7bbb90608"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/logs/page.tsx": {
+    "mtime": 1777814955.860907,
+    "hash": "7afbf0ef8fa578da15a717727fd6ce66"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/suppression/page.tsx": {
+    "mtime": 1777824080.9479876,
+    "hash": "c5699bc56e09b5bc49519c14b57989fc"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/audit/page.tsx": {
+    "mtime": 1777803741.4135132,
+    "hash": "5746573dd877c69b17f9807ac6e3e255"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/compose/page.tsx": {
+    "mtime": 1777820550.6150703,
+    "hash": "2fa55a8f9e329dfa55eadb74dbdeef67"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/compose/bulk/page.tsx": {
+    "mtime": 1777820445.8456023,
+    "hash": "90773240ed7aca1433e0817f38291dd0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/team/page.tsx": {
+    "mtime": 1777804272.851956,
+    "hash": "de014c680960edb715d9f8d723c7ba07"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/workflows/page.tsx": {
+    "mtime": 1777803649.2673635,
+    "hash": "b4858ea0fccf44f1babb230f2fa6040a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/workflows/[id]/page.tsx": {
+    "mtime": 1777803575.026136,
+    "hash": "1cc9c231a1dd3e4ba875f8efccb04022"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/analytics/page.tsx": {
+    "mtime": 1777804688.7294989,
+    "hash": "1b4981705e502e780f421adb3a926bf6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/numbers/page.tsx": {
+    "mtime": 1778987739.5249083,
+    "hash": "0d2d452573f51b7fe2d06b311d8924dd"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/cost-calculator/page.tsx": {
+    "mtime": 1778988900.1590962,
+    "hash": "100463198a1e0490d683d95c47b7f33a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/billing/page.tsx": {
+    "mtime": 1777798833.5525272,
+    "hash": "5130ef13b01e5c191b6980886aec760b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/compliance/page.tsx": {
+    "mtime": 1777823657.394848,
+    "hash": "74d8afdf1f273342698594ed0dd62aea"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/compliance/dsr/page.tsx": {
+    "mtime": 1777824732.7441857,
+    "hash": "72f633469da60f90e9fd87a837bb91f0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/contacts/page.tsx": {
+    "mtime": 1777795145.832932,
+    "hash": "dcf2caea8bb3521560b1034d001b4545"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/templates/page.tsx": {
+    "mtime": 1777815138.0784874,
+    "hash": "8cbad71646866336b382bddaaabae203"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/templates/new/page.tsx": {
+    "mtime": 1777815187.1747513,
+    "hash": "b1e25ce65b796ba7ed7ed25f78386d5f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/templates/[id]/page.tsx": {
+    "mtime": 1778991983.680797,
+    "hash": "bffee582cdf530993f97980e02cf109f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/routing/page.tsx": {
+    "mtime": 1777833769.5462763,
+    "hash": "a1be652105b7eaf8a6524e40a58b96c8"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/webhooks/page.tsx": {
+    "mtime": 1777791298.181107,
+    "hash": "dcbb468379ddb05a9fcf483489189445"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/webhooks/dlq/page.tsx": {
+    "mtime": 1777834596.1929104,
+    "hash": "66591a03914a696c52b11e0e3a952822"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/settings/layout.tsx": {
+    "mtime": 1777809332.6090968,
+    "hash": "711e07f93041616fc9a3ffe78e22117e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/settings/api-keys/page.tsx": {
+    "mtime": 1777787780.1307847,
+    "hash": "a1a67789cc75ce96f71e43f9f9d57cd7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/settings/rate-limits/page.tsx": {
+    "mtime": 1777815489.1319802,
+    "hash": "2411db6ce766f41ae920b61098749641"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/settings/sso/page.tsx": {
+    "mtime": 1777809315.089162,
+    "hash": "027319278caf2f3ef0f1bdc6870759de"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/settings/general/page.tsx": {
+    "mtime": 1777803770.843914,
+    "hash": "17b845b0bf47cd1ee93d88c3f3e49f26"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/agents/page.tsx": {
+    "mtime": 1777883261.4478016,
+    "hash": "552955c38c49f69f4c99522b0ec53743"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/agents/new/page.tsx": {
+    "mtime": 1777797503.6878471,
+    "hash": "c61d8f54a4cda488b297b59917a018d3"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/(app)/[tenant]/[project]/agents/[id]/page.tsx": {
+    "mtime": 1779016467.310914,
+    "hash": "e5bb11ad2eeea0d366e3f5551bd45c1c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/app/invite/claim/page.tsx": {
+    "mtime": 1777806013.6064475,
+    "hash": "4f03f9b3a623d8ab7ee32e76fba86f78"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/tests/e2e/agent-graph.spec.ts": {
+    "mtime": 1779082475.4699283,
+    "hash": "49f3beac5db5246d24c62c425acb60d1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/tests/e2e/playwright.config.ts": {
+    "mtime": 1779082458.7877107,
+    "hash": "c3951d2ee7d1c7ebbc56e049a3193ee1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/tests/e2e/responsive.spec.ts": {
+    "mtime": 1779082490.5370765,
+    "hash": "0738ff64ad9c15d6909987c3e2827345"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/tests/a11y/routes.spec.ts": {
+    "mtime": 1778989195.1860821,
+    "hash": "e05b7436acc2cdc3c1b7700254bc0248"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/tests/a11y/playwright.config.ts": {
+    "mtime": 1778989185.1089218,
+    "hash": "98ab7782fb2e600cc73fdd6c7209e842"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/i18n/request.ts": {
+    "mtime": 1779082411.261522,
+    "hash": "a4af63aa99b6a6ce3d79e1572ca30753"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/__tests__/use-agent-graph.test.ts": {
+    "mtime": 1778989169.4768777,
+    "hash": "290c9ed2a28e8c57e7c0d1a1d5f57ff9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/__tests__/use-cost-log.test.tsx": {
+    "mtime": 1778989136.3946548,
+    "hash": "83458a658b8d56979e4a4616753bfcb4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/__tests__/use-hsm.test.tsx": {
+    "mtime": 1778989157.424695,
+    "hash": "dcfaa18ea772ccfadb3dd2659dea9595"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/query-provider.tsx": {
+    "mtime": 1777784329.9850543,
+    "hash": "dda94f34f89bf1ad508fdbaa27874fd8"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/apollo-provider.tsx": {
+    "mtime": 1779303298.8989053,
+    "hash": "a0f770c73246e05ae3cc372f225247cf"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/utils.ts": {
+    "mtime": 1777784349.0439487,
+    "hash": "d9747b15f827d3b93e116523234c9c79"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/api/client.ts": {
+    "mtime": 1777787321.6402526,
+    "hash": "c051a3f8d9dcee63d5ae3c7ad9fbd19d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/gql/queries.ts": {
+    "mtime": 1777786205.4681478,
+    "hash": "8a554a157b24077f8180f42fe9ce8243"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-billing.ts": {
+    "mtime": 1779084854.6649806,
+    "hash": "51cafd37d03bb197887c17ca62019e8d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-numbers.ts": {
+    "mtime": 1778987629.364992,
+    "hash": "d8cd68e8952e33fd00a77d9cbf87eea6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-idempotency.ts": {
+    "mtime": 1778987694.1487257,
+    "hash": "324d4306687c3d7ec2bc637847505ebd"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-hsm.ts": {
+    "mtime": 1778988660.8449385,
+    "hash": "3b9e46036ed0cccdd0b7a1dc8fe8097f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-rtc.ts": {
+    "mtime": 1778987658.5858428,
+    "hash": "803507e2e58a2cbff7d38039700dc0b2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-pulsar-streams.ts": {
+    "mtime": 1778987685.7219915,
+    "hash": "14288be0379be5a4dd1994e2f373ddd3"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-kop-admin.ts": {
+    "mtime": 1779084816.5689626,
+    "hash": "a811e09951eb09bcda292bee458934e6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-segment-translate.ts": {
+    "mtime": 1779084831.0017493,
+    "hash": "4a73476888a72d5c312a26797cd7660b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-rcs-send.ts": {
+    "mtime": 1778987670.7859917,
+    "hash": "cfffff8bda88f61068ea1a0ebc43c48c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-evals.ts": {
+    "mtime": 1779016336.889536,
+    "hash": "3dbf30b1b6892bedc16e381a36621477"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-agent-graph.ts": {
+    "mtime": 1778988650.2149503,
+    "hash": "3a3e88d78c912534baabeb9b770cb618"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-cost-log.ts": {
+    "mtime": 1778988668.946971,
+    "hash": "48cc6df036cc798af1e06c53bbd62df0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/use-centrifugo.ts": {
+    "mtime": 1779085747.7551935,
+    "hash": "6ad297c565dd7b3693f0c7a4d9cb414f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/apps/dashboard/lib/hooks/index.ts": {
+    "mtime": 1779085755.33379,
+    "hash": "9eb0724326440a8432a44fae9edb8dfb"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/scripts/build-schema.mjs": {
+    "mtime": 1777782270.7771652,
+    "hash": "02d25529190db3287e04ede7c2096784"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/index.js": {
+    "mtime": 1779018106.3323133,
+    "hash": "344974af395be0c923c389ac6ba04239"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/index.d.ts": {
+    "mtime": 1779018106.3341568,
+    "hash": "09f3741067e75ede76c30970ab1351b4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/wasm.d.ts": {
+    "mtime": 1779018106.3323133,
+    "hash": "6cfa5c5e0b5de6abfc20f2532414712c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/edge.d.ts": {
+    "mtime": 1779018106.3323133,
+    "hash": "b1a34f9b323447f227db5aa901d5f3a9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/wasm.js": {
+    "mtime": 1779018106.3323133,
+    "hash": "bbcf598f2dc307ff10041461e46c051f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/edge.js": {
+    "mtime": 1779018106.3323133,
+    "hash": "917ae7dc57b9c153f06ca1e2ecce1a4c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/default.d.ts": {
+    "mtime": 1779018106.3323133,
+    "hash": "6cfa5c5e0b5de6abfc20f2532414712c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/default.js": {
+    "mtime": 1779018106.3323133,
+    "hash": "1f0db1021cfeac03b7418b20a4eedd9c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/index-browser.js": {
+    "mtime": 1779018106.3323133,
+    "hash": "bbcf598f2dc307ff10041461e46c051f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/runtime/edge-esm.js": {
+    "mtime": 1779018106.3368435,
+    "hash": "15821fa6980edcb9b64b1865f25b8157"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/runtime/index-browser.d.ts": {
+    "mtime": 1779018106.335935,
+    "hash": "1e7903aca521a7d99dbec5a0326869a9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/runtime/library.d.ts": {
+    "mtime": 1779018106.334848,
+    "hash": "e54698694a31b910b17d9ba7cb94d045"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/runtime/wasm.js": {
+    "mtime": 1779018106.336314,
+    "hash": "952d4c9478106839749640fb5a16eb52"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/runtime/edge.js": {
+    "mtime": 1779018106.3368435,
+    "hash": "ef2cdf9fbff77bc248a9b351752d1f41"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/runtime/react-native.js": {
+    "mtime": 1779018106.336314,
+    "hash": "081c2344052e924d1c98e78b697d6175"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/runtime/library.js": {
+    "mtime": 1779018106.3378584,
+    "hash": "db7d9eb928156875559563848c73594c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/generated/runtime/index-browser.js": {
+    "mtime": 1779018106.3352685,
+    "hash": "47ad277444d7de18b821d36c0c81a9d1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_csv_mappings.sql": {
+    "mtime": 1778745039.2219274,
+    "hash": "7fe22881f2b0dbbaf3a300b520dcd273"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_notification_cascade.sql": {
+    "mtime": 1778837583.3486326,
+    "hash": "8709dee08629d0f2b3106e7a93e81d0c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_bounce_handler.sql": {
+    "mtime": 1778838420.7571223,
+    "hash": "33f81eeb77c3598d70e546d78f2f03e9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_push_tokens.sql": {
+    "mtime": 1778837556.8958802,
+    "hash": "caf5dc4dde0cbc9930abe15c7ee3d794"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_conversation_sla.sql": {
+    "mtime": 1778836486.7326052,
+    "hash": "1f9e69886ce69ac8ede0a173dc6cfc3b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_inbox_snooze.sql": {
+    "mtime": 1780164745.8213634,
+    "hash": "24737040632d9fec5afa00dc61bb062b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_email_sender_auth.sql": {
+    "mtime": 1778774849.850996,
+    "hash": "51fb52cfa265575e4dbfd04f7fd0d80c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_resource_snapshots.sql": {
+    "mtime": 1778128153.1694715,
+    "hash": "e04d79c9495d3b53e7e79f668d1b8b37"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_rls.sql": {
+    "mtime": 1777782630.5781412,
+    "hash": "a779f4b84a359edf0f67850ddbfa264f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_inbound_routing.sql": {
+    "mtime": 1778835830.733181,
+    "hash": "d403d3c5a18059a6a3fa4e7468c82c50"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_optin_forms.sql": {
+    "mtime": 1778836463.5727274,
+    "hash": "0bb5c6f0dcb55df0c3b464218fff95ea"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_cost_anomalies.sql": {
+    "mtime": 1777911489.716605,
+    "hash": "d7380707317ea21f40957dfc8c20b19f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_conversation_notes.sql": {
+    "mtime": 1777872522.2453904,
+    "hash": "f7e206de1f488ab085f662aec9e35406"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_projects.sql": {
+    "mtime": 1778863484.4798017,
+    "hash": "1489b12f37edf327537f71d1a98d4c58"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_team.sql": {
+    "mtime": 1778862836.0700133,
+    "hash": "976828547cc30a84a78be34883d817e9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_api_keys.sql": {
+    "mtime": 1778862789.6027396,
+    "hash": "3d08330a6ae973aa9e6548003172bf8b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_routing_rules.sql": {
+    "mtime": 1777833615.2285762,
+    "hash": "d6d364852e86d26be3001154d537894f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_verify.sql": {
+    "mtime": 1777824303.6454477,
+    "hash": "511e1f738d9fc47591d0ee050a83b3d2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_carrier_outages.sql": {
+    "mtime": 1778774907.2379956,
+    "hash": "a5ba395a4c37e2443337633fdb695411"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_short_links.sql": {
+    "mtime": 1778835812.0779617,
+    "hash": "a512d9c861375d5e2182050420de903b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_impersonation.sql": {
+    "mtime": 1777869555.9401543,
+    "hash": "30cd0e8b24f5d3140f70fd3ab4926736"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_dlp_scanner.sql": {
+    "mtime": 1780072176.1710641,
+    "hash": "aad6eb962dfb8f4498522cb46c2c177a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_slack_destinations.sql": {
+    "mtime": 1777869445.6252692,
+    "hash": "90cc5627a29eca8c322d153a137c331e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_stream_topics.sql": {
+    "mtime": 1779082364.3562968,
+    "hash": "239d181ed04faef3faa63359c5c91c78"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_tenant_clones.sql": {
+    "mtime": 1777911897.2796025,
+    "hash": "83dfdb32f8280ae0896c224d530fa950"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_dlq.sql": {
+    "mtime": 1778745758.655923,
+    "hash": "97e2b35b899a9369d135e47b364e67a8"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_ab_results.sql": {
+    "mtime": 1780130556.4247248,
+    "hash": "06a5cec81a6e36583330110f9dff689d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_onboarding_sequence.sql": {
+    "mtime": 1778146410.9723601,
+    "hash": "13d589de631d225e3ac33dcac5c77315"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_workflow_runs.sql": {
+    "mtime": 1777911000.3177643,
+    "hash": "3abda9ad4262e34802684d5f9d2fa774"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_conversation_transfers.sql": {
+    "mtime": 1780074176.1688726,
+    "hash": "8db5bd70d4b2681c808a0c65c88508a8"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_consent_events.sql": {
+    "mtime": 1777912685.8447955,
+    "hash": "8d926497159f5b3b753713c5add1d2c7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_webhook_transforms.sql": {
+    "mtime": 1778774880.4719958,
+    "hash": "182afbfb4ce771e45eb26b3ec9fbaa3d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_dnc_registry.sql": {
+    "mtime": 1778820283.3170455,
+    "hash": "b5b9bc2dcb5c5aebe05918c5e03c60c1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_region_health.sql": {
+    "mtime": 1778146339.2193606,
+    "hash": "8a5dec56544c84c0156faaef2b58f048"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_api_key_rotations.sql": {
+    "mtime": 1780045468.257898,
+    "hash": "31959b9c1ef3e0555b6201b2577e2410"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_journey_events.sql": {
+    "mtime": 1780073691.8158042,
+    "hash": "cec507d8ea5a426e69183f5137f4c21f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_scheduled_imports.sql": {
+    "mtime": 1780074029.5493538,
+    "hash": "7a5301c9169ecc61a2bf75ef52597c3c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_consent.sql": {
+    "mtime": 1778838432.3331926,
+    "hash": "ca028de4bd03ad1def885ffbd45884c9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_segments.sql": {
+    "mtime": 1778862821.9228914,
+    "hash": "ade12d3af0ad13fddbf624105ac195f6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_scheduled_messages.sql": {
+    "mtime": 1778837911.707728,
+    "hash": "206d0edc28836489f65ff5de2887ec6a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_auth.sql": {
+    "mtime": 1778864326.9360125,
+    "hash": "16bd8c0f5c3fe0888193dbc1b934c589"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_knowledge_bases.sql": {
+    "mtime": 1778840012.4725726,
+    "hash": "27d89f96b836b90dc89ab7851faa8ada"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_media_transcoder.sql": {
+    "mtime": 1780075702.8295786,
+    "hash": "bb010406b8b89506d1860fb0c663a2a3"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_step_up_flows.sql": {
+    "mtime": 1777886816.273996,
+    "hash": "419886992ad75a2a3c8b33ff8c1abb79"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_voice_transcriptions.sql": {
+    "mtime": 1780075819.3587666,
+    "hash": "cdbe4f6278a2f570dc0d2abc164c8f32"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_apikey_activity.sql": {
+    "mtime": 1777873085.2239587,
+    "hash": "8bf94331dc1192c5ed24c605a2c7b777"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_feature_flags.sql": {
+    "mtime": 1780075932.2161484,
+    "hash": "92dbed7ce8d9cdeac2dba46d02210d06"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_conversion_funnels.sql": {
+    "mtime": 1780073178.5896845,
+    "hash": "1df75451732fccfc95e0b56e362b1d8d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_multilang_templates.sql": {
+    "mtime": 1780072989.4912486,
+    "hash": "625b81ff8185be76fd7da6ba8fcb7a07"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_dsr.sql": {
+    "mtime": 1777824578.3255465,
+    "hash": "603f263319e2e04d37e3092492d7600f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_provider_error_codes.sql": {
+    "mtime": 1778820312.2134864,
+    "hash": "e13b1a6acff918432a0bc1e15b26ce8c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_data_exports.sql": {
+    "mtime": 1778835851.1048453,
+    "hash": "19fe52af6117f35577526b998634373a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_provider_credentials.sql": {
+    "mtime": 1777886993.4779952,
+    "hash": "9b0856968b802e632863e87b073d9077"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_invite_tokens.sql": {
+    "mtime": 1777805479.1167855,
+    "hash": "198e6f85376730131b6319958ef9658e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_provider_failover.sql": {
+    "mtime": 1778838461.9447057,
+    "hash": "0fe9dd876eb4388fd05522692c40a4f0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_proxy_sessions.sql": {
+    "mtime": 1777833241.057305,
+    "hash": "201808feb4427a2bf99763feef430617"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_browser_extension.sql": {
+    "mtime": 1780165667.416551,
+    "hash": "24162dd16ddcbaa6a62c3475a849871c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_holiday_calendar.sql": {
+    "mtime": 1780070706.2860732,
+    "hash": "9d05863a7dbd0f8c8df1f781eba67fd5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_trial_conversion.sql": {
+    "mtime": 1780130440.6759942,
+    "hash": "22a54ef33cea20d2d337ea05ee88e611"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_smart_segments.sql": {
+    "mtime": 1780130757.671253,
+    "hash": "4d890ad39ab883202751117c963a451c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_message_attachments.sql": {
+    "mtime": 1777836164.4708543,
+    "hash": "b1893245eece7ef555423027d55db9fb"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_contact_dedup.sql": {
+    "mtime": 1778835793.247514,
+    "hash": "4e445c1d50db1c6db05b3dfdbce05379"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_dunning_state.sql": {
+    "mtime": 1779084743.647963,
+    "hash": "2f98ed76e5cc1c802fd41aeaafdbb239"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_step_up_challenges.sql": {
+    "mtime": 1780071597.2790678,
+    "hash": "25a572e729ef144de7c3f0725ce24d33"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_incidents.sql": {
+    "mtime": 1777835843.4870827,
+    "hash": "6102764041776d4f6c5ad35cb0fb00a4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_geo_fences.sql": {
+    "mtime": 1780071899.630066,
+    "hash": "624c022a67f4f7e1187a7af7b54ba2d4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_media_library.sql": {
+    "mtime": 1780075568.0045514,
+    "hash": "e6ccc595677256ece735a381bd35c405"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_workflows.sql": {
+    "mtime": 1778863501.5515316,
+    "hash": "45be97c1746cb8156d005f944254f0c9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_kb_ingestion.sql": {
+    "mtime": 1778838488.06676,
+    "hash": "cca3b46dd1f6aaea2875498b1114d3b8"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_llm_model_cards.sql": {
+    "mtime": 1779019191.9752586,
+    "hash": "7408c40628d6a60b20abdda5150599e7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_social_dm.sql": {
+    "mtime": 1778837569.9041588,
+    "hash": "d3fee82877d1617946f9334c1818bdc5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_tenant_exports.sql": {
+    "mtime": 1777886596.8329976,
+    "hash": "9a98ec23e9bf97f5afae4fd1fb10681d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_usage_alerts.sql": {
+    "mtime": 1778745835.3299224,
+    "hash": "3b4e610058e0e4cbaec3ea59da5acfc4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_presence.sql": {
+    "mtime": 1780074443.9087646,
+    "hash": "8362eef7fc1fa1cf4f09baf52fc8de7f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agent_cost_attribution.sql": {
+    "mtime": 1780130661.5129929,
+    "hash": "39a911d763970462ebd322f9cd433064"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_surveys.sql": {
+    "mtime": 1777869106.4114006,
+    "hash": "8667cbf8a49f625e073c75e17f762ec5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agent_graphs.sql": {
+    "mtime": 1779017679.7271812,
+    "hash": "10a236d969fe4c590be82ce452d119eb"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_contact_preferences.sql": {
+    "mtime": 1778840036.600444,
+    "hash": "94ee1d12f982ff1204e99c5b7baac01d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_campaigns.sql": {
+    "mtime": 1778836403.534773,
+    "hash": "1d4985c28808276994893240c40fc7f1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_email_heatmap.sql": {
+    "mtime": 1780072787.4767811,
+    "hash": "23f43733fb4457c3fbc026d9ecf6ec97"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_residency_migrations.sql": {
+    "mtime": 1777912336.9918985,
+    "hash": "61fef350facdc66e8de4363b1b0c6588"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_number_masking.sql": {
+    "mtime": 1778820214.3665879,
+    "hash": "dacbb9c08e79114994634249775eb801"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_scheduled_reports.sql": {
+    "mtime": 1777913560.9217227,
+    "hash": "8859b650d5dbd6bf145b849c5332e480"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_conversation_reassignments.sql": {
+    "mtime": 1777914031.1420176,
+    "hash": "655c2c3c8eeda2bfe56b08c67c0069bf"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_message_events.sql": {
+    "mtime": 1778840049.1999795,
+    "hash": "fbce04ddbbd71a65e5154d01a6e1808e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_dlr_reconciliation.sql": {
+    "mtime": 1780045780.2188962,
+    "hash": "a2a9946cc49cbff64dc0f4f3b9fa7420"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_promo_codes.sql": {
+    "mtime": 1780166338.6845596,
+    "hash": "de859614521a575694792ab67a47030a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_contact_timeline.sql": {
+    "mtime": 1778837900.922274,
+    "hash": "0369c610598387b37ca57b7e4d765f9f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_contacts.sql": {
+    "mtime": 1778862774.872378,
+    "hash": "266b8f4d24a9b8fb3fd3651d8b457297"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_sso_config.sql": {
+    "mtime": 1778745581.288924,
+    "hash": "a7d7a262bcf8f01117cb65886f98d05f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_lookup_cache.sql": {
+    "mtime": 1777824484.6789365,
+    "hash": "e1941dcf8ad45220be41a3094a3dc149"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_template_experiments.sql": {
+    "mtime": 1777821045.4382772,
+    "hash": "94c6b27faa7d281965e2a1dbd57e6bec"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_csat_responses.sql": {
+    "mtime": 1780073400.4427292,
+    "hash": "1648de829f84e8c25e385033bc33681a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_rcs.sql": {
+    "mtime": 1778837530.255696,
+    "hash": "733c1df2fdac4cf57a46e4d8f09c6cac"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_api_recordings.sql": {
+    "mtime": 1780074302.0630257,
+    "hash": "b9e31b057f6fa7bdd48912451da7194d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_audit_chain_verifications.sql": {
+    "mtime": 1777911360.0366058,
+    "hash": "12f9c10f26e2362b123605e935188f0c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_voice_sessions.sql": {
+    "mtime": 1778837877.6067665,
+    "hash": "bf52c799d204502d460b794c7721b17f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_webhook_replay.sql": {
+    "mtime": 1780072049.606065,
+    "hash": "15049bdebee25bfdc5eff48b74a692d5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_saved_replies.sql": {
+    "mtime": 1777869342.1544092,
+    "hash": "cf5e5d146f7dbe554cb13e39e836a3de"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_email_domain_auth.sql": {
+    "mtime": 1778837890.8759897,
+    "hash": "53df2293930efd07564e2e50fed561fa"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_india_dlt.sql": {
+    "mtime": 1778820183.201013,
+    "hash": "7e2f0a7f9320ad32d689952e0f4f164a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_replication_lag.sql": {
+    "mtime": 1780045871.3478956,
+    "hash": "42c083966bec55e429ec8f1e8ecbf8d5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_tcr_registrations.sql": {
+    "mtime": 1778758333.9008462,
+    "hash": "46dc92308e7926a1603228204f4cccd7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_tenant_dek_columns.sql": {
+    "mtime": 1777797893.3179557,
+    "hash": "c839e717f67b51c993cb9b292cff56ec"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_preference_center.sql": {
+    "mtime": 1778745671.0539236,
+    "hash": "92de8096a5644a53a574e25e10b023ca"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agent_capacity.sql": {
+    "mtime": 1777886436.8139985,
+    "hash": "3c8adb364957c74e44ed826eeedb5954"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_deploy_hooks.sql": {
+    "mtime": 1778745360.5489254,
+    "hash": "941f1644cf42a711e3ff4efcacd6ae6b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_siem_forwarders.sql": {
+    "mtime": 1778146220.8663614,
+    "hash": "cb96a8eab39e0fcf91107dc27f22dbc2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_oauth_apps.sql": {
+    "mtime": 1780045663.9078968,
+    "hash": "cd3216dce2decc06f3a0219badd789c3"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_email_reputation.sql": {
+    "mtime": 1778820246.9118524,
+    "hash": "f3d3a43689845787245f154f3348af74"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_bot_verification.sql": {
+    "mtime": 1780164853.498586,
+    "hash": "9ee441fb770a263dd96c8ab93ed4a71d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_sla_policies.sql": {
+    "mtime": 1777886013.151649,
+    "hash": "8b3acfb9c48c9dbfae47119be2a58424"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_channel_quota.sql": {
+    "mtime": 1780164596.7832282,
+    "hash": "54044218eb2d413243b68267fee4af30"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_sms_rate_cards.sql": {
+    "mtime": 1778758559.9328449,
+    "hash": "902dedef25d3d4c3de41fec988bde5ba"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_bulk_jobs.sql": {
+    "mtime": 1777873695.4618804,
+    "hash": "01a610b88159143618e171acf4695045"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_conversations.sql": {
+    "mtime": 1778862807.17252,
+    "hash": "4a52ec315c654be857745c588175a8a6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_byok_credentials.sql": {
+    "mtime": 1779018649.4779384,
+    "hash": "70e62aa1b82c11a1fd451f47237c6d5e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_contact_tags.sql": {
+    "mtime": 1777913724.6745355,
+    "hash": "1db1256818a5b18285382d62ecd98204"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_webhook_secrets.sql": {
+    "mtime": 1777833354.4643173,
+    "hash": "afe35cd697d87129c0c952a51bb61967"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_tenants.sql": {
+    "mtime": 1778864322.7846148,
+    "hash": "d561a635fc4ec1d4af5ba87e26d68dce"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_message_templates.sql": {
+    "mtime": 1778865172.497734,
+    "hash": "c2bc4cd2f7cc7040575ab7aaf0129f60"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_webhook_deliveries.sql": {
+    "mtime": 1778838474.2379022,
+    "hash": "ed235c22f113ab1f7aeb6c9da463ea95"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agent_eval_reports.sql": {
+    "mtime": 1779015249.205372,
+    "hash": "24b9edeb906dac578990aeea2f82965c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_plans.sql": {
+    "mtime": 1777802814.0018885,
+    "hash": "8a4443cbf094f819047012b7c22b8243"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_template_blocks.sql": {
+    "mtime": 1778758496.8888452,
+    "hash": "1fff9e6725aecbd44a1ddec3f19d36d1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_warmup_ramp.sql": {
+    "mtime": 1780164422.6886065,
+    "hash": "031af8965ed6a2be20ae08a12c1b2ddb"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_two_factor.sql": {
+    "mtime": 1780074562.2771988,
+    "hash": "50f1405a8a343ec74df3532bbe217cf2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_link_policies.sql": {
+    "mtime": 1778061933.1618757,
+    "hash": "0f3980a47df11cbf60a1305baeb3f35a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_reseller_accounts.sql": {
+    "mtime": 1780165846.0016859,
+    "hash": "d4de7056b4e14c0fd9b8598c782dc593"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agent_budgets.sql": {
+    "mtime": 1777913235.8472881,
+    "hash": "cd671d490f19198b6487c941981ebc50"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_api_changelog.sql": {
+    "mtime": 1778745915.869922,
+    "hash": "8d3e2909e4c0deb959a5c4d18301cad6"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_kb_ingestion_jobs.sql": {
+    "mtime": 1778061813.7478764,
+    "hash": "0102479190cee42349f3521eba220614"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_number_porting.sql": {
+    "mtime": 1778774784.4129963,
+    "hash": "1e9ebe1fd84614bd69e3064882a2a609"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_stir_shaken.sql": {
+    "mtime": 1778837544.6071067,
+    "hash": "a8ec34fdde4eee88eb0547e5018d88d7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agent_skills.sql": {
+    "mtime": 1780165508.3341122,
+    "hash": "6f4a6b390803a99f473e8cd0830c94a9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agent_availability.sql": {
+    "mtime": 1778837923.7227323,
+    "hash": "a691b7f7b52d728c7c0edf35e70b7f66"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agents.sql": {
+    "mtime": 1778865187.4891157,
+    "hash": "8095e987ca1baa5a150395346163b6fd"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_agent_evals.sql": {
+    "mtime": 1777833474.446671,
+    "hash": "4296111f36009589c77f8e9a8b6b50a1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_engagement_score.sql": {
+    "mtime": 1780076051.156057,
+    "hash": "15697c927976293002da9eef952164b7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_ivr_flows.sql": {
+    "mtime": 1778758366.340846,
+    "hash": "dd408f0a5966d2841249d65fa8bfcb9e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_chaos_exercises.sql": {
+    "mtime": 1777912840.1673567,
+    "hash": "12620dee817322d3ade0e956b55a57f1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_out_of_office.sql": {
+    "mtime": 1780046524.7928915,
+    "hash": "aae64ec162cc1499721397e973199e4c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_region_failover.sql": {
+    "mtime": 1778758529.4688451,
+    "hash": "a66ab1541770da55c4bff6fdea844016"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_deflection_metrics.sql": {
+    "mtime": 1780046170.0058937,
+    "hash": "0e9f2456980bbb93c749cebacd3911c5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_backup_drills.sql": {
+    "mtime": 1777910344.672612,
+    "hash": "090891cca19ddd44256aa4a18b4c92f7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_brand_safety.sql": {
+    "mtime": 1780130861.7169876,
+    "hash": "61c1500e147248fb2dbcfd288cf18380"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_ab_experiments.sql": {
+    "mtime": 1778835776.0144281,
+    "hash": "28ae967380dd7e95dbf50d3fc0e09fa5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_persisted_queries.sql": {
+    "mtime": 1780071286.1640697,
+    "hash": "5466a4512bb605199c5862f9e694fa23"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_voice_recordings.sql": {
+    "mtime": 1777912490.4628623,
+    "hash": "666242cdd7f4f557c16f588725018a0b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_contact_imports.sql": {
+    "mtime": 1778838641.3159914,
+    "hash": "fd87047b97a51e5ebbf1352ade9d7aa8"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_pricing_quotes.sql": {
+    "mtime": 1780046411.9358923,
+    "hash": "0ee12cb4a1ac8d7cfa7ee9122feb5aed"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_churn_risk.sql": {
+    "mtime": 1780045561.1868975,
+    "hash": "c28c737b9d0fd7167cd24bb409553730"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_custom_fields.sql": {
+    "mtime": 1780166069.9052503,
+    "hash": "4c9e1d7616136ea24111ab8e09064e2d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_message_retry_policies.sql": {
+    "mtime": 1778836445.4205294,
+    "hash": "a8be18005f5461e8f9eb496acc990805"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_sender_identities.sql": {
+    "mtime": 1778836426.8407385,
+    "hash": "e1d834b53498b0b0ac2e7549b61dc066"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_rate_limit_overrides.sql": {
+    "mtime": 1777910482.6016111,
+    "hash": "c5a4fb7e2c60d5a3b89ad912c4c8037e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_audit_events.sql": {
+    "mtime": 1778867423.7223344,
+    "hash": "bd4dfb8ea2c480522f002027d7334d8d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_suppression_list.sql": {
+    "mtime": 1778840024.7987325,
+    "hash": "be71d0d4b123f858858702322d46c5bb"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_webrtc_signaling.sql": {
+    "mtime": 1780164266.388988,
+    "hash": "d281714441177615b9ee8b7c82031db7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_prompt_library.sql": {
+    "mtime": 1778127614.539475,
+    "hash": "e4df4d8abe5b65dc61133e7988d8fa22"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_whatsapp_templates.sql": {
+    "mtime": 1778774811.9079962,
+    "hash": "df05d9a0dfcbe9c671a84d7c76b46928"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_usage_records.sql": {
+    "mtime": 1778840061.0845513,
+    "hash": "fc35127096b4392f23a1d2070f166a70"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/prisma/migrations/_seed_channels.sql": {
+    "mtime": 1778863493.4591715,
+    "hash": "1e5dbf4fba6c2f6e7a770972ba59dd8c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/shared-go/pulsar/pulsar.go": {
+    "mtime": 1778986810.844997,
+    "hash": "75d5755892ba6698046ae18ec7702730"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/shared-go/pulsar/admin.go": {
+    "mtime": 1778986833.9449968,
+    "hash": "a7711031303e0fdfe9c8b6bb50cf24f7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/react/tsup.config.ts": {
+    "mtime": 1777815246.4970696,
+    "hash": "91e62c3871382c95cdd88a637294b177"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/react/src/index.tsx": {
+    "mtime": 1777815278.6822424,
+    "hash": "a25419bf2031921bde1b675a1adf541f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/ios/Package.swift": {
+    "mtime": 1777834848.2935708,
+    "hash": "f8dad8c3208f43705e2c80c677db95a9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/ios/Sources/Com0/DeviceRegistration.swift": {
+    "mtime": 1777834938.4525583,
+    "hash": "c01aa43137157739dea1a664e398ed3a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/ios/Sources/Com0/Client.swift": {
+    "mtime": 1777834881.2005424,
+    "hash": "e0421f12fb866580f46142d9abf8f6b5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/ios/Sources/Com0/Models.swift": {
+    "mtime": 1777834901.1983159,
+    "hash": "5ed322bda989415c5fb4112cdffc63bd"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/ios/Sources/Com0Push/PushRegistration.swift": {
+    "mtime": 1777834920.0949702,
+    "hash": "e82edebc38e9d4a9928e2d11be5e7afa"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/angular/tsup.config.ts": {
+    "mtime": 1777823878.3236346,
+    "hash": "1124725e1167f3fd0af7c60eb1591c7c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/angular/src/index.ts": {
+    "mtime": 1777823904.0799904,
+    "hash": "ce59d90d1499226d4f21edad121ad548"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/web/tsup.config.ts": {
+    "mtime": 1777808765.6599197,
+    "hash": "55efe418b3f888f0b7ed30d86abaf951"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/web/src/widget-api.ts": {
+    "mtime": 1777808935.6855233,
+    "hash": "4108e55d04aa069aa9aab939783b2827"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/web/src/widget-ui.ts": {
+    "mtime": 1777808984.7959156,
+    "hash": "bc9b18a0860ad101264894190c4be929"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/web/src/client.ts": {
+    "mtime": 1777808864.6966448,
+    "hash": "673c08f109fee7470d1bf7caa00444cc"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/web/src/widget.ts": {
+    "mtime": 1777809003.4563613,
+    "hash": "9cecd2b154f92b365835b46a3c1f92ff"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/web/src/index.ts": {
+    "mtime": 1777808912.7612462,
+    "hash": "5bb8139ca340ff7e00f2ebb7fbc76259"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/vue/tsup.config.ts": {
+    "mtime": 1777819392.172335,
+    "hash": "ec4f71c93a817abbbc9fe8d1ec74f963"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/vue/src/index.ts": {
+    "mtime": 1777819440.6124074,
+    "hash": "10262d8cfa0e8db7ea08b529ad045ba3"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/android/build.gradle.kts": {
+    "mtime": 1777834972.1494257,
+    "hash": "5b74181d06de261d72d66b85a3269fa0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/android/settings.gradle.kts": {
+    "mtime": 1777834978.7279787,
+    "hash": "60854de0c31646b86345de113dfca21b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/android/com0-core/build.gradle.kts": {
+    "mtime": 1777834986.8266566,
+    "hash": "f2a2a419cad277537cfe401f4a69145b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/android/com0-core/src/main/kotlin/com/com0/Client.kt": {
+    "mtime": 1777835016.4461083,
+    "hash": "3f8e936f731795148d86f95aafa05233"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/android/com0-core/src/main/kotlin/com/com0/Models.kt": {
+    "mtime": 1777835032.428414,
+    "hash": "ad43573fa94e490af0f249cdb016d43f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/android/com0-android/build.gradle.kts": {
+    "mtime": 1777835042.2022069,
+    "hash": "b9b51774e0111ae598248d8da2cbda09"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/android/com0-android/src/main/kotlin/com/com0/android/Com0PushRegistrar.kt": {
+    "mtime": 1777835078.8781447,
+    "hash": "3fa07402df1f4044c87f400ecb3556d0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/tsup.config.ts": {
+    "mtime": 1777785208.8679352,
+    "hash": "99f8df5342de1d9d62dd722df060765c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/src/webhooks.ts": {
+    "mtime": 1778128304.0654707,
+    "hash": "c8a25e5a9d0ee8fec171a12e1a3ffc95"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/src/index.ts": {
+    "mtime": 1777785318.2475727,
+    "hash": "4ef54e420c9a0d1d167d7f17eb87f758"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/src/errors/index.ts": {
+    "mtime": 1777785226.054513,
+    "hash": "978736aa0e9f52e2234315420f37da86"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/src/resources/agents.ts": {
+    "mtime": 1777785303.3260472,
+    "hash": "98eaaf7b7123ae101c0cfa73fd02e811"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/src/resources/templates.ts": {
+    "mtime": 1777785287.1979554,
+    "hash": "d32c5729c2be6955bc8d29e45aa5a934"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/src/resources/messages.ts": {
+    "mtime": 1777785269.5867355,
+    "hash": "3f163b00500fd85cef689df361f4dc70"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/src/resources/contacts.ts": {
+    "mtime": 1777785279.5376017,
+    "hash": "1c36d276e09b8e7aac7e4b7e6d98f091"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/src/internal/http.ts": {
+    "mtime": 1777785253.0184362,
+    "hash": "fe8e78914fb2587034e254784b564084"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/test/webhooks.test.ts": {
+    "mtime": 1777785348.686767,
+    "hash": "b9073c8f690c23c4dc75d9bdbdea51c7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/go/contacts.go": {
+    "mtime": 1777796045.2792523,
+    "hash": "4e774c30f2a3f7a06939144cbefe4aff"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/go/com0.go": {
+    "mtime": 1777795989.545618,
+    "hash": "c6c483e188df79330b5b4627187109f7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/go/messages.go": {
+    "mtime": 1777796022.2646117,
+    "hash": "7033198fbeb022de0ddca694748f7aaf"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/go/agents.go": {
+    "mtime": 1777796063.6627867,
+    "hash": "61b1dde40b8b123478d764f05a62b408"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/go/webhooks/verify.go": {
+    "mtime": 1777796092.8386927,
+    "hash": "016660beb47bf70fac462cc480cfae76"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/go/webhooks/verify_test.go": {
+    "mtime": 1777796117.518341,
+    "hash": "84e49ba2d99cfd3ff71a6d68618c495d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/tests/test_webhooks.py": {
+    "mtime": 1777787623.6357791,
+    "hash": "b2990da274ffaaa6180e6f227fb8df73"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/src/com0/webhooks.py": {
+    "mtime": 1777787602.1865351,
+    "hash": "ae731d960684beda1b79c2c50686c4e0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/src/com0/client.py": {
+    "mtime": 1777787584.732056,
+    "hash": "bc0f71974d4d95295f9c83cdc0e6a05e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/src/com0/errors.py": {
+    "mtime": 1777787495.8782723,
+    "hash": "de204eb1a97c1bf0f7373cad92f6a1c9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/src/com0/models.py": {
+    "mtime": 1777787510.9049323,
+    "hash": "623cb7dd240f027f2212bb91375b4903"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/src/com0/_transport.py": {
+    "mtime": 1777787534.8900328,
+    "hash": "bd4f6ef26eb448492453a5b71c0ef44d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/src/com0/resources.py": {
+    "mtime": 1777787565.8577075,
+    "hash": "0a6672d5bc7638e46433b343a305461b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/src/com0/__init__.py": {
+    "mtime": 1777787483.4852679,
+    "hash": "6206538c04dd2f26ac7dbb80328e3bab"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/docker/init/clickhouse/01-databases.sql": {
+    "mtime": 1777782188.2027924,
+    "hash": "dcfce3cca22537e04ba8110fe264b319"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/docker/init/postgres/01-init.sql": {
+    "mtime": 1777782181.8790336,
+    "hash": "e64a43a0afca04718dbf951cd562b462"
+  },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/dispatcher-email/cmd/main.go": {
     "mtime": 1777783977.4482574,
     "hash": "674164b3199ca53ef78ea436f71c873f"
@@ -716,8 +2212,8 @@
     "hash": "a99c191ca4c799c72286cae90892e3ac"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/app.module.ts": {
-    "mtime": 1780130977.531209,
-    "hash": "0d534e92f47d8e1e9d0281554ae69bbc"
+    "mtime": 1780166781.7028832,
+    "hash": "32174acdad4602a173df76681898b138"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/saved-replies/saved-replies.controller.ts": {
     "mtime": 1777869395.0734518,
@@ -822,6 +2318,18 @@
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/conversations/reassignments.service.ts": {
     "mtime": 1777914118.9378903,
     "hash": "e0e048543bb282aa516dbdd155889f34"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/warmup-ramp/warmup-ramp.service.ts": {
+    "mtime": 1780164484.8728094,
+    "hash": "6a56e895c6021c5073504c7bf70dd9d0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/warmup-ramp/warmup-ramp.module.ts": {
+    "mtime": 1780164544.0042994,
+    "hash": "cc0617e9bf630d31d5bd33eb2d3f985e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/warmup-ramp/warmup-ramp.controller.ts": {
+    "mtime": 1780164519.6752412,
+    "hash": "8ee4b93f439ac10604915adac0eabd43"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/email-onboarding/email-onboarding.module.ts": {
     "mtime": 1777835457.5738401,
@@ -1107,6 +2615,18 @@
     "mtime": 1778921103.660907,
     "hash": "4e45e81da3cfb9f3e59c094fa50a6fe4"
   },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/reseller-accounts/reseller-accounts.service.ts": {
+    "mtime": 1780165925.0336578,
+    "hash": "a8a2f76a270ffa0a39f0edb11f45c7f4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/reseller-accounts/reseller-accounts.controller.ts": {
+    "mtime": 1780165975.8298442,
+    "hash": "d19d72bfcc5ecf649a17b3278b378dae"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/reseller-accounts/reseller-accounts.module.ts": {
+    "mtime": 1780166011.774304,
+    "hash": "b76a0677d9c404ee8abecb821b182ed9"
+  },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/abuse/abuse.controller.ts": {
     "mtime": 1777873878.3670497,
     "hash": "734b4ff7bf598c510f6a8177f144ca85"
@@ -1327,6 +2847,18 @@
     "mtime": 1780045540.2608976,
     "hash": "d4ae175897bcbe94d06ab288e8b9d2ba"
   },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/webrtc-signaling/webrtc-signaling.controller.ts": {
+    "mtime": 1780164372.1440296,
+    "hash": "391fbbac4f946a3c838a1a06f4257f27"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/webrtc-signaling/webrtc-signaling.service.ts": {
+    "mtime": 1780164338.2069874,
+    "hash": "4f5ed66252d54aaa2993d042b043e86e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/webrtc-signaling/webrtc-signaling.module.ts": {
+    "mtime": 1780164380.7070172,
+    "hash": "329a34d3c818a1bdead4d99762e87bf7"
+  },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/usage-alerts/usage-alerts.module.ts": {
     "mtime": 1778745895.837922,
     "hash": "0a4a4591eb2c3f624eeeb9e307223113"
@@ -1423,6 +2955,18 @@
     "mtime": 1777824663.6548972,
     "hash": "71c26e803baaa46418659d3bed1f54ec"
   },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/inbox-snooze/inbox-snooze.controller.ts": {
+    "mtime": 1780164807.9053535,
+    "hash": "6f81ff3289334153ee66ddc3913b785d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/inbox-snooze/inbox-snooze.module.ts": {
+    "mtime": 1780164816.309168,
+    "hash": "5685b7ee3919e52057e66204bf2565be"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/inbox-snooze/inbox-snooze.service.ts": {
+    "mtime": 1780164788.0496402,
+    "hash": "5bb9d53ea6ed1c66eaa8402650864a89"
+  },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/ab-results/ab-results.controller.ts": {
     "mtime": 1780130623.841993,
     "hash": "7bb6bdd7183aa25aa4f8bcd0e2668b26"
@@ -1506,6 +3050,18 @@
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/preferences/preferences.module.ts": {
     "mtime": 1778840240.3224392,
     "hash": "5ea853c739394544f464c33fe2a2dce2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/custom-fields/custom-fields.module.ts": {
+    "mtime": 1780166225.2414012,
+    "hash": "304a3e8a4a35c542f1debb6ac94f2bae"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/custom-fields/custom-fields.service.ts": {
+    "mtime": 1780166144.2022617,
+    "hash": "d0758188eb447afeb565a8def9cb1d90"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/custom-fields/custom-fields.controller.ts": {
+    "mtime": 1780166189.0794048,
+    "hash": "ba07b8c9bb768bb213acd3f57074d18f"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/carrier-outages/carrier-outages.controller.ts": {
     "mtime": 1778775393.9759927,
@@ -1779,6 +3335,18 @@
     "mtime": 1778836722.94709,
     "hash": "2d2f3e4b7462b34a4164beaa1e7d2992"
   },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/channel-quota/channel-quota.module.ts": {
+    "mtime": 1780164715.1129708,
+    "hash": "c0116ea98ca2fcbed6d281bf10eec551"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/channel-quota/channel-quota.service.ts": {
+    "mtime": 1780164667.1085503,
+    "hash": "101acd78e9830c1b0372eb7c12c0fa0c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/channel-quota/channel-quota.controller.ts": {
+    "mtime": 1780164706.4731567,
+    "hash": "538b4fd7e174bf1b357854b395e94b63"
+  },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/oauth-apps/oauth-apps.controller.ts": {
     "mtime": 1780045749.2368963,
     "hash": "0aeb3ad52677796beebc66d94d56c602"
@@ -1870,6 +3438,18 @@
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/email-reputation/email-reputation.module.ts": {
     "mtime": 1778834942.0981748,
     "hash": "c6b1de6f13c601f3779d473430da993f"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/bot-verification/bot-verification.service.ts": {
+    "mtime": 1780164922.9804401,
+    "hash": "0714ced5116a211f95e8bcce6ee3a369"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/bot-verification/bot-verification.module.ts": {
+    "mtime": 1780164959.7750752,
+    "hash": "24673bbfee50d82363d25ee2d295161a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/bot-verification/bot-verification.controller.ts": {
+    "mtime": 1780164950.2903538,
+    "hash": "4eadb540abde5f56e6112b64d9d3bb42"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/conversation-sla/conversation-sla.controller.ts": {
     "mtime": 1778836718.2535799,
@@ -2250,6 +3830,18 @@
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/stir-shaken/stir-shaken.module.ts": {
     "mtime": 1778837789.1602294,
     "hash": "79265411e91c00e9fc697d471410dd58"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/browser-extension/browser-extension.controller.ts": {
+    "mtime": 1780165769.344238,
+    "hash": "f6860d17dacde4f5d1c326b0aed2e970"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/browser-extension/browser-extension.module.ts": {
+    "mtime": 1780165802.3879895,
+    "hash": "cf24c0a6babe3c2452b1d74b5607c867"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/browser-extension/browser-extension.service.ts": {
+    "mtime": 1780165738.0374987,
+    "hash": "a405e116dcb37e1b2cc18008759f505e"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/inbound-classifier/inbound-classifier.module.ts": {
     "mtime": 1778145937.0423632,
@@ -2739,6 +4331,18 @@
     "mtime": 1777783365.561284,
     "hash": "a0e8c5266c34359bf43b1d2ba0ebc5c0"
   },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agent-skills/agent-skills.controller.ts": {
+    "mtime": 1780165607.132044,
+    "hash": "dbed5e15623a0ef07865b907eb50e044"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agent-skills/agent-skills.service.ts": {
+    "mtime": 1780165573.7672052,
+    "hash": "9c64f067a9eea625248c5fce30c636fa"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/agent-skills/agent-skills.module.ts": {
+    "mtime": 1780165620.3411574,
+    "hash": "042373719b7e272d278270224030b2a8"
+  },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/engagement-score/engagement-score.controller.ts": {
     "mtime": 1780129894.6679976,
     "hash": "cc54a7649aae312c0d639bca9a645f17"
@@ -2858,6 +4462,18 @@
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/conversation-transfer/conversation-transfer.controller.ts": {
     "mtime": 1780074252.8299215,
     "hash": "bc9e82986d839760bd90c7c2acc75b1b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/promo-codes/promo-codes.controller.ts": {
+    "mtime": 1780166519.6445465,
+    "hash": "1350c5014041c2c1a4f29a64420e9176"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/promo-codes/promo-codes.service.ts": {
+    "mtime": 1780166434.778564,
+    "hash": "3a281f88962c168cd94999fa23e965b1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/promo-codes/promo-codes.module.ts": {
+    "mtime": 1780166584.754194,
+    "hash": "e79e1ae8877e469d57e101c5a5aafe45"
   },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/scim/scim.controller.ts": {
     "mtime": 1777873337.9528666,
@@ -3103,6 +4719,210 @@
     "mtime": 1777803303.786555,
     "hash": "73951f7843f049572cce3b31254da9b3"
   },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/tsup.config.ts": {
+    "mtime": 1777834092.0033062,
+    "hash": "c2b6efddefe398c3ea7d107dd4619033"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/src/parse.ts": {
+    "mtime": 1777834140.711877,
+    "hash": "601734b402b07f1cd4afe50544445f49"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/src/config.ts": {
+    "mtime": 1777834109.5042298,
+    "hash": "8fcd01307e08056853044832ac1e67d2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/src/http.ts": {
+    "mtime": 1777834125.6800838,
+    "hash": "b89d67ecb9ad4a11ffd61b887e416e88"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/src/bin.ts": {
+    "mtime": 1777834229.5185642,
+    "hash": "bc379a9f8e762454e4f784e4071ff1c1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/src/commands/list.ts": {
+    "mtime": 1777834178.3088615,
+    "hash": "5f26c30626caa166fb3ff261db13e9fc"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/src/commands/send.ts": {
+    "mtime": 1777834156.849305,
+    "hash": "fe9ab943e20ca026110059551325895d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/src/commands/logs.ts": {
+    "mtime": 1777834194.3927104,
+    "hash": "0c551a4fdb1b595c809d1c226789bdc0"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/src/commands/login.ts": {
+    "mtime": 1777834209.0254827,
+    "hash": "97e151c9b19946d8617aa46b328850e2"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/CLAUDE.md": {
+    "mtime": 1779550223.6499717,
+    "hash": "3b6784ed402fcfede6439577026c8293"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/README.md": {
+    "mtime": 1779085920.2065737,
+    "hash": "12c5c995b578040d08ccf7ce11cbce86"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/CHANGELOG.md": {
+    "mtime": 1779301529.8664985,
+    "hash": "b15bc262e3f2ddc636a9232321c6f7de"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/AGENTS.md": {
+    "mtime": 1779549956.7248213,
+    "hash": "af2a4aa2afc255f108b61414df63a311"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/docker-compose.yml": {
+    "mtime": 1779351347.6699595,
+    "hash": "be3d02913e15dbba1834a7652a7d2252"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/pnpm-workspace.yaml": {
+    "mtime": 1777877549.2369232,
+    "hash": "102d5b19b0d0776e5dcf11afd5a3f4f5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/tools/load-test/k6/README.md": {
+    "mtime": 1779090668.5352306,
+    "hash": "c4369ffe3a063f35985b0b3105ea49ad"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/docs/compliance/baa-template.md": {
+    "mtime": 1779099813.0757692,
+    "hash": "dab0ed46ca84e10cd773d39fb91e52f5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/docs/compliance/fedramp-control-inventory.md": {
+    "mtime": 1779099855.9895473,
+    "hash": "100d496288cb48817ec3cf257047fd3c"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/observability/prometheus.yml": {
+    "mtime": 1777884629.1440573,
+    "hash": "e9c82a343e54a586640ba537d422574e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/proto/buf.gen.yaml": {
+    "mtime": 1777784425.2017035,
+    "hash": "992b7a2af5d9a52dd222c141da192992"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/packages/proto/buf.yaml": {
+    "mtime": 1777784414.5452662,
+    "hash": "361958ee284c5746f4172b031289a100"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/react/README.md": {
+    "mtime": 1777815294.0223248,
+    "hash": "40932b60c36412fb38392550fc55a2e9"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/ios/README.md": {
+    "mtime": 1777834952.8437903,
+    "hash": "d2064037e0f6a68027e96fd7ec115b20"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/angular/README.md": {
+    "mtime": 1777823913.8548248,
+    "hash": "0f823e14dfb5fe481c2901e9e5831793"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/web/README.md": {
+    "mtime": 1777809037.8379223,
+    "hash": "354439fd492f0f84dadc4be3acc2f6cf"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/web/examples/embed.html": {
+    "mtime": 1777809021.4712236,
+    "hash": "38ab0fcfc0adc137c339c44ee16209e7"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/vue/README.md": {
+    "mtime": 1777819543.48908,
+    "hash": "e1a32806a50b4becaf5222708af57503"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/android/README.md": {
+    "mtime": 1777835094.1383505,
+    "hash": "a09197d248f54b104201f3f983d1562d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/node/README.md": {
+    "mtime": 1777785362.29915,
+    "hash": "d582bd72a1bbd42706cfd3d4db7cb699"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/go/README.md": {
+    "mtime": 1777796140.1991854,
+    "hash": "0f59621da1a06bbdf5aa868dba3a81fe"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/sdks/python/README.md": {
+    "mtime": 1777787637.819055,
+    "hash": "f33729a31e36e2fcd77ec4eef863727d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/Chart.yaml": {
+    "mtime": 1779099866.3173018,
+    "hash": "dbbadc5b2f0a829902fb00c33c078ab5"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/values.yaml": {
+    "mtime": 1779099885.3709598,
+    "hash": "fcd73cb461abfe8a27e82c251d785ad3"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/profiles/production.yaml": {
+    "mtime": 1777835755.6414685,
+    "hash": "3a228cd55c58e7113df5419ee26b5dff"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/templates/extra-services.yaml": {
+    "mtime": 1777803838.093439,
+    "hash": "7f289a084645b0db5c19b8b4b33a7572"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/templates/dispatchers.yaml": {
+    "mtime": 1777784651.868273,
+    "hash": "466ae258c8d89c4b5fb18d4905f7f294"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/templates/control-plane-deployment.yaml": {
+    "mtime": 1777835776.6158051,
+    "hash": "ab357422b81cda75bf5728c8b6f0593a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/templates/podsecurity.yaml": {
+    "mtime": 1777835648.2365434,
+    "hash": "770320b75a45b1269fbb8143366a9b2d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/templates/networkpolicies.yaml": {
+    "mtime": 1777835670.563995,
+    "hash": "408c1f500ff8a5e6d9669c262c306652"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/helm/com0/templates/temporal-namespace-job.yaml": {
+    "mtime": 1779099896.3549597,
+    "hash": "0b39edefcfff6810dbf7a064c2a0d32b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/docker/docker-compose.dev.yml": {
+    "mtime": 1777910132.811593,
+    "hash": "6ece56e6718c15f279c50f1c1f947893"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/docker/observability/prometheus.yml": {
+    "mtime": 1777782197.2520776,
+    "hash": "1c513e290ec1848220c8a9976c22755b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/docker/observability/grafana/provisioning/dashboards/dashboards.yml": {
+    "mtime": 1777910042.8586137,
+    "hash": "435475ac636b248f0bf0717890ced7a1"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/docker/observability/grafana/provisioning/datasources/prometheus.yml": {
+    "mtime": 1777910029.9196138,
+    "hash": "af2017048c309fa7b65263937c3a0c1e"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/docker/gateway/kong.yml": {
+    "mtime": 1777782209.7025156,
+    "hash": "e7100b7e5c75ef9acc24b6516a0c9e5b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/schema-registry/docker-compose.yaml": {
+    "mtime": 1779099680.191961,
+    "hash": "a4c091392b2a139dba9502ae2ab899c4"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/debezium/docker-compose.yaml": {
+    "mtime": 1779090645.1320848,
+    "hash": "097fabd1d9b3437d1b3b70b7c1b87b2d"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/debezium/README.md": {
+    "mtime": 1779090667.0926902,
+    "hash": "ce2cc3edf6973f72864f9b228919805b"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/centrifugo/README.md": {
+    "mtime": 1779082293.111978,
+    "hash": "c9624a78ca57354dca7928c62f7ed041"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/deploy/terraform/multi-region/README.md": {
+    "mtime": 1777836869.855071,
+    "hash": "3f0a1f31b9c820b7c9a6a1015d854e6a"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/gateway/kong.yml": {
+    "mtime": 1777885638.2199545,
+    "hash": "43f10328f4cc55d4024d2bb70586ee10"
+  },
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/ai-agents/eval-manifest.yml": {
     "mtime": 1779080468.1359892,
     "hash": "cac1afce395acc0e6376d2b6e191e606"
@@ -3110,5 +4930,9 @@
   "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/ai-agents/README.md": {
     "mtime": 1779020457.8903713,
     "hash": "e2592798281154dca138928946bdf746"
+  },
+  "/home/anshukushwaha/95095/Backup/Desktop/learn/com0/cli/README.md": {
+    "mtime": 1777834241.959221,
+    "hash": "dc61d3646ced8226ef892a64a60223c1"
   }
 }

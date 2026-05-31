@@ -1,13 +1,42 @@
 import { Injectable } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import {
+  EngagementScoreService,
+  type EngagementEvent,
+} from '../engagement-score/engagement-score.service.js';
 
 const HARD_BOUNCE_SUBTYPES = ['GENERAL', 'NOEMAIL', 'SUPPRESSED'];
 const AUTO_SUPPRESS_ON = new Set(['HARD_BOUNCE', 'COMPLAINT', 'SPAM_REPORT']);
 
+// Map the provider's bounce event_type vocabulary onto engagement-score's
+// signed event vocabulary. Returns null for events that don't map (e.g.
+// transient soft-bounces — those don't tank the score).
+function mapToEngagementEvent(eventType: string): EngagementEvent | null {
+  switch (eventType) {
+    case 'BOUNCE':
+    case 'HARD_BOUNCE':
+      return 'BOUNCE';
+    case 'COMPLAINT':
+    case 'SPAM_REPORT':
+      return 'SPAM_REPORT';
+    case 'OPT_OUT':
+    case 'UNSUBSCRIBE':
+      return 'OPT_OUT';
+    case 'DELIVERY':
+    case 'DELIVERED':
+      return 'DELIVERED';
+    default:
+      return null;
+  }
+}
+
 @Injectable()
 export class BounceHandlerService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly engagement: EngagementScoreService,
+  ) {}
 
   // ── Ingest ────────────────────────────────────────────────────────────────
 
@@ -34,6 +63,19 @@ export class BounceHandlerService {
     const suppressionReason = this._suppressionReason(event);
     if (suppressionReason) {
       await this._addToSuppression(tenantId, event.recipient, suppressionReason, event.id);
+    }
+
+    // Bump engagement score for the affected contact.
+    // BOUNCE → -8, COMPLAINT / SPAM_REPORT → -80. Best-effort: skip if
+    // we can't resolve the contact from messageId or recipient.
+    const engagementEvent = mapToEngagementEvent(event.event_type);
+    if (engagementEvent) {
+      await this._bumpEngagement({
+        tenantId,
+        messageId: input.messageId,
+        recipient: input.recipient,
+        event: engagementEvent,
+      }).catch(() => undefined);
     }
 
     // Bump bounce-rate bucket (15-min window)
@@ -154,6 +196,47 @@ export class BounceHandlerService {
   }
 
   // ── Cron: record send counts for bounce rate denominator ─────────────────
+
+  // Resolve a contact from the inbound bounce envelope and apply the
+  // engagement-score delta. Prefers messageId → message.contactId; falls
+  // back to a recipient-email contact lookup so postmark/SES feedback-
+  // only events still hit the score.
+  private async _bumpEngagement(input: {
+    tenantId: string;
+    messageId: string | undefined;
+    recipient: string;
+    event: EngagementEvent;
+  }): Promise<void> {
+    let contactId: string | null = null;
+    if (input.messageId) {
+      const rows = await this.prisma.$queryRawUnsafe<
+        { contactId: string | null }[]
+      >(
+        `SELECT "contactId" FROM messages WHERE id = $1::uuid`,
+        input.messageId,
+      );
+      contactId = rows[0]?.contactId ?? null;
+    }
+    if (!contactId) {
+      const rows = await this.prisma.$queryRawUnsafe<
+        { id: string }[]
+      >(
+        `SELECT id FROM contacts
+         WHERE tenant_id = $1::uuid AND lower(email) = $2
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        input.tenantId,
+        input.recipient.toLowerCase(),
+      );
+      contactId = rows[0]?.id ?? null;
+    }
+    if (!contactId) return;
+    await this.engagement.recordEvent({
+      tenantId: input.tenantId,
+      contactId,
+      event: input.event,
+    });
+  }
 
   async recordSends(tenantId: string, domain: string, count: number) {
     const bucket = new Date(Math.floor(Date.now() / 900_000) * 900_000).toISOString();

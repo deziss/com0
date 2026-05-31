@@ -13,6 +13,7 @@ import { ArrayMinSize, IsArray, IsOptional, IsString } from 'class-validator';
 import type { Request } from 'express';
 import { OAuthAppsService } from './oauth-apps.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import { StepUp } from '../step-up-auth/step-up.guard.js';
 
 class RegisterAppDto {
   @IsString() name!: string;
@@ -157,6 +158,7 @@ export class OAuthGrantsController {
   }
 
   @Post(':id/revoke')
+  @StepUp('oauth.grant.revoke', { resourceFrom: 'params.id', type: 'OAuthGrant' })
   @Audit('oauth.grant.revoke', { resourceType: 'OAuthGrant' })
   revoke(
     @Req() req: Request,

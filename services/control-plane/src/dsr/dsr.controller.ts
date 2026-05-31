@@ -16,6 +16,7 @@ import { Type } from 'class-transformer';
 import type { Request } from 'express';
 import { DsrService } from './dsr.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import { StepUp } from '../step-up-auth/step-up.guard.js';
 
 class RectifyPatchDto {
   @IsOptional() @IsString() firstName?: string;
@@ -50,12 +51,14 @@ export class DsrController {
   constructor(private readonly dsr: DsrService) {}
 
   @Post()
+  @StepUp('dsr.create', { type: 'DsrRequest' })
   @Audit('dsr.create', { resourceType: 'DsrRequest' })
   @ApiOperation({
     summary:
       'File a data subject rights request — EXPORT, DELETE, RECTIFY, RESTRICT, or OBJECT. ' +
-      'Runs synchronously today; production wires an async worker. The response includes ' +
-      'a `bundleUrl` for EXPORT requests.',
+      'Requires a fresh step-up challenge (action=dsr.create) — GDPR-level mutations get ' +
+      'the same security gate regardless of kind. Runs synchronously today; production ' +
+      'wires an async worker. The response includes a `bundleUrl` for EXPORT requests.',
   })
   create(
     @Req() req: Request,

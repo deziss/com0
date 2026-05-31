@@ -21,6 +21,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { EngagementScoreService } from '../engagement-score/engagement-score.service.js';
 
 const TOKEN_SECRET = process.env.EMAIL_TRACKING_SECRET ?? 'dev-tracking-secret';
 const TRANSPARENT_GIF = Buffer.from(
@@ -36,7 +37,10 @@ interface TokenClaims {
 
 @Injectable()
 export class EmailTrackingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly engagement: EngagementScoreService,
+  ) {}
 
   // ---------- Token issuance (used by the renderer) ----------------------
 
@@ -172,10 +176,37 @@ export class EmailTrackingService {
           messageId,
         );
       }
+      // Bump the recipient's engagement score. Best-effort: skip silently
+      // for tracking pixels fetched without a contact-linked message
+      // (e.g. transactional sends to ad-hoc addresses).
+      await this.bumpEngagement(messageId, kind === 'READ' ? 'OPEN' : 'CLICK')
+        .catch(() => undefined);
     } catch {
       // Tracking is best-effort; never break the recipient's email
       // client because of a write failure on our side.
     }
+  }
+
+  // Map message → (tenantId, contactId) and bump the engagement score.
+  // Pre-loader OPENs still count — the engagement model already treats
+  // OPEN as a weak signal (+3) compared to CLICK (+5) and REPLY (+10).
+  private async bumpEngagement(
+    messageId: string,
+    event: 'OPEN' | 'CLICK',
+  ): Promise<void> {
+    const rows = await this.prisma.$queryRawUnsafe<
+      { tenantId: string; contactId: string | null }[]
+    >(
+      `SELECT "tenantId", "contactId" FROM messages WHERE id = $1::uuid`,
+      messageId,
+    );
+    const row = rows[0];
+    if (!row || !row.contactId) return;
+    await this.engagement.recordEvent({
+      tenantId: row.tenantId,
+      contactId: row.contactId,
+      event,
+    });
   }
 }
 

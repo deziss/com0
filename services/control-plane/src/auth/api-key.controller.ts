@@ -15,6 +15,7 @@ import { IsArray, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class
 import { ApiKeyService } from './api-key.service.js';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import { StepUp } from '../step-up-auth/step-up.guard.js';
 
 class CreateApiKeyDto {
   @IsString() @MinLength(2) @MaxLength(80) name!: string;
@@ -73,6 +74,7 @@ export class ApiKeyController {
 
   @Delete(':id')
   @HttpCode(204)
+  @StepUp('api_key.revoke', { resourceFrom: 'params.id', type: 'ApiKey' })
   @Audit('api_key.revoke', { resourceType: 'ApiKey', resourceIdParam: 'id' })
   async revoke(
     @Param('tenantId') tenantId: string,

@@ -5,8 +5,10 @@ import {
   SuppressionController,
   BounceHandlerInternalController,
 } from './bounce-handler.controller.js';
+import { EngagementScoreModule } from '../engagement-score/engagement-score.module.js';
 
 @Module({
+  imports: [EngagementScoreModule],
   controllers: [BounceHandlerController, SuppressionController, BounceHandlerInternalController],
   providers: [BounceHandlerService],
   exports: [BounceHandlerService],

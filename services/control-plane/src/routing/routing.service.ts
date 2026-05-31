@@ -21,6 +21,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { SnapshotsService } from '../resource-versioning/snapshots.service.js';
 
 export type Channel = 'EMAIL' | 'SMS' | 'WHATSAPP' | 'PUSH' | 'VOICE' | 'RCS';
 
@@ -78,7 +79,10 @@ export interface Decision {
 
 @Injectable()
 export class RoutingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly snapshots: SnapshotsService,
+  ) {}
 
   // ---------- CRUD --------------------------------------------------------
 
@@ -145,6 +149,19 @@ export class RoutingService {
     }>,
   ): Promise<RoutingRule> {
     const current = await this.get(tenantId, id);
+    // PRE_EDIT snapshot — routing rule misconfigurations strand inbound
+    // traffic until reverted; the snapshot is the explicit rollback path.
+    await this.snapshots
+      .snapshot({
+        tenantId,
+        projectId: (current as Record<string, unknown>).projectId as string,
+        resourceType: 'ROUTING_RULE',
+        resourceId: id,
+        snapshot: current as unknown as Record<string, unknown>,
+        reason: 'PRE_EDIT',
+        notes: 'before routing-rule update',
+      })
+      .catch(() => undefined);
     const next = {
       name: patch.name ?? current.name,
       description: patch.description ?? current.description,

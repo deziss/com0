@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import { CustomFieldsService } from '../custom-fields/custom-fields.service.js';
 
 export interface UpsertContactInput {
   externalId?: string;
@@ -46,10 +47,37 @@ interface ContactRow {
 
 @Injectable()
 export class ContactService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly customFields: CustomFieldsService,
+  ) {}
 
   @Audit('contact.upsert', { resourceType: 'Contact' })
   async upsert(tenantId: string, projectId: string, input: UpsertContactInput) {
+    // Validate custom-field attributes against the project's schema
+    // before any DB write. Required-field omissions and out-of-range
+    // values surface as 400 BadRequestException with per-field errors.
+    if (input.attributes && Object.keys(input.attributes).length > 0) {
+      const verdict = await this.customFields
+        .validate({
+          tenantId,
+          projectId,
+          resourceType: 'CONTACT',
+          values: input.attributes,
+        })
+        .catch(() => null);
+      if (verdict && !verdict.ok) {
+        throw new BadRequestException({
+          error: 'custom_field_validation_failed',
+          fieldErrors: verdict.errors,
+        });
+      }
+      if (verdict) {
+        // Use normalized values (e.g. trimmed strings, parsed dates)
+        // so storage shape matches the schema's declared types.
+        input = { ...input, attributes: { ...input.attributes, ...verdict.normalized } };
+      }
+    }
     // Resolution order: externalId > email > phoneE164
     let existing: { id: string } | undefined;
     if (input.externalId) {

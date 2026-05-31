@@ -31,6 +31,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { PrismaService } from '../common/prisma.service.js';
+import { SnapshotsService } from '../resource-versioning/snapshots.service.js';
 
 const KINDS = ['AUTORESPONDER', 'IVR_VOICE', 'COPILOT', 'WORKFLOW', 'CLASSIFIER'] as const;
 type Kind = (typeof KINDS)[number];
@@ -98,7 +99,10 @@ class SaveAgentGraphDto {
 @UseGuards(AuthGuard('jwt'))
 @Controller('tenants/:tenantId/projects/:projectId/agents')
 export class AgentManagementController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly snapshots: SnapshotsService,
+  ) {}
 
   @Post()
   @ApiOperation({
@@ -246,6 +250,35 @@ export class AgentManagementController {
       ...(dto.modelParams !== undefined ? { modelParams: dto.modelParams } : {}),
       ...(dto.guardrail !== undefined ? { guardrail: dto.guardrail } : {}),
     };
+
+    // Snapshot the current active state BEFORE the new version is
+    // created — Friday-afternoon "I just edited the wrong agent prompt,
+    // can we revert?" insurance. Only snapshots when versioned fields
+    // actually changed (name/description-only edits are recoverable
+    // without rollback). Best-effort: snapshot failure does not block
+    // the update.
+    if (versionedFieldsChanged && existing.active_version_id) {
+      await this.snapshots
+        .snapshot({
+          tenantId,
+          projectId,
+          resourceType: 'AGENT',
+          resourceId: existing.id,
+          snapshot: {
+            activeVersionId: existing.active_version_id,
+            name: existing.name,
+            description: existing.description,
+            systemPrompt: existing.system_prompt,
+            model: existing.model,
+            tools: existing.tools_json,
+            guardrails: existing.guardrails_json,
+            enabled: existing.enabled,
+          },
+          reason: 'PRE_EDIT',
+          notes: 'before agent update with versioned-field changes',
+        })
+        .catch(() => undefined);
+    }
 
     return this.prisma.$transaction(async (tx) => {
       let activeVersionId = existing.active_version_id;

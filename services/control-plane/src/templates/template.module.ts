@@ -11,8 +11,11 @@ import { TemplateVariablesService } from './variables.service.js';
 import { TemplateVariablesController } from './variables.controller.js';
 import { TemplateTranslationService } from './translation.service.js';
 import { TemplateTranslationController } from './translation.controller.js';
+import { ResourceVersioningModule } from '../resource-versioning/snapshots.module.js';
+import { MultilangTemplatesModule } from '../multilang-templates/multilang-templates.module.js';
 
 @Module({
+  imports: [ResourceVersioningModule, MultilangTemplatesModule],
   controllers: [
     TemplateController,
     ExperimentController,

@@ -20,6 +20,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { JourneyTimelineService } from '../journey-timeline/journey-timeline.service.js';
 
 export type AssignmentKind = 'AGENT' | 'TEAM' | 'QUEUE' | 'AI' | 'UNASSIGNED';
 export type ActorKind = 'OPERATOR' | 'SYSTEM' | 'WORKFLOW' | 'AI';
@@ -51,7 +52,10 @@ export interface Reassignment {
 
 @Injectable()
 export class ReassignmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly journey: JourneyTimelineService,
+  ) {}
 
   // ---------- Append the hand-off ---------------------------------------
 
@@ -149,6 +153,37 @@ export class ReassignmentsService {
         input.conversationId,
       ),
     ]);
+
+    // Mirror the hand-off onto the contact's journey timeline so the
+    // unified history shows "assigned to Alice" alongside messages,
+    // surveys, billing. Best-effort: timeline write must not block the
+    // reassignment.
+    const [contactRow] = await this.prisma.$queryRawUnsafe<
+      { contactId: string | null }[]
+    >(
+      `SELECT "contactId" FROM conversations WHERE id = $1::uuid`,
+      input.conversationId,
+    );
+    if (contactRow?.contactId) {
+      await this.journey
+        .record({
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          contactId: contactRow.contactId,
+          kind: 'conversation.reassigned',
+          sourceType: 'ConversationReassignment',
+          sourceId: id,
+          payload: {
+            from: { kind: fromKind, id: fromId },
+            to: { kind: input.toKind, id: input.toId ?? null },
+            reason: input.reason,
+            actor: input.actorId ?? null,
+          },
+          severity: input.reason === 'ESCALATION' ? 'WARNING' : 'INFO',
+        })
+        .catch(() => undefined);
+    }
+
     return this.get(input.tenantId, id);
   }
 
