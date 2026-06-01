@@ -2,7 +2,7 @@
 import './observability/otel.js';
 
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe, VersioningType } from '@nestjs/common';
+import { ValidationPipe, VersioningType, VERSION_NEUTRAL } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WinstonModule } from 'nest-winston';
 import helmet from 'helmet';
@@ -26,8 +26,10 @@ async function bootstrap() {
     origin: (origin, cb) => cb(null, true),
     credentials: true,
   });
-  app.setGlobalPrefix('v1', { exclude: ['health', 'metrics', 'graphql'] });
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: [VERSION_NEUTRAL, '1']
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

@@ -22,6 +22,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
 import { EngagementScoreService } from '../engagement-score/engagement-score.service.js';
+import { JourneyTimelineService } from '../journey-timeline/journey-timeline.service.js';
 
 const TOKEN_SECRET = process.env.EMAIL_TRACKING_SECRET ?? 'dev-tracking-secret';
 const TRANSPARENT_GIF = Buffer.from(
@@ -40,6 +41,7 @@ export class EmailTrackingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly engagement: EngagementScoreService,
+    private readonly journey: JourneyTimelineService,
   ) {}
 
   // ---------- Token issuance (used by the renderer) ----------------------
@@ -195,9 +197,9 @@ export class EmailTrackingService {
     event: 'OPEN' | 'CLICK',
   ): Promise<void> {
     const rows = await this.prisma.$queryRawUnsafe<
-      { tenantId: string; contactId: string | null }[]
+      { tenantId: string; projectId: string | null; contactId: string | null }[]
     >(
-      `SELECT "tenantId", "contactId" FROM messages WHERE id = $1::uuid`,
+      `SELECT "tenantId", "projectId", "contactId" FROM messages WHERE id = $1::uuid`,
       messageId,
     );
     const row = rows[0];
@@ -207,6 +209,21 @@ export class EmailTrackingService {
       contactId: row.contactId,
       event,
     });
+    if (row.projectId) {
+      await this.journey
+        .record({
+          tenantId: row.tenantId,
+          projectId: row.projectId,
+          contactId: row.contactId,
+          kind: event === 'OPEN' ? 'message.opened' : 'message.clicked',
+          sourceType: 'message',
+          sourceId: messageId,
+          channel: 'email',
+          severity: 'INFO',
+          payload: { messageId, event },
+        })
+        .catch(() => undefined);
+    }
   }
 }
 

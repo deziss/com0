@@ -1,0 +1,262 @@
+model churn_risk_scores {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  score       Int      @db.SmallInt
+  bucket      String
+  top_signals Json     @default("[]")
+  raw_signals Json     @default("{}")
+  computed_at DateTime @default(now()) @db.Timestamptz(6)
+  tenants     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, computed_at])
+  @@index([tenant_id, computed_at(sort: Desc)], map: "churn_risk_recent_idx")
+}
+
+
+model onboarding_enrollments {
+  tenant_id         String    @id @db.Uuid
+  enrolled_at       DateTime  @default(now()) @db.Timestamptz(6)
+  recipient_email   String
+  recipient_name    String?
+  status            String    @default("ACTIVE")
+  unenrolled_reason String?
+  unenrolled_at     DateTime? @db.Timestamptz(6)
+  tenants           Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([status])
+}
+
+
+model onboarding_sends {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  step_id    String
+  sent_at    DateTime @default(now()) @db.Timestamptz(6)
+  message_id String?  @db.Uuid
+  variant    String?
+  tenants    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, step_id])
+  @@index([tenant_id, sent_at(sort: Desc)], map: "onboarding_sends_tenant_idx")
+}
+
+
+model scheduled_import_runs {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scheduled_import_id String            @db.Uuid
+  state               String            @default("QUEUED")
+  file_sha256         String?
+  rows_total          BigInt?
+  rows_inserted       BigInt?
+  rows_updated        BigInt?
+  rows_skipped        BigInt?
+  rows_errored        BigInt?
+  error_message       String?
+  started_at          DateTime?         @db.Timestamptz(6)
+  completed_at        DateTime?         @db.Timestamptz(6)
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  scheduled_imports   scheduled_imports @relation(fields: [scheduled_import_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([scheduled_import_id, created_at(sort: Desc)], map: "scheduled_import_runs_parent_idx")
+}
+
+
+model scheduled_imports {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String                  @db.Uuid
+  project_id            String                  @db.Uuid
+  name                  String
+  source_kind           String
+  source_config         Json
+  file_format           String
+  csv_mapping_id        String?                 @db.Uuid
+  cron_expr             String
+  timezone              String                  @default("UTC")
+  enabled               Boolean                 @default(true)
+  next_run_at           DateTime?               @db.Timestamptz(6)
+  last_run_at           DateTime?               @db.Timestamptz(6)
+  last_file_sha256      String?
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  created_by            String?                 @db.Uuid
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  scheduled_import_runs scheduled_import_runs[]
+  projects              Project                 @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants               Tenant                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, project_id, created_at(sort: Desc)], map: "scheduled_imports_project_idx")
+}
+
+
+model scheduled_message_runs {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scheduled_id       String             @db.Uuid
+  occurrence_num     Int
+  send_at            DateTime           @db.Timestamptz(6)
+  sent_at            DateTime?          @db.Timestamptz(6)
+  message_id         String?            @db.Uuid
+  status             String
+  error_msg          String?
+  scheduled_messages scheduled_messages @relation(fields: [scheduled_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([scheduled_id, occurrence_num], map: "smr_scheduled_idx")
+}
+
+
+model scheduled_messages {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id             String                   @db.Uuid
+  tenant_id              String                   @db.Uuid
+  channel                String
+  to_address             String
+  contact_id             String?                  @db.Uuid
+  template_id            String?                  @db.Uuid
+  payload_json           Json                     @default("{}")
+  idempotency_key        String?
+  send_at                DateTime                 @db.Timestamptz(6)
+  timezone               String                   @default("UTC")
+  status                 String                   @default("SCHEDULED")
+  recurrence_rule        String?
+  next_send_at           DateTime?                @db.Timestamptz(6)
+  max_occurrences        Int?
+  sent_count             Int                      @default(0)
+  message_id             String?                  @db.Uuid
+  cancelled_at           DateTime?                @db.Timestamptz(6)
+  cancel_reason          String?
+  created_by             String                   @db.Uuid
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  scheduled_message_runs scheduled_message_runs[]
+
+  @@index([project_id, created_at], map: "scheduled_messages_project_idx")
+}
+
+
+model scheduled_report_deliveries {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  report_id         String            @db.Uuid
+  period_start      DateTime          @db.Timestamptz(6)
+  period_end        DateTime          @db.Timestamptz(6)
+  rendered_html     String
+  rendered_text     String
+  recipients        String[]
+  delivered_count   Int               @default(0)
+  failed_count      Int               @default(0)
+  delivered_at      DateTime          @default(now()) @db.Timestamptz(6)
+  scheduled_reports scheduled_reports @relation(fields: [report_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([report_id, delivered_at(sort: Desc)], map: "scheduled_report_deliveries_report_idx")
+}
+
+
+model scheduled_reports {
+  id                          String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                   String                        @db.Uuid
+  project_id                  String                        @db.Uuid
+  name                        String
+  sections                    String[]                      @default([])
+  cron_expr                   String
+  recipients                  String[]
+  enabled                     Boolean                       @default(true)
+  last_run_at                 DateTime?                     @db.Timestamptz(6)
+  next_run_at                 DateTime?                     @db.Timestamptz(6)
+  created_by                  String                        @db.Uuid
+  created_at                  DateTime                      @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                      @default(now()) @db.Timestamptz(6)
+  scheduled_report_deliveries scheduled_report_deliveries[]
+  projects                    Project                       @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                     Tenant                        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+
+model survey_definitions {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String             @db.Uuid
+  project_id       String             @db.Uuid
+  name             String
+  kind             String
+  trigger_event    String             @default("conversation.resolved")
+  cooldown_days    Int                @default(30)
+  pinned_channel   String?
+  question         String
+  scale_low        Int                @default(1)
+  scale_high       Int                @default(5)
+  scale_low_label  String             @default("Very poor")
+  scale_high_label String             @default("Excellent")
+  follow_up        String?
+  enabled          Boolean            @default(true)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  projects         Project            @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants          Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  survey_responses survey_responses[]
+
+  @@index([project_id, trigger_event, enabled], map: "survey_definitions_project_event_idx")
+}
+
+
+
+model survey_responses {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  survey_id          String             @db.Uuid
+  tenant_id          String             @db.Uuid
+  project_id         String             @db.Uuid
+  conversation_id    String?            @db.Uuid
+  contact_id         String?            @db.Uuid
+  score              Int
+  comment            String?
+  sent_at            DateTime           @default(now()) @db.Timestamptz(6)
+  responded_at       DateTime?          @db.Timestamptz(6)
+  response_token     String             @unique
+  channel            String
+  metadata_json      Json?
+  projects           Project            @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  survey_definitions survey_definitions @relation(fields: [survey_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants            Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([project_id, contact_id, sent_at(sort: Desc)], map: "survey_responses_contact_recent_idx")
+  @@index([conversation_id], map: "survey_responses_conversation_idx")
+  @@index([survey_id, sent_at(sort: Desc)], map: "survey_responses_survey_idx")
+}
+
+
+
+model warmup_ramp_daily {
+  ramp_id         String       @db.Uuid
+  day             DateTime     @db.Date
+  send_budget     Int
+  sends_attempted Int          @default(0)
+  sends_delivered Int          @default(0)
+  bounces         Int          @default(0)
+  spam_reports    Int          @default(0)
+  notes           String?
+  warmup_ramps    warmup_ramps @relation(fields: [ramp_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([ramp_id, day])
+}
+
+
+
+model warmup_ramps {
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String              @db.Uuid
+  project_id           String              @db.Uuid
+  sender_id            String              @db.Uuid
+  kind                 String
+  state                String              @default("SCHEDULED")
+  schedule             Json
+  current_day          Int                 @default(0)
+  sent_today           Int                 @default(0)
+  pause_reason         String?
+  stable_days_required Int                 @default(7)
+  stable_days_so_far   Int                 @default(0)
+  last_advanced_on     DateTime?           @db.Date
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime            @default(now()) @db.Timestamptz(6)
+  created_by           String?             @db.Uuid
+  warmup_ramp_daily    warmup_ramp_daily[]
+  projects             Project             @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants              Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([sender_id, kind])
+  @@index([tenant_id, created_at(sort: Desc)], map: "warmup_ramps_tenant_idx")
+}

@@ -1,0 +1,45 @@
+
+
+model campaigns {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String    @db.Uuid
+  project_id         String    @db.Uuid
+  name               String
+  description        String?
+  channel            String
+  cascade_channels   String[]  @default([])
+  segment_id         String?   @db.Uuid
+  audience_filter    Json?
+  template_id        String?   @db.Uuid
+  experiment_id      String?   @db.Uuid
+  status             String    @default("DRAFT")
+  scheduled_at       DateTime? @db.Timestamptz(6)
+  started_at         DateTime? @db.Timestamptz(6)
+  completed_at       DateTime? @db.Timestamptz(6)
+  budget_cents       BigInt?
+  spend_cents        BigInt    @default(0)
+  rate_per_minute    Int?
+  timezone           String    @default("UTC")
+  total_recipients   BigInt    @default(0)
+  messages_queued    BigInt    @default(0)
+  messages_sent      BigInt    @default(0)
+  messages_delivered BigInt    @default(0)
+  messages_failed    BigInt    @default(0)
+  opens              BigInt    @default(0)
+  clicks             BigInt    @default(0)
+  unsubscribes       BigInt    @default(0)
+  conversions        BigInt    @default(0)
+  created_by         String?   @db.Uuid
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, project_id, status, scheduled_at(sort: Desc)], map: "campaigns_tenant_status_idx")
+}
+
+model campaign_messages {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}

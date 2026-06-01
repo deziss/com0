@@ -2,47 +2,56 @@
 // Auth surface mirrors meet-admin: local password + SSO + social + TOTP.
 
 model User {
-  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email           String        @unique @db.Citext
-  emailVerified   Boolean       @default(false)
-  passwordHash    String?                                   // null when SSO-only
-  fullName        String?
-  firstName       String?
-  lastName        String?
-  avatarUrl       String?
-  totpSecret      String?                                   // AES-encrypted at app layer
-  totpEnabled     Boolean       @default(false)
-  lastLoginAt     DateTime?     @db.Timestamptz(6)
-  lastLoginIp     String?       @db.Inet
-  locale          String        @default("en")
-  timezone        String        @default("UTC")
-  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
-  deletedAt       DateTime?     @db.Timestamptz(6)
-
-  memberships     TenantMember[]
-  refreshTokens   RefreshToken[]
-  socialAccounts  SocialAccount[]
-  apiKeys         ApiKey[]      @relation("ApiKeyCreator")
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                 String                  @unique @db.Citext
+  emailVerified         Boolean                 @default(false) @map("email_verified")
+  passwordHash          String?                 @map("password_hash")
+  fullName              String?                 @map("full_name")
+  firstName             String?                 @map("first_name")
+  lastName              String?                 @map("last_name")
+  avatarUrl             String?                 @map("avatar_url")
+  totpSecret            String?                 @map("totp_secret")
+  totpEnabled           Boolean                 @default(false) @map("totp_enabled")
+  lastLoginAt           DateTime?               @map("last_login_at") @db.Timestamptz(6)
+  lastLoginIp           String?                 @map("last_login_ip") @db.Inet
+  locale                String                  @default("en")
+  timezone              String                  @default("UTC")
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?               @map("deleted_at") @db.Timestamptz(6)
+  failedLoginAttempts   Int                     @default(0) @map("failed_login_attempts") @db.SmallInt
+  lockedUntil           DateTime?               @map("locked_until") @db.Timestamptz(6)
+  agent_team_members    agent_team_members[]
+  apiKeys               ApiKey[]                @relation("ApiKeyCreator")
+  password_reset_tokens password_reset_tokens[]
+  refreshTokens         RefreshToken[]
+  socialAccounts        SocialAccount[]
+  memberships           TenantMember[]
 
   @@index([email])
   @@map("users")
 }
 
 model RefreshToken {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId        String    @db.Uuid
-  tokenHash     String    @unique                          // SHA-256 of opaque token
-  ipAddress     String?   @db.Inet
-  userAgent     String?
-  expiresAt     DateTime  @db.Timestamptz(6)
-  revokedAt     DateTime? @db.Timestamptz(6)
-  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
-
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  ipAddress String?   @map("ip_address") @db.Inet
+  userAgent String?   @map("user_agent")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx1")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx2")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx3")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx4")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx5")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx6")
   @@map("refresh_tokens")
 }
 
@@ -57,15 +66,15 @@ enum SocialProvider {
 }
 
 model SocialAccount {
-  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId        String          @db.Uuid
-  provider      SocialProvider
-  providerId    String                                       // sub claim / external user id
-  email         String?         @db.Citext
-  rawProfile    Json?
-  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
-
-  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  provider   SocialProvider
+  providerId String         @map("provider_id")
+  email      String?        @db.Citext
+  rawProfile Json?          @map("raw_profile")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerId])
   @@index([userId])
@@ -80,29 +89,341 @@ enum ApiKeyScope {
 }
 
 model ApiKey {
-  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String        @db.Uuid
-  projectId       String?       @db.Uuid
-  scope           ApiKeyScope
-  name            String
-  prefix          String        @unique                     // e.g. "com0_live_abcd"
-  secretHash      String                                    // bcrypt of secret
-  permissions     String[]      @default([])                // e.g. ["messages:write","contacts:read"]
-  ipAllowlist     String[]      @default([])
-  lastUsedAt      DateTime?     @db.Timestamptz(6)
-  lastUsedIp      String?       @db.Inet
-  expiresAt       DateTime?     @db.Timestamptz(6)
-  revokedAt       DateTime?     @db.Timestamptz(6)
-  createdById     String?       @db.Uuid
-  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
-
-  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project         Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  createdBy       User?         @relation("ApiKeyCreator", fields: [createdById], references: [id])
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                String                    @map("tenant_id") @db.Uuid
+  projectId               String?                   @map("project_id") @db.Uuid
+  scope                   ApiKeyScope
+  name                    String
+  prefix                  String                    @unique @map("key_prefix")
+  secretHash              String                    @map("key_hash")
+  permissions             String[]                  @default([]) @map("scopes")
+  revoked                 Boolean                   @default(false)
+  ipAllowlist             String[]                  @default([]) @map("ip_allowlist")
+  lastUsedAt              DateTime?                 @map("last_used_at") @db.Timestamptz(6)
+  lastUsedIp              String?                   @map("last_used_ip") @db.Inet
+  expiresAt               DateTime?                 @map("expires_at") @db.Timestamptz(6)
+  revokedAt               DateTime?                 @map("revoked_at") @db.Timestamptz(6)
+  createdById             String?                   @map("created_by_id") @db.Uuid
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy               User?                     @relation("ApiKeyCreator", fields: [createdById], references: [id])
+  project                 Project?                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant                  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  apikey_activity_buckets apikey_activity_buckets[]
 
   @@index([tenantId])
   @@index([projectId])
   @@index([prefix])
   @@map("api_keys")
+}
+
+
+model apikey_activity_buckets {
+  api_key_id    String   @db.Uuid
+  bucket_at     DateTime @db.Timestamptz(6)
+  ip            String   @db.Inet
+  country_code  String?
+  user_agent    String
+  request_count BigInt   @default(0)
+  error_count   BigInt   @default(0)
+  bytes_in      BigInt   @default(0)
+  bytes_out     BigInt   @default(0)
+  last_status   Int?
+  last_seen_at  DateTime @default(now()) @db.Timestamptz(6)
+  api_keys      ApiKey   @relation(fields: [api_key_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([api_key_id, bucket_at, ip, user_agent])
+  @@index([api_key_id, ip], map: "apikey_activity_buckets_ip_idx")
+  @@index([api_key_id, bucket_at(sort: Desc)], map: "apikey_activity_buckets_recent_idx")
+}
+
+
+model custom_role_permissions {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  role_name  String   @db.VarChar(40)
+  resource   String   @db.VarChar(60)
+  action     String   @db.VarChar(20)
+  is_granted Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, role_name, resource, action])
+  @@index([tenant_id, role_name])
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx1")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx2")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx3")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx4")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx5")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx6")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx7")
+}
+
+
+model impersonation_sessions {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operator_id    String    @db.Uuid
+  operator_email String    @db.Citext
+  tenant_id      String    @db.Uuid
+  reason         String
+  ticket_ref     String?
+  write_access   Boolean   @default(false)
+  expires_at     DateTime  @db.Timestamptz(6)
+  revoked_at     DateTime? @db.Timestamptz(6)
+  revoked_by     String?   @db.Uuid
+  request_count  BigInt    @default(0)
+  write_count    BigInt    @default(0)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  tenants        Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([operator_id, created_at(sort: Desc)], map: "impersonation_sessions_operator_idx")
+}
+
+
+model invite_tokens {
+  token_hash String    @id
+  tenant_id  String    @db.Uuid
+  user_id    String    @db.Uuid
+  expires_at DateTime  @db.Timestamptz(6)
+  revoked_at DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, user_id], map: "invite_tokens_member_unique")
+  @@index([expires_at], map: "invite_tokens_expires_idx")
+  @@index([user_id], map: "invite_tokens_user_idx")
+}
+
+
+model oauth_apps {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_tenant_id    String?        @db.Uuid
+  name               String
+  description        String?
+  homepage_url       String?
+  logo_url           String?
+  client_id          String         @unique
+  client_secret_hash String
+  redirect_uris      String[]       @default([])
+  allowed_scopes     String[]       @default([])
+  visibility         String         @default("COMMUNITY")
+  status             String         @default("ACTIVE")
+  suspension_reason  String?
+  created_at         DateTime       @default(now()) @db.Timestamptz(6)
+  created_by         String?        @db.Uuid
+  tenants            Tenant?        @relation(fields: [owner_tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  oauth_grants       oauth_grants[]
+
+  @@index([owner_tenant_id, created_at(sort: Desc)], map: "oauth_apps_owner_idx")
+  @@index([visibility, status], map: "oauth_apps_visibility_idx")
+}
+
+
+model oauth_grants {
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String     @db.Uuid
+  app_id             String     @db.Uuid
+  authorized_by      String     @db.Uuid
+  scopes             String[]   @default([])
+  refresh_token_hash String
+  refresh_rotated_at DateTime?  @db.Timestamptz(6)
+  access_token_hash  String?
+  access_expires_at  DateTime?  @db.Timestamptz(6)
+  revoked_at         DateTime?  @db.Timestamptz(6)
+  revoked_by         String?    @db.Uuid
+  revocation_reason  String?
+  last_used_at       DateTime?  @db.Timestamptz(6)
+  created_at         DateTime   @default(now()) @db.Timestamptz(6)
+  oauth_apps         oauth_apps @relation(fields: [app_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants            Tenant     @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, app_id])
+  @@index([app_id, created_at(sort: Desc)], map: "oauth_grants_app_idx")
+  @@index([tenant_id, revoked_at], map: "oauth_grants_tenant_active_idx")
+}
+
+
+model password_reset_tokens {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String    @db.Uuid
+  token_hash String    @unique @db.VarChar(64)
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  users      User      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, created_at(sort: Desc)])
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx1")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx2")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx3")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx4")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx5")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx6")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx7")
+}
+
+
+model two_factor_enrollments {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                 String                      @db.Uuid
+  user_id                   String                      @db.Uuid
+  kind                      String
+  label                     String
+  credential_blob           Bytes?
+  metadata_json             Json                        @default("{}")
+  state                     String                      @default("PENDING")
+  last_used_at              DateTime?                   @db.Timestamptz(6)
+  failed_attempts           Int                         @default(0)
+  revoked_at                DateTime?                   @db.Timestamptz(6)
+  revocation_reason         String?
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  activated_at              DateTime?                   @db.Timestamptz(6)
+  tenants                   Tenant                      @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  two_factor_recovery_codes two_factor_recovery_codes[]
+
+  @@index([user_id, state], map: "two_factor_enrollments_user_idx")
+}
+
+
+model two_factor_recovery_codes {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enrollment_id          String                 @db.Uuid
+  code_hash              String
+  used_at                DateTime?              @db.Timestamptz(6)
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  two_factor_enrollments two_factor_enrollments @relation(fields: [enrollment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([enrollment_id, used_at], map: "two_factor_recovery_codes_enrollment_idx")
+}
+
+
+model impersonation_sessionsnull {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model step_up_challenges {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String    @db.Uuid
+  user_id          String    @db.Uuid
+  action           String
+  resource_type    String?
+  resource_id      String?
+  accepted_factors String[]
+  state            String    @default("PENDING")
+  cleared_with     String?
+  expires_at       DateTime  @db.Timestamptz(6)
+  token_hash       String?
+  ip_address       String?   @db.Inet
+  user_agent       String?
+  failed_attempts  Int       @default(0)
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  cleared_at       DateTime? @db.Timestamptz(6)
+  tenants          Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([state, expires_at], map: "step_up_challenges_state_idx")
+  @@index([user_id, created_at(sort: Desc)], map: "step_up_challenges_user_idx")
+}
+
+
+
+model step_up_flows {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String    @db.Uuid
+  project_id        String    @db.Uuid
+  purpose           String
+  subject_id        String
+  factors_required  String[]
+  factors_completed String[]  @default([])
+  factors_failed    String[]  @default([])
+  status            String    @default("PENDING")
+  expires_at        DateTime  @db.Timestamptz(6)
+  callback_url      String?
+  callback_secret   String?
+  metadata_json     Json?
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  completed_at      DateTime? @db.Timestamptz(6)
+  projects          Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants           Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([project_id, status, created_at(sort: Desc)], map: "step_up_flows_project_status_idx")
+}
+
+
+
+model verifications {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String    @db.Uuid
+  project_id    String    @db.Uuid
+  kind          String
+  channel       String?
+  identifier    String
+  code_hash     String
+  code_salt     String
+  secret_kid    String?
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  max_attempts  Int       @default(5)
+  expires_at    DateTime  @db.Timestamptz(6)
+  verified_at   DateTime? @db.Timestamptz(6)
+  metadata_json Json?
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  projects      Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants       Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([project_id, identifier, status, created_at(sort: Desc)], map: "verifications_project_identifier_idx")
+}
+
+
+
+model verify_totp_enrollments {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  project_id      String    @db.Uuid
+  user_identifier String
+  secret_cipher   String
+  secret_iv       String
+  secret_tag      String
+  secret_kid      String
+  issuer          String    @default("Com0")
+  label           String
+  confirmed_at    DateTime? @db.Timestamptz(6)
+  revoked_at      DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  projects        Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([project_id, user_identifier])
+}
+
+
+
+model saml_idp_configs {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String?   @db.Uuid
+  project_id  String?   @db.Uuid
+  entry_point String?
+  issuer      String?
+  cert        String?
+  slo_url     String?
+  enabled     Boolean   @default(true)
+  created_at  DateTime? @db.Timestamptz(6)
+  updated_at  DateTime? @db.Timestamptz(6)
+  
+  @@index([tenant_id])
+}
+
+
+
+model saml_sp_configs {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String?   @db.Uuid
+  project_id  String?   @db.Uuid
+  sp_cert     String?
+  created_at  DateTime? @db.Timestamptz(6)
+  updated_at  DateTime? @db.Timestamptz(6)
+  
+  @@index([tenant_id])
 }

@@ -4,7 +4,7 @@
 
 enum TemplateStatus {
   DRAFT
-  PENDING_APPROVAL    // some channels (WhatsApp HSM, RCS) require provider approval
+  PENDING_APPROVAL
   APPROVED
   REJECTED
   ARCHIVED
@@ -13,31 +13,30 @@ enum TemplateStatus {
 enum TemplateEngine {
   HANDLEBARS
   LIQUID
-  MJML                // for email
+  MJML
 }
 
 model MessageTemplate {
-  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String              @db.Uuid
-  projectId       String              @db.Uuid
-  slug            String                                                                  // unique within project
-  name            String
-  description     String?
-  status          TemplateStatus      @default(DRAFT)
-  category        String?                                                                  // marketing | utility | auth (esp. for WhatsApp)
-  tags            String[]            @default([])
-  channel         String?
-  locale          String?             @default("en")
-  // The currently active version (for sending). Editing creates new versions.
-  activeVersionId String?             @db.Uuid
-  metadataJson    Json?               @default("{}")
-  createdAt       DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime            @updatedAt @db.Timestamptz(6)
-  deletedAt       DateTime?           @db.Timestamptz(6)
-
-  project         Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  versions        TemplateVersion[]
+  id                                                                       String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                                                                 String            @map("tenant_id") @db.Uuid
+  projectId                                                                String            @map("project_id") @db.Uuid
+  slug                                                                     String
+  name                                                                     String
+  description                                                              String?
+  status                                                                   TemplateStatus    @default(DRAFT)
+  category                                                                 String?
+  tags                                                                     String[]          @default([])
+  channel                                                                  String?
+  locale                                                                   String?           @default("en")
+  activeVersionId                                                          String?           @map("active_version_id") @db.Uuid
+  metadataJson                                                             Json?             @default("{}") @map("metadata_json")
+  createdAt                                                                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                                                DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                                                                DateTime?         @map("deleted_at") @db.Timestamptz(6)
+  template_versions_message_templates_active_version_idTotemplate_versions TemplateVersion?  @relation("message_templates_active_version_idTotemplate_versions", fields: [activeVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_active_version")
+  project                                                                  Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant                                                                   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  versions                                                                 TemplateVersion[]
 
   @@unique([projectId, slug])
   @@index([tenantId])
@@ -46,36 +45,173 @@ model MessageTemplate {
 }
 
 model TemplateVersion {
-  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  templateId      String              @db.Uuid
-  version         Int
-  // Variants keyed by channel (and optionally locale within the variant payload).
-  // Body is JSON because each channel has different shape:
-  //   email:    { subject, html, text, mjml, attachments }
-  //   sms:      { body }
-  //   whatsapp: { name, language, components: [...] }
-  //   push:     { title, body, data, image, actions }
-  //   voice:    { ssml, twiml, ivrFlowId }
-  variantsJson    Json
-  bodyHtml        String?
-  bodyText        String?
-  subject         String?
-  pushTitle       String?
-  pushBody        String?
-  engine          TemplateEngine      @default(HANDLEBARS)
-  variableSchema  Json?                                                                    // JSON Schema describing allowed merge vars
-  // AI generation provenance — was this draft authored by an agent?
-  aiGenerated     Boolean             @default(false)
-  aiPromptId      String?             @db.Uuid
-  createdById     String?             @db.Uuid
-  locale          String?
-  status          TemplateStatus?
-  metadataJson    Json?
-  createdAt       DateTime            @default(now()) @db.Timestamptz(6)
-
-  template        MessageTemplate     @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  id                                                                       String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  templateId                                                               String            @map("template_id") @db.Uuid
+  version                                                                  Int
+  variantsJson                                                             Json              @map("variants_json")
+  bodyHtml                                                                 String?           @map("body_html")
+  bodyText                                                                 String?           @map("body_text")
+  subject                                                                  String?
+  pushTitle                                                                String?           @map("push_title")
+  pushBody                                                                 String?           @map("push_body")
+  engine                                                                   TemplateEngine    @default(HANDLEBARS)
+  variableSchema                                                           Json?             @map("variable_schema")
+  aiGenerated                                                              Boolean           @default(false) @map("ai_generated")
+  aiPromptId                                                               String?           @map("ai_prompt_id") @db.Uuid
+  createdById                                                              String?           @map("created_by_id") @db.Uuid
+  locale                                                                   String?
+  status                                                                   TemplateStatus?
+  metadataJson                                                             Json?             @map("metadata_json")
+  createdAt                                                                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  message_templates_message_templates_active_version_idTotemplate_versions MessageTemplate[] @relation("message_templates_active_version_idTotemplate_versions")
+  template                                                                 MessageTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
 
   @@unique([templateId, version])
   @@index([templateId])
+  @@index([templateId, status])
+  @@index([templateId, version(sort: Desc)])
+  @@index([templateId, status], map: "template_versions_template_id_status_idx1")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx1")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx2")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx2")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx3")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx3")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx4")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx4")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx5")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx5")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx6")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx6")
   @@map("template_versions")
+}
+
+
+model template_block_usages {
+  id                      String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id               String                  @db.Uuid
+  block_version_id        String                  @db.Uuid
+  template_id             String?                 @db.Uuid
+  message_id              String?                 @db.Uuid
+  recorded_at             DateTime                @default(now()) @db.Timestamptz(6)
+  template_block_versions template_block_versions @relation(fields: [block_version_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([template_id, recorded_at(sort: Desc)], map: "template_block_usages_template_idx")
+  @@index([block_version_id, recorded_at(sort: Desc)], map: "template_block_usages_version_idx")
+}
+
+model template_block_versions {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  block_id              String                  @db.Uuid
+  version               Int
+  status                String                  @default("DRAFT")
+  body                  String
+  variables             Json                    @default("[]")
+  sample_data           Json                    @default("{}")
+  notes                 String?
+  created_by            String?                 @db.Uuid
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  published_at          DateTime?               @db.Timestamptz(6)
+  template_block_usages template_block_usages[]
+  template_blocks       template_blocks         @relation(fields: [block_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([block_id, version])
+  @@index([block_id, status, version(sort: Desc)], map: "template_block_versions_pub_idx")
+}
+
+model template_blocks {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id               String                    @db.Uuid
+  project_id              String?                   @db.Uuid
+  name                    String
+  description             String?
+  kind                    String                    @default("HTML")
+  published_version_id    String?                   @db.Uuid
+  shared_across_projects  Boolean                   @default(false)
+  tags                    String[]                  @default([])
+  created_by              String?                   @db.Uuid
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  template_block_versions template_block_versions[]
+
+  @@unique([tenant_id, project_id, name])
+}
+
+model template_experiment_arms {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  experiment_id        String               @db.Uuid
+  version_id           String               @db.Uuid
+  label                String
+  weight               Int
+  sent_count           BigInt               @default(0)
+  delivered_count      BigInt               @default(0)
+  read_count           BigInt               @default(0)
+  clicked_count        BigInt               @default(0)
+  failed_count         BigInt               @default(0)
+  prob_best            Float                @default(0) @db.Real
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  template_experiments template_experiments @relation(fields: [experiment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([experiment_id, label], map: "template_experiment_arms_label_unique")
+  @@unique([experiment_id, version_id], map: "template_experiment_arms_unique")
+  @@index([experiment_id], map: "template_experiment_arms_exp_idx")
+}
+
+model template_experiments {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                String                     @db.Uuid
+  project_id               String                     @db.Uuid
+  template_id              String                     @unique @db.Uuid
+  status                   String                     @default("DRAFT")
+  goal_metric              String                     @default("DELIVERED")
+  min_samples_per_arm      Int                        @default(200)
+  winner_threshold         Float                      @default(0.95) @db.Real
+  started_at               DateTime?                  @db.Timestamptz(6)
+  decided_at               DateTime?                  @db.Timestamptz(6)
+  winner_version_id        String?                    @db.Uuid
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  template_experiment_arms template_experiment_arms[]
+}
+
+model template_translations {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String    @db.Uuid
+  template_id String    @db.Uuid
+  locale      String
+  subject     String?
+  body        String
+  source      String    @default("HUMAN")
+  reviewed    Boolean   @default(false)
+  reviewed_by String?   @db.Uuid
+  reviewed_at DateTime? @db.Timestamptz(6)
+  fingerprint String?
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @default(now()) @db.Timestamptz(6)
+  tenants     Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([template_id, locale])
+  @@index([tenant_id, template_id], map: "template_translations_tenant_idx")
+}
+
+
+model saved_replies {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id    String    @db.Uuid
+  project_id   String    @db.Uuid
+  team_id      String?   @db.Uuid
+  title        String
+  shortcut     String
+  body         String
+  channels     String[]  @default([])
+  tags         String[]  @default([])
+  use_count    BigInt    @default(0)
+  last_used_at DateTime? @db.Timestamptz(6)
+  created_by   String?   @db.Uuid
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  projects     Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants      Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([project_id, shortcut])
+  @@index([project_id, use_count(sort: Desc)], map: "saved_replies_project_idx")
 }

@@ -6,9 +6,10 @@ import {
   BounceHandlerInternalController,
 } from './bounce-handler.controller.js';
 import { EngagementScoreModule } from '../engagement-score/engagement-score.module.js';
+import { JourneyTimelineModule } from '../journey-timeline/journey-timeline.module.js';
 
 @Module({
-  imports: [EngagementScoreModule],
+  imports: [EngagementScoreModule, JourneyTimelineModule],
   controllers: [BounceHandlerController, SuppressionController, BounceHandlerInternalController],
   providers: [BounceHandlerService],
   exports: [BounceHandlerService],

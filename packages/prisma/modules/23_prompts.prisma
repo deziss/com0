@@ -1,0 +1,41 @@
+model prompt_library_entries {
+  id                           String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                    String?                  @db.Uuid
+  project_id                   String?                  @db.Uuid
+  slug                         String
+  name                         String
+  category                     String
+  description                  String?
+  system_prompt                String
+  suggested_tools              String[]                 @default([])
+  suggested_model              String?
+  cloned_from_id               String?                  @db.Uuid
+  created_by                   String?                  @db.Uuid
+  created_at                   DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime                 @default(now()) @db.Timestamptz(6)
+  prompt_library_entries       prompt_library_entries?  @relation("prompt_library_entriesToprompt_library_entries", fields: [cloned_from_id], references: [id], onUpdate: NoAction)
+  other_prompt_library_entries prompt_library_entries[] @relation("prompt_library_entriesToprompt_library_entries")
+  projects                     Project?                 @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                      Tenant?                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([category, name], map: "prompt_library_category_idx")
+}
+
+
+model llm_model_cards {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider               String   @db.VarChar(40)
+  model_id               String   @db.VarChar(80)
+  display_name           String   @db.VarChar(120)
+  context_window         Int
+  capabilities           String[] @default([])
+  input_micros_per_mtok  BigInt
+  output_micros_per_mtok BigInt
+  p50_latency_ms         Int?
+  p95_latency_ms         Int?
+  enabled                Boolean  @default(true)
+  notes                  String?
+  updated_at             DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([provider, model_id])
+}

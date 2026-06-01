@@ -318,7 +318,7 @@ export class ChurnRiskService {
         .catch(() => 0),
       this.prisma.user
         .findFirst({
-          where: { tenantMembers: { some: { tenantId } } },
+          where: { memberships: { some: { tenantId } } },
           orderBy: { lastLoginAt: 'desc' },
           select: { lastLoginAt: true },
         })

@@ -1,0 +1,109 @@
+model knowledge_search_logs {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model kb_chunks {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_id         String            @db.Uuid
+  job_id            String            @db.Uuid
+  doc_url           String?
+  doc_title         String?
+  chunk_index       Int
+  content_hash      String
+  token_count       Int?
+  vector_id         String?
+  embedding_model   String
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  kb_ingestion_jobs kb_ingestion_jobs @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  kb_sources        kb_sources        @relation(fields: [source_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([source_id, content_hash])
+  @@index([job_id], map: "kbc_job_idx")
+  @@index([source_id], map: "kbc_source_idx")
+}
+
+
+model kb_documents_state {
+  knowledge_base_id   String            @db.Uuid
+  source_doc_id       String
+  content_sha256      String
+  last_seen_in_job_id String            @db.Uuid
+  last_embedded_at    DateTime          @default(now()) @db.Timestamptz(6)
+  kb_ingestion_jobs   kb_ingestion_jobs @relation(fields: [last_seen_in_job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([knowledge_base_id, source_doc_id])
+  @@index([knowledge_base_id], map: "kb_documents_state_kb_idx")
+}
+
+
+model kb_ingestion_jobs {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String               @db.Uuid
+  project_id         String               @db.Uuid
+  knowledge_base_id  String               @db.Uuid
+  source_kind        String
+  source_config_json Json
+  revisit_cron       String?
+  status             String               @default("QUEUED")
+  docs_added         Int                  @default(0)
+  docs_changed       Int                  @default(0)
+  docs_removed       Int                  @default(0)
+  docs_unchanged     Int                  @default(0)
+  embedding_tokens   BigInt               @default(0)
+  error_message      String?
+  resume_cursor      String?
+  started_at         DateTime?            @db.Timestamptz(6)
+  finished_at        DateTime?            @db.Timestamptz(6)
+  next_revisit_at    DateTime?            @db.Timestamptz(6)
+  triggered_by       String?              @db.Uuid
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  kb_chunks          kb_chunks[]
+  kb_documents_state kb_documents_state[]
+  projects           Project              @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants            Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([knowledge_base_id, created_at(sort: Desc)], map: "kb_ingestion_jobs_kb_idx")
+}
+
+
+model kb_source_schedules {
+  source_id   String     @id @db.Uuid
+  cron_expr   String
+  timezone    String     @default("UTC")
+  next_run_at DateTime   @db.Timestamptz(6)
+  last_run_at DateTime?  @db.Timestamptz(6)
+  is_active   Boolean    @default(true)
+  kb_sources  kb_sources @relation(fields: [source_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+
+model kb_sources {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id          String               @db.Uuid
+  knowledge_base_id   String               @db.Uuid
+  name                String
+  source_type         String
+  source_url          String?
+  source_config       Json                 @default("{}")
+  status              String               @default("PENDING")
+  chunk_size          Int                  @default(512)
+  chunk_overlap       Int                  @default(64)
+  embedding_model     String               @default("text-embedding-3-small")
+  last_ingested_at    DateTime?            @db.Timestamptz(6)
+  doc_count           Int                  @default(0)
+  chunk_count         Int                  @default(0)
+  created_at          DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime             @default(now()) @db.Timestamptz(6)
+  kb_chunks           kb_chunks[]
+  kb_source_schedules kb_source_schedules?
+
+  @@index([knowledge_base_id], map: "kbs_kb_idx")
+  @@index([project_id], map: "kbs_project_idx")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.

@@ -4,38 +4,37 @@
 // is a saved query (SQL or NL) that resolves to a dynamic set.
 
 model Contact {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String          @db.Uuid
-  projectId       String          @db.Uuid
-  externalId      String?                                       // customer's own ID
-  email           String?         @db.Citext
-  phoneE164       String?
-  whatsappE164    String?
-  firstName       String?
-  lastName        String?
-  locale          String?
-  timezone        String?
-  // Free-form attributes for segmentation (jsonb).
-  attributesJson  Json?
-  consentEmail    Boolean         @default(false)
-  consentSms      Boolean         @default(false)
-  consentWhatsapp Boolean         @default(false)
-  consentPush     Boolean         @default(false)
-  consentVoice    Boolean         @default(false)
-  // Latest opt-out reason if any.
-  optOutReason    String?
-  optOutAt        DateTime?       @db.Timestamptz(6)
-  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
-  deletedAt       DateTime?       @db.Timestamptz(6)
-
-  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  identifiers     ContactIdentifier[]
-  devices         ContactDevice[]
-  socialHandles   ContactSocialHandle[]
-  listMemberships ContactListMember[]
-  conversations   Conversation[]
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                String                    @map("tenant_id") @db.Uuid
+  projectId               String                    @map("project_id") @db.Uuid
+  externalId              String?                   @map("external_id")
+  email                   String?                   @db.Citext
+  phoneE164               String?                   @map("phone_e164")
+  whatsappE164            String?                   @map("whatsapp_e164")
+  firstName               String?                   @map("first_name")
+  lastName                String?                   @map("last_name")
+  locale                  String?
+  timezone                String?
+  attributesJson          Json?                     @map("attributes_json")
+  consentEmail            Boolean                   @default(false) @map("consent_email")
+  consentSms              Boolean                   @default(false) @map("consent_sms")
+  consentWhatsapp         Boolean                   @default(false) @map("consent_whatsapp")
+  consentPush             Boolean                   @default(false) @map("consent_push")
+  consentVoice            Boolean                   @default(false) @map("consent_voice")
+  optOutReason            String?                   @map("opt_out_reason")
+  optOutAt                DateTime?                 @map("opt_out_at") @db.Timestamptz(6)
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt               DateTime?                 @map("deleted_at") @db.Timestamptz(6)
+  consent_events          consent_events[]
+  devices                 ContactDevice[]
+  identifiers             ContactIdentifier[]
+  listMemberships         ContactListMember[]
+  socialHandles           ContactSocialHandle[]
+  contact_tag_assignments contact_tag_assignments[]
+  project                 Project                   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant                  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversations           Conversation[]
 
   @@unique([projectId, externalId])
   @@index([projectId, email])
@@ -59,15 +58,14 @@ enum IdentifierKind {
 }
 
 model ContactIdentifier {
-  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  contactId     String         @db.Uuid
-  kind          IdentifierKind
-  value         String
-  verified      Boolean        @default(false)
-  metadataJson  Json?
-  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
-
-  contact       Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contactId    String         @map("contact_id") @db.Uuid
+  kind         IdentifierKind
+  value        String
+  verified     Boolean        @default(false)
+  metadataJson Json?          @map("metadata_json")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  contact      Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   @@unique([contactId, kind, value])
   @@index([kind, value])
@@ -83,20 +81,19 @@ enum DevicePlatform {
 }
 
 model ContactDevice {
-  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  contactId     String          @db.Uuid
-  platform      DevicePlatform
-  token         String                                         // FCM / APNs / VAPID token
-  appBundleId   String?
-  deviceModel   String?
-  osVersion     String?
-  locale        String?
-  lastSeenAt    DateTime?       @db.Timestamptz(6)
-  invalidAt     DateTime?       @db.Timestamptz(6)              // marked invalid after permanent failure
-  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime        @updatedAt @db.Timestamptz(6)
-
-  contact       Contact         @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contactId   String         @map("contact_id") @db.Uuid
+  platform    DevicePlatform
+  token       String
+  appBundleId String?        @map("app_bundle_id")
+  deviceModel String?        @map("device_model")
+  osVersion   String?        @map("os_version")
+  locale      String?
+  lastSeenAt  DateTime?      @map("last_seen_at") @db.Timestamptz(6)
+  invalidAt   DateTime?      @map("invalid_at") @db.Timestamptz(6)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  contact     Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   @@unique([platform, token])
   @@index([contactId])
@@ -104,15 +101,14 @@ model ContactDevice {
 }
 
 model ContactSocialHandle {
-  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  contactId     String          @db.Uuid
-  channel       ChannelKind                                    // INSTAGRAM | MESSENGER | ...
-  externalId    String                                         // platform-specific user id
-  username      String?
-  metadataJson  Json?
-  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
-
-  contact       Contact         @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contactId    String      @map("contact_id") @db.Uuid
+  channel      ChannelKind
+  externalId   String      @map("external_id")
+  username     String?
+  metadataJson Json?       @map("metadata_json")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  contact      Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   @@unique([channel, externalId])
   @@index([contactId])
@@ -120,54 +116,59 @@ model ContactSocialHandle {
 }
 
 model ContactList {
-  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String              @db.Uuid
-  projectId     String              @db.Uuid
-  name          String
-  description   String?
-  createdAt     DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
-
-  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  members       ContactListMember[]
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String              @map("tenant_id") @db.Uuid
+  projectId   String              @map("project_id") @db.Uuid
+  name        String
+  description String?
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  members     ContactListMember[]
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@map("contact_lists")
 }
 
 model ContactListMember {
-  contactListId String       @db.Uuid
-  contactId     String       @db.Uuid
-  addedAt       DateTime     @default(now()) @db.Timestamptz(6)
-
-  list          ContactList  @relation(fields: [contactListId], references: [id], onDelete: Cascade)
-  contact       Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactListId String      @map("contact_list_id") @db.Uuid
+  contactId     String      @map("contact_id") @db.Uuid
+  addedAt       DateTime    @default(now()) @map("added_at") @db.Timestamptz(6)
+  contact       Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  list          ContactList @relation(fields: [contactListId], references: [id], onDelete: Cascade)
 
   @@id([contactListId, contactId])
+  @@index([contactId])
+  @@index([contactId], map: "contact_list_members_contact_id_idx1")
+  @@index([contactId], map: "contact_list_members_contact_id_idx2")
+  @@index([contactId], map: "contact_list_members_contact_id_idx3")
+  @@index([contactId], map: "contact_list_members_contact_id_idx4")
+  @@index([contactId], map: "contact_list_members_contact_id_idx5")
+  @@index([contactId], map: "contact_list_members_contact_id_idx6")
   @@map("contact_list_members")
 }
 
 // Segments are saved queries that resolve dynamically.
 enum SegmentKind {
-  SQL                  // SQL expression evaluated against contacts + attributesJson
-  NL                   // natural-language description compiled to SQL by AI
-  STATIC               // materialized snapshot
+  SQL
+  NL
+  STATIC
 }
 
 model Segment {
-  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String       @db.Uuid
-  projectId       String       @db.Uuid
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String            @map("tenant_id") @db.Uuid
+  projectId       String            @map("project_id") @db.Uuid
   name            String
   kind            SegmentKind
-  query           String                                       // SQL or NL prompt
-  compiledSql     String?                                      // for NL — last compiled output, audited
-  estimatedCount  Int?
-  lastRefreshedAt DateTime?    @db.Timestamptz(6)
-  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
-
-  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  query           String
+  compiledSql     String?           @map("compiled_sql")
+  estimatedCount  Int?              @map("estimated_count")
+  lastRefreshedAt DateTime?         @map("last_refreshed_at") @db.Timestamptz(6)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  segment_members segment_members[]
+  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@map("segments")
@@ -175,17 +176,501 @@ model Segment {
 
 // Project-level suppression list — DNC, bounced, opted-out.
 model SuppressionEntry {
-  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String          @db.Uuid
-  projectId     String          @db.Uuid
-  channel       ChannelKind
-  identifier    String                                         // email, phone, etc.
-  reason        String                                         // BOUNCE | COMPLAINT | OPT_OUT | MANUAL
-  metadataJson  Json?
-  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
-  expiresAt     DateTime?       @db.Timestamptz(6)             // null = forever
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String      @map("tenant_id") @db.Uuid
+  projectId    String      @map("project_id") @db.Uuid
+  channel      ChannelKind
+  identifier   String
+  reason       String
+  metadataJson Json?       @map("metadata_json")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime?   @map("expires_at") @db.Timestamptz(6)
 
   @@unique([projectId, channel, identifier])
   @@index([identifier])
   @@map("suppression_entries")
+}
+
+
+model consent_definitions {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id    String          @db.Uuid
+  name          String
+  channel       String
+  purpose       String
+  description   String
+  legal_basis   String          @default("CONSENT")
+  version       Int             @default(1)
+  is_current    Boolean         @default(true)
+  locale        String          @default("en")
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  consent_state consent_state[]
+
+  @@unique([project_id, name, version], map: "cd_project_name_version_ux")
+}
+
+model consent_events {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String   @db.Uuid
+  project_id      String   @db.Uuid
+  contact_id      String   @db.Uuid
+  channel         String
+  granted         Boolean
+  source          String
+  evidence_json   Json?
+  correlated_with String?
+  occurred_at     DateTime @default(now()) @db.Timestamptz(6)
+  prev_hash       String?
+  row_hash        String
+  contacts        Contact  @relation(fields: [contact_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects        Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([contact_id, occurred_at(sort: Desc)], map: "consent_events_contact_idx")
+  @@index([tenant_id, occurred_at(sort: Desc)], map: "consent_events_tenant_recent_idx")
+}
+
+model consent_state {
+  project_id          String              @db.Uuid
+  contact_id          String              @db.Uuid
+  definition_id       String              @db.Uuid
+  consent_given       Boolean
+  last_record_id      String              @db.Uuid
+  updated_at          DateTime            @default(now()) @db.Timestamptz(6)
+  consent_definitions consent_definitions @relation(fields: [definition_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([project_id, contact_id, definition_id])
+  @@index([contact_id], map: "cs_contact_idx")
+}
+
+model contact_channel_preferences {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String    @db.Uuid
+  project_id        String    @db.Uuid
+  contact_id        String    @db.Uuid
+  channel           String    @db.VarChar(20)
+  opted_in          Boolean   @default(true)
+  frequency_cap_day Int?      @db.SmallInt
+  quiet_start       DateTime? @db.Time(6)
+  quiet_end         DateTime? @db.Time(6)
+  timezone          String?   @db.VarChar(60)
+  opted_in_at       DateTime? @db.Timestamptz(6)
+  opted_out_at      DateTime? @db.Timestamptz(6)
+  source            String?   @db.VarChar(60)
+  metadata_json     Json?
+  updated_at        DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, project_id, contact_id, channel])
+  @@index([tenant_id, project_id, channel, opted_in])
+  @@index([tenant_id, project_id, contact_id])
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx1")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx1")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx2")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx2")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx3")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx3")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx4")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx4")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx5")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx5")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx6")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx6")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx7")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx7")
+}
+
+model contact_engagement_scores {
+  tenant_id          String    @db.Uuid
+  contact_id         String    @db.Uuid
+  score              Int       @default(50) @db.SmallInt
+  bucket             String    @default("NEUTRAL")
+  sends              BigInt    @default(0)
+  delivered          BigInt    @default(0)
+  bounces            BigInt    @default(0)
+  opens              BigInt    @default(0)
+  clicks             BigInt    @default(0)
+  replies            BigInt    @default(0)
+  opt_outs           BigInt    @default(0)
+  spam_reports       BigInt    @default(0)
+  last_engagement_at DateTime? @db.Timestamptz(6)
+  last_send_at       DateTime? @db.Timestamptz(6)
+  updated_at         DateTime  @default(now()) @db.Timestamptz(6)
+  tenants            Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([tenant_id, contact_id])
+  @@index([tenant_id, bucket], map: "contact_engagement_bucket_idx")
+  @@index([tenant_id, score], map: "contact_engagement_score_idx")
+}
+
+model contact_import_errors {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  job_id              String              @db.Uuid
+  row_num             Int
+  raw_data            Json                @default("{}")
+  error_msg           String
+  created_at          DateTime            @default(now()) @db.Timestamptz(6)
+  contact_import_jobs contact_import_jobs @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([job_id, row_num], map: "cie_job_idx")
+}
+
+model contact_import_jobs {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id            String                  @db.Uuid
+  tenant_id             String                  @db.Uuid
+  name                  String
+  source_type           String                  @default("CSV")
+  file_key              String?
+  file_size_bytes       BigInt?
+  row_count             Int?
+  status                String                  @default("PENDING")
+  column_mapping        Json                    @default("{}")
+  options_json          Json                    @default("{}")
+  rows_processed        Int                     @default(0)
+  rows_created          Int                     @default(0)
+  rows_updated          Int                     @default(0)
+  rows_skipped          Int                     @default(0)
+  rows_failed           Int                     @default(0)
+  error_msg             String?
+  started_at            DateTime?               @db.Timestamptz(6)
+  completed_at          DateTime?               @db.Timestamptz(6)
+  created_by            String                  @db.Uuid
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  contact_import_errors contact_import_errors[]
+
+  @@index([project_id, created_at(sort: Desc)], map: "cij_project_idx")
+}
+
+model contact_import_upload_tokens {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id   String   @db.Uuid
+  file_key     String
+  content_type String   @default("text/csv")
+  expires_at   DateTime @db.Timestamptz(6)
+  used         Boolean  @default(false)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([project_id, expires_at], map: "ciut_project_idx")
+}
+
+model contact_merge_candidates {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String                  @db.Uuid
+  contact_id_a          String                  @db.Uuid
+  contact_id_b          String                  @db.Uuid
+  score                 Decimal                 @db.Decimal(5, 4)
+  matched_conditions    String[]                @default([])
+  status                String                  @default("PENDING")
+  auto_merge            Boolean                 @default(false)
+  reviewed_by           String?                 @db.Uuid
+  reviewed_at           DateTime?               @db.Timestamptz(6)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  contact_merge_history contact_merge_history[]
+
+  @@unique([contact_id_a, contact_id_b])
+}
+
+model contact_merge_history {
+  id                       String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                String                    @db.Uuid
+  canonical_id             String                    @db.Uuid
+  absorbed_id              String                    @db.Uuid
+  absorbed_snapshot        Json                      @default("{}")
+  actor_id                 String?                   @db.Uuid
+  actor_kind               String?
+  candidate_id             String?                   @db.Uuid
+  merged_at                DateTime                  @default(now()) @db.Timestamptz(6)
+  unmerged_at              DateTime?                 @db.Timestamptz(6)
+  unmerged_by              String?                   @db.Uuid
+  contact_merge_candidates contact_merge_candidates? @relation(fields: [candidate_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([absorbed_id], map: "contact_merge_history_absorbed_idx")
+  @@index([canonical_id, merged_at(sort: Desc)], map: "contact_merge_history_canonical_idx")
+}
+
+model contact_merge_rules {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String   @db.Uuid
+  conditions           String[]
+  auto_merge_threshold Decimal? @db.Decimal(4, 3)
+  min_score            Decimal  @default(0.700) @db.Decimal(4, 3)
+  enabled              Boolean  @default(true)
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model contact_notification_preferences {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id            String    @db.Uuid
+  contact_id            String    @db.Uuid
+  channel               String
+  opt_in                Boolean   @default(true)
+  opt_in_at             DateTime? @db.Timestamptz(6)
+  opt_out_at            DateTime? @db.Timestamptz(6)
+  quiet_hours_start     DateTime? @db.Time(6)
+  quiet_hours_end       DateTime? @db.Time(6)
+  frequency_cap_per_day Int?
+  updated_at            DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([project_id, contact_id, channel], map: "contact_notification_preferen_project_id_contact_id_channel_key")
+  @@index([contact_id], map: "cnp_contact_idx")
+  @@index([project_id], map: "cnp_project_idx")
+}
+
+model contact_preferences {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  contact_id String   @db.Uuid
+  channel    String
+  topic      String   @default("all")
+  status     String
+  source     String   @default("preference_center")
+  ip_address String?
+  user_agent String?
+  changed_at DateTime @default(now()) @db.Timestamptz(6)
+  tenants    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, contact_id, channel, topic])
+  @@index([tenant_id, channel, status], map: "contact_preferences_channel_idx")
+  @@index([tenant_id, contact_id], map: "contact_preferences_contact_idx")
+}
+
+model contact_tag_assignments {
+  contact_id      String       @db.Uuid
+  tag_id          String       @db.Uuid
+  applied_by_kind String       @default("OPERATOR")
+  applied_by_id   String?      @db.Uuid
+  applied_at      DateTime     @default(now()) @db.Timestamptz(6)
+  contacts        Contact      @relation(fields: [contact_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  contact_tags    contact_tags @relation(fields: [tag_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([contact_id, tag_id])
+  @@index([tag_id], map: "contact_tag_assignments_tag_idx")
+}
+
+model contact_tags {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id               String                    @db.Uuid
+  project_id              String                    @db.Uuid
+  slug                    String
+  display_name            String
+  description             String?
+  color                   String?
+  kind                    String                    @default("manual")
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  contact_tag_assignments contact_tag_assignments[]
+  projects                Project                   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                 Tenant                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([project_id, slug])
+  @@index([project_id], map: "contact_tags_project_idx")
+}
+
+model consent_grants {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model consent_records {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model contact_timeline_events {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model contact_timeline_pins {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model csv_mappings {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String    @db.Uuid
+  project_id     String?   @db.Uuid
+  name           String
+  target_type    String
+  column_map     Json
+  source_headers String[]
+  last_used_at   DateTime? @db.Timestamptz(6)
+  created_by     String?   @db.Uuid
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  projects       Project?  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants        Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, target_type, created_at(sort: Desc)], map: "csv_mappings_tenant_idx")
+}
+
+
+model journey_events {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  project_id  String   @db.Uuid
+  contact_id  String   @db.Uuid
+  kind        String
+  source_type String?
+  source_id   String?  @db.Uuid
+  channel     String?
+  payload     Json     @default("{}")
+  occurred_at DateTime @default(now()) @db.Timestamptz(6)
+  severity    String   @default("INFO")
+  projects    Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, contact_id, occurred_at(sort: Desc)], map: "journey_events_contact_timeline_idx")
+  @@index([tenant_id, kind, occurred_at(sort: Desc)], map: "journey_events_kind_idx")
+}
+
+
+model optin_form_submissions {
+  id                 String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  form_id            String      @db.Uuid
+  tenant_id          String      @db.Uuid
+  contact_id         String?     @db.Uuid
+  field_values_enc   String
+  consented_channels String[]    @default([])
+  status             String      @default("CONFIRMED")
+  confirmation_token String?
+  token_expires_at   DateTime?   @db.Timestamptz(6)
+  confirmed_at       DateTime?   @db.Timestamptz(6)
+  ip_address_enc     String?
+  referrer_url       String?
+  user_agent_hash    String?
+  submitted_at       DateTime    @default(now()) @db.Timestamptz(6)
+  optin_forms        optin_forms @relation(fields: [form_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([form_id, submitted_at(sort: Desc)], map: "optin_form_submissions_form_idx")
+}
+
+
+model optin_forms {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                String                   @db.Uuid
+  project_id               String                   @db.Uuid
+  slug                     String
+  name                     String
+  status                   String                   @default("DRAFT")
+  channels                 String[]                 @default([])
+  fields_json              Json                     @default("[]")
+  branding_json            Json                     @default("{}")
+  legal_text               String?
+  double_optin             Boolean                  @default(false)
+  confirmation_template_id String?                  @db.Uuid
+  success_redirect_url     String?
+  custom_domain            String?
+  submission_count         BigInt                   @default(0)
+  confirmation_count       BigInt                   @default(0)
+  created_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  optin_form_submissions   optin_form_submissions[]
+
+  @@unique([tenant_id, slug])
+  @@index([tenant_id, project_id, status], map: "optin_forms_tenant_status_idx")
+}
+
+
+model preference_center_configs {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String   @db.Uuid
+  project_id       String   @unique(map: "preference_center_configs_project_idx") @db.Uuid
+  title            String   @default("Manage your notifications")
+  logo_url         String?
+  allowed_channels String[] @default(["email", "sms", "whatsapp", "push"])
+  topics           String[] @default(["marketing", "product", "transactional"])
+  mode             String   @default("FULL")
+  custom_css       String?
+  token_ttl_hours  Int      @default(72)
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  projects         Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants          Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+
+model preference_page_tokens {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String    @db.Uuid
+  project_id String    @db.Uuid
+  contact_id String    @db.Uuid
+  token      String    @unique @db.VarChar(64)
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, contact_id])
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx1")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx2")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx3")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx4")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx5")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx6")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx7")
+}
+
+
+model preference_tokens {
+  token      String    @id
+  tenant_id  String    @db.Uuid
+  project_id String    @db.Uuid
+  contact_id String    @db.Uuid
+  issued_at  DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+
+  @@index([contact_id, expires_at], map: "preference_tokens_contact_idx")
+  @@index([expires_at], map: "preference_tokens_sweep_idx")
+}
+
+
+model smart_segment_members {
+  segment_id     String         @db.Uuid
+  contact_id     String         @db.Uuid
+  batch_id       String         @db.Uuid
+  added_at       DateTime       @default(now()) @db.Timestamptz(6)
+  smart_segments smart_segments @relation(fields: [segment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([segment_id, contact_id])
+  @@index([segment_id, batch_id], map: "smart_segment_members_batch_idx")
+}
+
+
+
+model smart_segments {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String                  @db.Uuid
+  project_id            String                  @db.Uuid
+  name                  String
+  description           String?
+  nl_prompt             String
+  compiled              Json
+  compiler_model        String?
+  compiler_confidence   Float?
+  state                 String                  @default("DRAFT")
+  member_count          BigInt?
+  last_refreshed_at     DateTime?               @db.Timestamptz(6)
+  refresh_cron          String?
+  next_refresh_at       DateTime?               @db.Timestamptz(6)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  created_by            String?                 @db.Uuid
+  smart_segment_members smart_segment_members[]
+  projects              Project                 @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants               Tenant                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, project_id, state], map: "smart_segments_project_idx")
 }

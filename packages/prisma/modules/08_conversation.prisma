@@ -16,37 +16,33 @@ enum ConversationAssignment {
 }
 
 model Conversation {
-  id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId          String                 @db.Uuid
-  projectId         String                 @db.Uuid
-  contactId         String?                @db.Uuid
-  // Primary channel — additional channels recorded via `participatingChannels`.
-  primaryChannel    ChannelKind
-  participatingChannels ChannelKind[]      @default([])
-  state             ConversationState      @default(OPEN)
-  assignment        ConversationAssignment @default(UNASSIGNED)
-  assignedUserId    String?                @db.Uuid
-  assignedAgentId   String?                @db.Uuid
-  // AI-generated summary refreshed periodically.
-  aiSummary         String?
-  aiSummaryAt       DateTime?              @db.Timestamptz(6)
-  // Sentiment + intent latest snapshot.
-  sentimentScore    Float?                                                            // -1..1
-  intentLabels      String[]               @default([])
-  topicLabels       String[]               @default([])
-  // SLA timers.
-  firstResponseAt   DateTime?              @db.Timestamptz(6)
-  resolvedAt        DateTime?              @db.Timestamptz(6)
-  metadataJson      Json?
-  createdAt         DateTime               @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime               @updatedAt @db.Timestamptz(6)
-
-  tenant            Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project           Project                @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  contact           Contact?               @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  messages          Message[]
-  notes             ConversationNote[]
-  agentRuns         AgentRun[]
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId              String                  @map("tenant_id") @db.Uuid
+  projectId             String                  @map("project_id") @db.Uuid
+  contactId             String?                 @map("contact_id") @db.Uuid
+  primaryChannel        ChannelKind             @map("primary_channel")
+  participatingChannels ChannelKind[]           @default([]) @map("participating_channels")
+  state                 ConversationState       @default(OPEN)
+  assignment            ConversationAssignment  @default(UNASSIGNED)
+  assignedUserId        String?                 @map("assigned_user_id") @db.Uuid
+  assignedAgentId       String?                 @map("assigned_agent_id") @db.Uuid
+  aiSummary             String?                 @map("ai_summary")
+  aiSummaryAt           DateTime?               @map("ai_summary_at") @db.Timestamptz(6)
+  sentimentScore        Float?                  @map("sentiment_score")
+  intentLabels          String[]                @default([]) @map("intent_labels")
+  topicLabels           String[]                @default([]) @map("topic_labels")
+  firstResponseAt       DateTime?               @map("first_response_at") @db.Timestamptz(6)
+  resolvedAt            DateTime?               @map("resolved_at") @db.Timestamptz(6)
+  metadataJson          Json?                   @map("metadata_json")
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  agentRuns             AgentRun[]
+  conversation_messages conversation_messages[]
+  notes                 ConversationNote[]
+  contact               Contact?                @relation(fields: [contactId], references: [id])
+  project               Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant                Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  messages              Message[]
 
   @@index([tenantId, state])
   @@index([projectId, updatedAt(sort: Desc)])
@@ -57,15 +53,403 @@ model Conversation {
 
 // Internal-only notes (not sent to contact).
 model ConversationNote {
-  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  conversationId  String       @db.Uuid
-  authorUserId    String?      @db.Uuid                                          // null = AI agent
-  authorAgentId   String?      @db.Uuid
-  body            String
-  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
-
-  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String       @map("conversation_id") @db.Uuid
+  authorUserId   String?      @map("author_user_id") @db.Uuid
+  authorAgentId  String?      @map("author_agent_id") @db.Uuid
+  body           String
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId])
   @@map("conversation_notes")
+}
+
+
+model conversation_assignments {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id      String    @db.Uuid
+  conversation_id String    @unique @db.Uuid
+  agent_id        String    @db.Uuid
+  assigned_by     String?   @db.Uuid
+  channel         String?
+  assigned_at     DateTime  @default(now()) @db.Timestamptz(6)
+  unassigned_at   DateTime? @db.Timestamptz(6)
+  unassign_reason String?
+
+  @@index([project_id, assigned_at], map: "conv_assignments_project_idx")
+}
+
+model conversation_messages {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id String       @db.Uuid
+  tenant_id       String       @db.Uuid
+  message_id      String?      @db.Uuid
+  direction       String       @db.VarChar(10)
+  kind            String       @default("MESSAGE") @db.VarChar(20)
+  author_id       String?      @db.Uuid
+  author_type     String       @default("CONTACT") @db.VarChar(20)
+  body            String?
+  body_html       String?
+  attachments     Json?
+  is_private      Boolean      @default(false)
+  sent_at         DateTime     @default(now()) @db.Timestamptz(6)
+  created_at      DateTime     @default(now()) @db.Timestamptz(6)
+  conversations   Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversation_id, sent_at])
+  @@index([tenant_id, sent_at(sort: Desc)])
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx1")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx1")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx2")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx2")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx3")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx3")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx4")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx4")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx5")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx5")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx6")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx6")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx7")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx7")
+}
+
+model conversation_reassignments {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String   @db.Uuid
+  project_id      String   @db.Uuid
+  conversation_id String   @db.Uuid
+  from_kind       String
+  from_id         String?  @db.Uuid
+  to_kind         String
+  to_id           String?  @db.Uuid
+  reason          String
+  notes           String?
+  actor_id        String?  @db.Uuid
+  actor_kind      String   @default("OPERATOR")
+  occurred_at     DateTime @default(now()) @db.Timestamptz(6)
+  projects        Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversation_id, occurred_at(sort: Desc)], map: "conversation_reassignments_conversation_idx")
+  @@index([project_id, occurred_at(sort: Desc)], map: "conversation_reassignments_project_recent_idx")
+}
+
+model conversation_sla_breaches {
+  id                         String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deadline_id                String                     @db.Uuid
+  conversation_id            String                     @db.Uuid
+  tenant_id                  String                     @db.Uuid
+  policy_id                  String                     @db.Uuid
+  sla_type                   String
+  overdue_ms                 BigInt                     @default(0)
+  agent_id                   String?                    @db.Uuid
+  breached_at                DateTime                   @default(now()) @db.Timestamptz(6)
+  conversation_sla_deadlines conversation_sla_deadlines @relation(fields: [deadline_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, breached_at(sort: Desc)], map: "conversation_sla_breaches_tenant_idx")
+  @@index([conversation_id], map: "sla_breaches_conversation_idx")
+}
+
+model conversation_sla_deadlines {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id           String                      @db.Uuid
+  tenant_id                 String                      @db.Uuid
+  policy_id                 String                      @db.Uuid
+  sla_type                  String
+  due_at                    DateTime                    @db.Timestamptz(6)
+  status                    String                      @default("PENDING")
+  resolved_at               DateTime?                   @db.Timestamptz(6)
+  paused_remaining_ms       BigInt?
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  conversation_sla_breaches conversation_sla_breaches[]
+  conversation_sla_policies conversation_sla_policies   @relation(fields: [policy_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversation_id, sla_type, status], map: "conversation_sla_deadlines_conv_idx")
+}
+
+model conversation_sla_escalations {
+  id                        String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  policy_id                 String                    @db.Uuid
+  sla_type                  String
+  warn_minutes_before       Int                       @default(10)
+  actions                   String[]                  @default([])
+  reassign_to_team_id       String?                   @db.Uuid
+  auto_reply_template_id    String?                   @db.Uuid
+  webhook_id                String?                   @db.Uuid
+  on_breach                 Boolean                   @default(true)
+  created_at                DateTime                  @default(now()) @db.Timestamptz(6)
+  conversation_sla_policies conversation_sla_policies @relation(fields: [policy_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([policy_id, sla_type], map: "conversation_sla_escalations_policy_idx")
+}
+
+model conversation_sla_policies {
+  id                           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                    String                         @db.Uuid
+  project_id                   String                         @db.Uuid
+  name                         String
+  priority                     String                         @default("DEFAULT")
+  channel                      String?
+  first_response_minutes       Int?
+  next_response_minutes        Int?
+  resolution_hours             Int?
+  business_hours_only          Boolean                        @default(false)
+  business_hours_json          Json                           @default("{}")
+  enabled                      Boolean                        @default(true)
+  created_at                   DateTime                       @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime                       @default(now()) @db.Timestamptz(6)
+  conversation_sla_deadlines   conversation_sla_deadlines[]
+  conversation_sla_escalations conversation_sla_escalations[]
+
+  @@index([tenant_id, project_id, enabled], map: "conversation_sla_policies_tenant_idx")
+}
+
+model conversation_snoozes {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String    @db.Uuid
+  project_id         String    @db.Uuid
+  conversation_id    String    @db.Uuid
+  snoozed_by         String    @db.Uuid
+  reason             String?
+  wake_kind          String
+  wake_at            DateTime? @db.Timestamptz(6)
+  wake_priority_bump Int       @default(0)
+  wake_assign_to     String?
+  wake_target_id     String?   @db.Uuid
+  state              String    @default("ACTIVE")
+  awoken_at          DateTime? @db.Timestamptz(6)
+  awoken_reason      String?
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  projects           Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants            Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([conversation_id, state])
+  @@index([tenant_id, created_at(sort: Desc)], map: "conversation_snoozes_tenant_idx")
+}
+
+model conversation_transfers {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String    @db.Uuid
+  project_id       String    @db.Uuid
+  conversation_id  String    @db.Uuid
+  source_kind      String
+  source_id        String?   @db.Uuid
+  target_kind      String
+  target_id        String?   @db.Uuid
+  reason           String
+  handoff_note     String?
+  state            String    @default("PENDING")
+  accepted_in_ms   Int?
+  rejection_reason String?
+  actioned_by      String?   @db.Uuid
+  initiated_by     String?   @db.Uuid
+  issued_at        DateTime  @default(now()) @db.Timestamptz(6)
+  completed_at     DateTime? @db.Timestamptz(6)
+  projects         Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants          Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversation_id, issued_at], map: "conversation_transfers_conv_idx")
+  @@index([tenant_id, issued_at(sort: Desc)], map: "conversation_transfers_tenant_idx")
+}
+
+model csat_responses {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String   @db.Uuid
+  project_id       String   @db.Uuid
+  conversation_id  String   @db.Uuid
+  agent_id         String?  @db.Uuid
+  channel          String
+  kind             String
+  score            Int      @db.SmallInt
+  comment          String?
+  submitted_via    String
+  response_seconds Int?
+  submitted_at     DateTime @default(now()) @db.Timestamptz(6)
+  projects         Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants          Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([conversation_id, kind])
+  @@index([tenant_id, submitted_at(sort: Desc)], map: "csat_responses_tenant_idx")
+}
+
+model deflection_events {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String   @db.Uuid
+  project_id          String   @db.Uuid
+  conversation_id     String   @unique @db.Uuid
+  agent_id            String?  @db.Uuid
+  channel             String
+  outcome             String
+  handoff_reason      String?
+  handle_time_ms      Int?
+  agent_turns         Int      @default(0)
+  cost_cents          Int      @default(0)
+  terminal_message_id String?  @db.Uuid
+  recorded_at         DateTime @default(now()) @db.Timestamptz(6)
+  projects            Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants             Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, recorded_at(sort: Desc)], map: "deflection_events_tenant_idx")
+}
+
+model csat_daily {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model deflection_daily {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model out_of_office_configs {
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String                @db.Uuid
+  project_id            String                @db.Uuid
+  channel               String
+  enabled               Boolean               @default(true)
+  business_hours_json   Json                  @default("{}")
+  timezone              String                @default("UTC")
+  template_id           String?               @db.Uuid
+  plain_body            String                @default("Thanks for your message — we're currently out of office and will reply on the next business day.")
+  holiday_template_id   String?               @db.Uuid
+  holiday_plain_body    String                @default("Thanks for reaching out — we're closed today for a holiday. We'll respond on our next business day.")
+  dedupe_window_minutes Int                   @default(1440)
+  created_at            DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime              @default(now()) @db.Timestamptz(6)
+  projects              Project               @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants               Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  out_of_office_sends   out_of_office_sends[]
+
+  @@unique([tenant_id, project_id, channel])
+}
+
+
+model out_of_office_sends {
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  config_id             String                @db.Uuid
+  conversation_id       String                @db.Uuid
+  reason                String
+  message_id            String?               @db.Uuid
+  sent_at               DateTime              @default(now()) @db.Timestamptz(6)
+  out_of_office_configs out_of_office_configs @relation(fields: [config_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([config_id, conversation_id, sent_at(sort: Desc)], map: "out_of_office_sends_dedupe_idx")
+}
+
+
+model presence_heartbeats {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String   @db.Uuid
+  actor_id              String   @db.Uuid
+  actor_kind            String
+  status                String
+  scope_conversation_id String?  @db.Uuid
+  recorded_at           DateTime @default(now()) @db.Timestamptz(6)
+  tenants               Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, actor_id, recorded_at(sort: Desc)], map: "presence_heartbeats_actor_idx")
+  @@index([recorded_at], map: "presence_heartbeats_sweep_idx")
+}
+
+
+model presence_state {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model sla_policies {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String   @db.Uuid
+  project_id             String   @db.Uuid
+  name                   String
+  description            String?
+  channels               String[] @default([])
+  priority_levels        String[] @default([])
+  contact_segments       String[] @default([]) @db.Uuid
+  first_response_minutes Int?
+  resolution_minutes     Int?
+  business_hours_only    Boolean  @default(false)
+  priority               Int      @default(100)
+  enabled                Boolean  @default(true)
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @default(now()) @db.Timestamptz(6)
+  projects               Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([project_id, enabled, priority], map: "sla_policies_project_idx")
+}
+
+
+
+model webrtc_events {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  room_id             String               @db.Uuid
+  participant_id      String?              @db.Uuid
+  kind                String
+  payload             Json?
+  occurred_at         DateTime             @default(now()) @db.Timestamptz(6)
+  webrtc_participants webrtc_participants? @relation(fields: [participant_id], references: [id], onUpdate: NoAction)
+  webrtc_rooms        webrtc_rooms         @relation(fields: [room_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([room_id, occurred_at], map: "webrtc_events_room_idx")
+}
+
+
+
+model webrtc_participants {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  room_id       String          @db.Uuid
+  actor_kind    String
+  actor_id      String?         @db.Uuid
+  display_name  String?
+  role          String          @default("BOTH")
+  state         String          @default("JOINING")
+  last_ice_at   DateTime?       @db.Timestamptz(6)
+  media_quality Json?
+  joined_at     DateTime        @default(now()) @db.Timestamptz(6)
+  left_at       DateTime?       @db.Timestamptz(6)
+  webrtc_events webrtc_events[]
+  webrtc_rooms  webrtc_rooms    @relation(fields: [room_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([room_id, joined_at], map: "webrtc_participants_room_idx")
+}
+
+
+
+model webrtc_rooms {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String                @db.Uuid
+  project_id          String                @db.Uuid
+  conversation_id     String?               @db.Uuid
+  kind                String
+  state               String                @default("LOBBY")
+  max_participants    Int?
+  join_secret_hash    String?
+  closed_reason       String?
+  recording_id        String?               @db.Uuid
+  sfu_node            String?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  started_at          DateTime?             @db.Timestamptz(6)
+  ended_at            DateTime?             @db.Timestamptz(6)
+  created_by          String?               @db.Uuid
+  webrtc_events       webrtc_events[]
+  webrtc_participants webrtc_participants[]
+  projects            Project               @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants             Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, created_at(sort: Desc)], map: "webrtc_rooms_tenant_idx")
 }

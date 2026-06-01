@@ -69,7 +69,7 @@ export class AgentAvailabilityService {
          FROM agent_availability a
     LEFT JOIN LATERAL (
                SELECT ARRAY_AGG(skill ORDER BY level DESC) AS skill_arr
-                 FROM agent_skills
+                 FROM agent_assigned_skills
                 WHERE agent_id = a.agent_id AND project_id = a.project_id
               ) s ON true
         WHERE a.project_id = $1
@@ -101,7 +101,7 @@ export class AgentAvailabilityService {
 
   async listSkills(agentId: string, projectId: string) {
     return this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT id, skill, level, created_at FROM agent_skills
+      `SELECT id, skill, level, created_at FROM agent_assigned_skills
         WHERE agent_id = $1 AND project_id = $2 ORDER BY skill`,
       agentId, projectId,
     );
@@ -110,7 +110,7 @@ export class AgentAvailabilityService {
   async upsertSkill(agentId: string, projectId: string, skill: string, level: number) {
     if (level < 1 || level > 5) throw new BadRequestException('Skill level must be 1–5');
     const [row] = await this.prisma.$queryRawUnsafe<any[]>(
-      `INSERT INTO agent_skills (agent_id, project_id, skill, level)
+      `INSERT INTO agent_assigned_skills (agent_id, project_id, skill, level)
        VALUES ($1,$2,$3,$4)
        ON CONFLICT (agent_id, project_id, skill) DO UPDATE SET level = EXCLUDED.level
        RETURNING *`,
@@ -121,7 +121,7 @@ export class AgentAvailabilityService {
 
   async removeSkill(agentId: string, projectId: string, skill: string) {
     await this.prisma.$executeRawUnsafe(
-      `DELETE FROM agent_skills WHERE agent_id = $1 AND project_id = $2 AND skill = $3`,
+      `DELETE FROM agent_assigned_skills WHERE agent_id = $1 AND project_id = $2 AND skill = $3`,
       agentId, projectId, skill,
     );
   }

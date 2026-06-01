@@ -96,9 +96,10 @@ export class InboundObserverController {
       .classify({
         tenantId: dto.tenantId,
         projectId: dto.projectId,
-        senderIdentifier: dto.fromIdentifier,
+        fromIdentifier: dto.fromIdentifier,
+        toIdentifier: '',
         body: dto.body,
-        channel: dto.channel,
+        channel: dto.channel as 'EMAIL' | 'SMS' | 'WHATSAPP' | 'PUSH' | 'VOICE' | 'RCS',
       })
       .catch((e) => ({ skipped: true, reason: e?.message ?? 'unknown' }));
 

@@ -9,8 +9,9 @@ services:
       POSTGRES_PASSWORD: com0
       POSTGRES_DB: com0
     ports: ["5435:5432"]
+    command: ["postgres", "-c", "wal_level=logical"]
     volumes:
-      - postgres-data-v2:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data
       - ./deploy/docker/init/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U com0 -d com0"]
@@ -43,6 +44,48 @@ services:
       retries: 5
     networks: ["com0"]
 
+  # --- Database Migration (one-shot) ---
+  migrate:
+    image: com0-control-plane
+    user: root
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        cd /app && \
+        pnpm dlx prisma@5.22.0 db push \
+          --schema=packages/prisma/schema.prisma \
+          --accept-data-loss \
+          --skip-generate
+    environment:
+      DATABASE_URL: postgresql://com0:com0@postgres:5432/com0
+    volumes:
+      - ./packages/prisma/schema.prisma:/app/packages/prisma/schema.prisma:ro
+    networks: ["com0"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrate-legacy:
+    image: pgvector/pgvector:pg16
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        echo "Applying legacy SQL seed files..."
+        for file in /seeds/_seed_*.sql; do
+          psql -h postgres -U com0 -d com0 -f "$file" > /dev/null
+        done
+        echo "Legacy migration complete."
+    environment:
+      PGPASSWORD: com0
+    volumes:
+      - ./packages/prisma/migrations:/seeds:ro
+    networks: ["com0"]
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # --- Application Services ---
   control-plane:
     build:
@@ -56,7 +99,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
       DATABASE_URL: postgresql://com0:com0@postgres:5432/com0
       REDIS_URL: redis://redis:6379
-      RABBITMQ_URL: amqp://com0:com0@rabbitmq:5672
+      RABBITMQ_URL: amqp://com0:com0@rabbitmq:5672?frameMax=8192
       JWT_SECRET: super-secret-jwt-key-change-me-in-prod
       ENCRYPTION_KEY: "1234567890123456789012345678901212345678901234567890123456789012"
       API_PORT: 4000
@@ -71,6 +114,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   dashboard:
     build:
@@ -108,5 +153,5 @@ networks:
     driver: bridge
 
 volumes:
-  postgres-data-v2:
+  postgres-data:
   redis-data:

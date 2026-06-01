@@ -519,12 +519,11 @@ export class MessageService {
             status: status as any,
             idempotencyKey: input.idempotencyKey ?? null,
             contactId: input.contactId ?? null,
-            payloadJson: (input.body ?? {}) as any,
+            payloadJson: { ...(input.body ?? {}), _meta: mergedMetadata } as any,
             renderedJson: renderedJson ? JSON.parse(renderedJson) : null,
             toIdentifier: input.to,
             fromIdentifier: input.from ?? null,
             scheduledFor: input.scheduledFor ?? null,
-            metadataJson: mergedMetadata as any,
           },
         });
 

@@ -15,6 +15,7 @@ CREATE TABLE workflows (
                                   CHECK (status IN ('DRAFT','PUBLISHED','ARCHIVED')),
   -- Points at the currently live version; NULL when draft or archived
   active_version_id UUID,
+  dsl_json          JSONB         NOT NULL DEFAULT '{}'::jsonb,
   created_at        TIMESTAMPTZ   NOT NULL DEFAULT now(),
   updated_at        TIMESTAMPTZ   NOT NULL DEFAULT now(),
   deleted_at        TIMESTAMPTZ,

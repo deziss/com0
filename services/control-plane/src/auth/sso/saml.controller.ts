@@ -86,15 +86,23 @@ export class SamlController {
 
     // Find or create user.
     const userRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `INSERT INTO users (tenant_id, email, name, source)
-       VALUES ($1::uuid, $2, $3, 'SAML')
-       ON CONFLICT (tenant_id, email) DO UPDATE SET last_login_at = now()
+      `INSERT INTO users (email, full_name, email_verified)
+       VALUES ($1, $2, true)
+       ON CONFLICT (email) DO UPDATE SET last_login_at = now()
        RETURNING id`,
-      tenant.id,
       email,
       (profile['displayName'] ?? email) as string,
     );
     const userId = userRows[0].id;
+
+    // Ensure tenant membership
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO tenant_members (tenant_id, user_id, role)
+       VALUES ($1::uuid, $2::uuid, 'VIEWER')
+       ON CONFLICT (tenant_id, user_id) DO NOTHING`,
+      tenant.id,
+      userId,
+    );
 
     const accessToken = this.jwt.sign({ sub: userId, tid: tenant.id }, { expiresIn: '15m' });
     const refreshToken = this.jwt.sign({ sub: userId, tid: tenant.id, type: 'refresh' }, { expiresIn: '7d' });

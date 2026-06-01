@@ -7,32 +7,27 @@ enum WebhookFormat {
 }
 
 model Webhook {
-  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId          String              @db.Uuid
-  projectId         String              @db.Uuid
-  name              String
-  url               String
-  // Topics the customer subscribed to: e.g. "message.delivered", "agent.run.complete".
-  topics            String[]
-  signingSecret     String                                                            // shared HMAC for X-Com0-Signature
-  format            WebhookFormat       @default(JSON)
-  // Delivery behavior.
-  enabled           Boolean             @default(true)
-  retryPolicyJson   Json?                                                             // { maxAttempts, backoffMs, jitter }
-  // Optional: per-webhook header overrides + auth.
-  headersJson       Json?
-  // Optional: customer can supply a Lua/JSON-Logic transform applied before delivery.
-  transformDsl      String?
-  // Health.
-  consecutiveFails  Int                 @default(0)
-  circuitOpenUntil  DateTime?           @db.Timestamptz(6)
-  lastDeliveryAt    DateTime?           @db.Timestamptz(6)
-  createdAt         DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime            @updatedAt @db.Timestamptz(6)
-
-  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project           Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  deliveries        WebhookDelivery[]
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                String                    @map("tenant_id") @db.Uuid
+  projectId               String                    @map("project_id") @db.Uuid
+  name                    String
+  url                     String
+  topics                  String[]
+  signingSecret           String                    @map("signing_secret")
+  format                  WebhookFormat             @default(JSON)
+  enabled                 Boolean                   @default(true)
+  retryPolicyJson         Json?                     @map("retry_policy_json")
+  headersJson             Json?                     @map("headers_json")
+  transformDsl            String?                   @map("transform_dsl")
+  consecutiveFails        Int                       @default(0) @map("consecutive_fails")
+  circuitOpenUntil        DateTime?                 @map("circuit_open_until") @db.Timestamptz(6)
+  lastDeliveryAt          DateTime?                 @map("last_delivery_at") @db.Timestamptz(6)
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deliveries              WebhookDelivery[]
+  webhook_signing_secrets webhook_signing_secrets[]
+  project                 Project                   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant                  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([projectId, enabled])
   @@map("webhooks")
@@ -47,24 +42,294 @@ enum WebhookDeliveryStatus {
 }
 
 model WebhookDelivery {
-  id              String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  webhookId       String                  @db.Uuid
-  topic           String
-  payloadJson     Json
-  status          WebhookDeliveryStatus   @default(PENDING)
-  attempts        Int                     @default(0)
-  // Last attempt's response.
-  lastStatusCode  Int?
-  lastResponseMs  Int?
-  lastResponseBody String?
-  nextAttemptAt   DateTime?               @db.Timestamptz(6)
-  succeededAt     DateTime?               @db.Timestamptz(6)
-  createdAt       DateTime                @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime                @updatedAt @db.Timestamptz(6)
-
-  webhook         Webhook                 @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  webhookId                 String                      @map("webhook_id") @db.Uuid
+  topic                     String
+  payloadJson               Json                        @map("payload_json")
+  status                    WebhookDeliveryStatus       @default(PENDING)
+  attempts                  Int                         @default(0)
+  lastStatusCode            Int?                        @map("last_status_code")
+  lastResponseMs            Int?                        @map("last_response_ms")
+  lastResponseBody          String?                     @map("last_response_body")
+  nextAttemptAt             DateTime?                   @map("next_attempt_at") @db.Timestamptz(6)
+  succeededAt               DateTime?                   @map("succeeded_at") @db.Timestamptz(6)
+  createdAt                 DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  webhook                   Webhook                     @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  webhook_delivery_attempts webhook_delivery_attempts[]
 
   @@index([webhookId, status])
   @@index([status, nextAttemptAt])
+  @@index([webhookId, createdAt(sort: Desc)], map: "wd_webhook_idx")
   @@map("webhook_deliveries")
+}
+
+
+model api_changelog_entries {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version         String
+  change_type     String
+  method          String?
+  path            String?
+  title           String
+  description     String?
+  migration_guide String?
+  removed_in      String?
+  notified_at     DateTime?    @db.Timestamptz(6)
+  tags            String[]     @default([])
+  published       Boolean      @default(false)
+  created_at      DateTime     @default(now()) @db.Timestamptz(6)
+  api_versions    api_versions @relation(fields: [version], references: [version], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([version, published, created_at(sort: Desc)], map: "api_changelog_version_idx")
+}
+
+model api_key_rotations {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String    @db.Uuid
+  project_id          String    @db.Uuid
+  old_key_id          String    @db.Uuid
+  new_key_id          String    @db.Uuid
+  status              String    @default("PENDING")
+  expires_old_at      DateTime  @db.Timestamptz(6)
+  old_last_used_at    DateTime? @db.Timestamptz(6)
+  initiated_by        String?   @db.Uuid
+  initiated_at        DateTime  @default(now()) @db.Timestamptz(6)
+  completed_at        DateTime? @db.Timestamptz(6)
+  cancelled_at        DateTime? @db.Timestamptz(6)
+  cancellation_reason String?
+  projects            Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants             Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([old_key_id])
+  @@index([tenant_id, initiated_at(sort: Desc)], map: "api_key_rotations_tenant_idx")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx1")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx2")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx3")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx4")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx5")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx6")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx7")
+}
+
+model api_recording_config {
+  tenant_id          String   @id @db.Uuid
+  sample_rate_bps    Int      @default(100)
+  capture_all_errors Boolean  @default(true)
+  retention_hours    Int      @default(24)
+  redact_body_keys   String[] @default(["password", "secret", "token", "authorization", "api_key", "client_secret"])
+  updated_at         DateTime @default(now()) @db.Timestamptz(6)
+  tenants            Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model api_recordings {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String   @db.Uuid
+  project_id       String?  @db.Uuid
+  api_key_prefix   String?
+  method           String
+  path             String
+  query_string     String?
+  request_headers  Json     @default("{}")
+  request_body     String?
+  response_status  Int
+  response_headers Json     @default("{}")
+  response_body    String?
+  duration_ms      Int
+  client_ip        String?  @db.Inet
+  request_id       String?
+  trace_id         String?
+  outcome          String
+  captured_at      DateTime @default(now()) @db.Timestamptz(6)
+  projects         Project? @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants          Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, captured_at(sort: Desc)], map: "api_recordings_tenant_idx")
+}
+
+model api_versions {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version               String                  @unique
+  status                String                  @default("BETA")
+  ga_at                 DateTime?               @db.Timestamptz(6)
+  deprecated_at         DateTime?               @db.Timestamptz(6)
+  sunset_at             DateTime?               @db.Timestamptz(6)
+  release_notes         String?
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  api_changelog_entries api_changelog_entries[]
+}
+
+model webhook_delivery_attempts {
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  delivery_id        String          @db.Uuid
+  attempt_num        Int
+  endpoint_url       String
+  request_headers    Json            @default("{}")
+  response_status    Int?
+  response_headers   Json            @default("{}")
+  response_body      String?
+  duration_ms        Int?
+  error_msg          String?
+  attempted_at       DateTime        @default(now()) @db.Timestamptz(6)
+  webhook_deliveries WebhookDelivery @relation(fields: [delivery_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([delivery_id, attempt_num], map: "wda_delivery_idx")
+}
+
+model webhook_replay_attempts {
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  job_id               String              @db.Uuid
+  original_delivery_id String              @db.Uuid
+  replay_delivery_id   String              @db.Uuid
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  webhook_replay_jobs  webhook_replay_jobs @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([job_id], map: "webhook_replay_attempts_job_idx")
+  @@index([original_delivery_id], map: "webhook_replay_attempts_original_idx")
+}
+
+model webhook_replay_jobs {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id               String                    @db.Uuid
+  webhook_id              String                    @db.Uuid
+  range_start             DateTime                  @db.Timestamptz(6)
+  range_end               DateTime                  @db.Timestamptz(6)
+  topic_filter            String?
+  failures_only           Boolean                   @default(false)
+  state                   String                    @default("QUEUED")
+  total_candidates        BigInt                    @default(0)
+  delivered               BigInt                    @default(0)
+  failed                  BigInt                    @default(0)
+  cursor_at               DateTime?                 @db.Timestamptz(6)
+  cursor_id               String?                   @db.Uuid
+  triggered_by            String?                   @db.Uuid
+  reason                  String?
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  completed_at            DateTime?                 @db.Timestamptz(6)
+  webhook_replay_attempts webhook_replay_attempts[]
+  tenants                 Tenant                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([state, created_at], map: "webhook_replay_jobs_state_idx")
+  @@index([tenant_id, created_at(sort: Desc)], map: "webhook_replay_jobs_tenant_idx")
+}
+
+model webhook_replay_requests {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  webhook_id   String    @db.Uuid
+  project_id   String    @db.Uuid
+  requested_by String    @db.Uuid
+  from_time    DateTime  @db.Timestamptz(6)
+  to_time      DateTime  @db.Timestamptz(6)
+  event_types  String[]  @default([])
+  total_queued Int?
+  total_sent   Int       @default(0)
+  status       String    @default("PENDING")
+  started_at   DateTime? @db.Timestamptz(6)
+  completed_at DateTime? @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([webhook_id, created_at(sort: Desc)], map: "wrr_webhook_idx")
+}
+
+model webhook_signing_secrets {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  webhook_id   String    @db.Uuid
+  secret       String
+  label        String?
+  status       String    @default("ACTIVE")
+  activated_at DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at   DateTime? @db.Timestamptz(6)
+  revoked_at   DateTime? @db.Timestamptz(6)
+  webhooks     Webhook   @relation(fields: [webhook_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([webhook_id, status], map: "webhook_signing_secrets_webhook_idx")
+}
+
+model webhook_transform_applications {
+  id                         String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                  String                     @db.Uuid
+  transform_id               String                     @db.Uuid
+  version_id                 String                     @db.Uuid
+  event_type                 String
+  outcome                    String
+  error                      String?
+  applied_at                 DateTime                   @default(now()) @db.Timestamptz(6)
+  webhook_transforms         webhook_transforms         @relation(fields: [transform_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  webhook_transform_versions webhook_transform_versions @relation(fields: [version_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([applied_at], map: "webhook_transform_applications_sweep_idx")
+  @@index([transform_id, applied_at(sort: Desc)], map: "webhook_transform_applications_transform_idx")
+}
+
+model webhook_transform_versions {
+  id                             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  transform_id                   String                           @db.Uuid
+  version                        Int
+  filter_expr                    String?
+  transform_spec                 Json
+  status                         String                           @default("DRAFT")
+  sample_result                  Json?
+  notes                          String?
+  applied_at                     DateTime?                        @db.Timestamptz(6)
+  created_by                     String?                          @db.Uuid
+  created_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  webhook_transform_applications webhook_transform_applications[]
+  webhook_transforms             webhook_transforms               @relation(fields: [transform_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([transform_id, version])
+  @@index([transform_id, status, version(sort: Desc)], map: "webhook_transform_versions_idx")
+}
+
+model webhook_transforms {
+  id                             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                      String                           @db.Uuid
+  project_id                     String                           @db.Uuid
+  webhook_id                     String?                          @db.Uuid
+  name                           String
+  description                    String?
+  event_types                    String[]                         @default([])
+  active_version_id              String?                          @db.Uuid
+  enabled                        Boolean                          @default(true)
+  created_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  webhook_transform_applications webhook_transform_applications[]
+  webhook_transform_versions     webhook_transform_versions[]
+
+  @@unique([tenant_id, project_id, name])
+  @@index([tenant_id, project_id, enabled], map: "webhook_transforms_project_idx")
+}
+
+
+model deploy_hook_events {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hook_id         String       @db.Uuid
+  tenant_id       String       @db.Uuid
+  source          String
+  event_type      String?
+  payload_json    Json
+  signature_valid Boolean
+  processed_at    DateTime     @default(now()) @db.Timestamptz(6)
+  action_results  Json         @default("[]")
+  deploy_hooks    deploy_hooks @relation(fields: [hook_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([hook_id, processed_at(sort: Desc)], map: "deploy_hook_events_hook_idx")
+  @@index([tenant_id, processed_at(sort: Desc)], map: "deploy_hook_events_tenant_idx")
+}
+
+
+model deploy_hooks {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String               @db.Uuid
+  project_id         String?              @db.Uuid
+  name               String
+  source             String
+  secret_hash        String
+  event_filter       String[]
+  actions_json       Json                 @default("[]")
+  enabled            Boolean              @default(true)
+  created_by         String?              @db.Uuid
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  deploy_hook_events deploy_hook_events[]
+  projects           Project?             @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants            Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }

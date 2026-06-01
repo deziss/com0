@@ -154,7 +154,7 @@ export class RoutingService {
     await this.snapshots
       .snapshot({
         tenantId,
-        projectId: (current as Record<string, unknown>).projectId as string,
+        projectId: (current as unknown as Record<string, unknown>).projectId as string,
         resourceType: 'ROUTING_RULE',
         resourceId: id,
         snapshot: current as unknown as Record<string, unknown>,

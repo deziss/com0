@@ -150,7 +150,7 @@ export class RealtimeTilesService implements OnModuleInit, OnModuleDestroy {
          JOIN webhooks w ON w.id = d."webhookId"
          WHERE w."tenantId" = $1::uuid
            AND ("projectId" = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
-           AND d.status = 'DEAD'
+           AND d.status = 'DEAD_LETTER'
        UNION ALL
        SELECT 'sla.breaches_open',
               COUNT(*)::bigint
@@ -199,7 +199,7 @@ export class RealtimeTilesService implements OnModuleInit, OnModuleDestroy {
               'webhooks.dlq', COUNT(*)::bigint
        FROM webhook_deliveries d
        JOIN webhooks w ON w.id = d."webhookId"
-       WHERE d.status = 'DEAD'
+       WHERE d.status = 'DEAD_LETTER'
        GROUP BY w."tenantId", w."projectId"
        UNION ALL
        SELECT tenant_id, project_id,

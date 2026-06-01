@@ -12,6 +12,7 @@
 
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
+import { AgentBudgetsService } from '../agent-budgets/agent-budgets.service.js';
 
 export type ToolKind =
   | 'LLM'
@@ -56,7 +57,10 @@ const MAX_METADATA_BYTES = 4 * 1024;
 
 @Injectable()
 export class AgentCostAttributionService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly budgets: AgentBudgetsService,
+  ) {}
 
   // ---------- Record ------------------------------------------------------
 
@@ -111,6 +115,13 @@ export class AgentCostAttributionService {
       input.errorMessage ?? null,
       metadataJson,
     );
+    await this.budgets
+      .recordSpend({
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        micros: input.costMillicents * 10,
+      })
+      .catch(() => undefined);
   }
 
   // ---------- Rollup worker ----------------------------------------------

@@ -149,7 +149,7 @@ export class WebhookDlqController {
     @Body() dto: ReplayTopicDto,
   ): Promise<{ requeued: number }> {
     const params: unknown[] = [tenantId];
-    const where: string[] = [`w.tenant_id = $1::uuid`, `d.status = 'DEAD'`];
+    const where: string[] = [`w.tenant_id = $1::uuid`, `d.status = 'DEAD_LETTER'`];
     if (dto.topic)     { params.push(dto.topic);     where.push(`d.topic = $${params.length}`); }
     if (dto.webhookId) { params.push(dto.webhookId); where.push(`d.webhook_id = $${params.length}::uuid`); }
     const requeued = await this.prisma.$executeRawUnsafe(
@@ -180,7 +180,7 @@ export class WebhookDlqController {
       `SELECT w.id AS webhook_id, w.name AS webhook_name,
               SUM(CASE WHEN d.status = 'PENDING' THEN 1 ELSE 0 END) AS pending,
               SUM(CASE WHEN d.status = 'FAILED' THEN 1 ELSE 0 END) AS failed,
-              SUM(CASE WHEN d.status = 'DEAD' THEN 1 ELSE 0 END) AS dead
+              SUM(CASE WHEN d.status = 'DEAD_LETTER' THEN 1 ELSE 0 END) AS dead
        FROM webhooks w
        LEFT JOIN webhook_deliveries d ON d."webhookId" = w.id
        WHERE w."tenantId" = $1::uuid

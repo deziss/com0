@@ -8,36 +8,88 @@ enum ProjectEnv {
 }
 
 model Project {
-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String           @db.Uuid
-  slug            String                                                            // unique within tenant
-  name            String
-  env             ProjectEnv       @default(DEVELOPMENT)
-  description     String?
-  webhookSecret   String                                                            // shared HMAC secret for outbound webhooks
-  brandingJson    Json?                                                             // logo, colors, custom domain (project-level override)
-  metadataJson    Json?
-  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime         @updatedAt @db.Timestamptz(6)
-  deletedAt       DateTime?        @db.Timestamptz(6)
-
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  apiKeys         ApiKey[]
-  channels        ProjectChannel[]
-  senderIdentities SenderIdentity[]
-  templates       MessageTemplate[]
-  contacts        Contact[]
-  contactLists    ContactList[]
-  segments        Segment[]
-  conversations   Conversation[]
-  messages        Message[]
-  webhooks        Webhook[]
-  rateLimits      RateLimit[]
-  budgets         Budget[]
-  usageRecords    UsageRecord[]
-  agents          AIAgent[]
-  workflows       Workflow[]
-  knowledgeBases  KnowledgeBase[]
+  id                            String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                      String                          @map("tenant_id") @db.Uuid
+  slug                          String
+  name                          String
+  env                           ProjectEnv                      @default(DEVELOPMENT)
+  description                   String?
+  webhookSecret                 String                          @map("webhook_secret")
+  brandingJson                  Json?                           @map("branding_json")
+  metadataJson                  Json?                           @map("metadata_json")
+  createdAt                     DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                     DateTime                        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                     DateTime?                       @map("deleted_at") @db.Timestamptz(6)
+  agent_budget_usage            agent_budget_usage[]
+  agent_budgets                 agent_budgets[]
+  agent_cost_daily              agent_cost_daily[]
+  agent_eval_suites             agent_eval_suites[]
+  agent_tool_calls              agent_tool_calls[]
+  agents                        AIAgent[]
+  api_key_rotations             api_key_rotations[]
+  apiKeys                       ApiKey[]
+  api_recordings                api_recordings[]
+  bot_challenges                bot_challenges[]
+  budgets                       Budget[]
+  bulk_jobs                     bulk_jobs[]
+  legacyChannels                channels[]
+  chaos_exercises               chaos_exercises[]
+  consent_events                consent_events[]
+  contactLists                  ContactList[]
+  contact_tags                  contact_tags[]
+  contacts                      Contact[]
+  conversation_reassignments    conversation_reassignments[]
+  conversation_snoozes          conversation_snoozes[]
+  conversation_transfers        conversation_transfers[]
+  conversations                 Conversation[]
+  conversion_funnels            conversion_funnels[]
+  cost_anomalies                cost_anomalies[]
+  csat_responses                csat_responses[]
+  csv_mappings                  csv_mappings[]
+  custom_field_schemas          custom_field_schemas[]
+  deflection_events             deflection_events[]
+  deploy_hooks                  deploy_hooks[]
+  dlq_messages                  dlq_messages[]
+  dsr_requests                  dsr_requests[]
+  holiday_calendar_entries      holiday_calendar_entries[]
+  journey_events                journey_events[]
+  kb_ingestion_jobs             kb_ingestion_jobs[]
+  knowledgeBases                KnowledgeBase[]
+  lookup_cache                  lookup_cache[]
+  message_attachments           message_attachments[]
+  templates                     MessageTemplate[]
+  messages                      Message[]
+  out_of_office_configs         out_of_office_configs[]
+  preference_center_configs     preference_center_configs?
+  channels                      ProjectChannel[]
+  project_holiday_subscriptions project_holiday_subscriptions[]
+  project_settings              project_settings?
+  tenant                        Tenant                          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  prompt_library_entries        prompt_library_entries[]
+  provider_credentials          provider_credentials[]
+  proxy_sessions                proxy_sessions[]
+  rateLimits                    RateLimit[]
+  resource_snapshots            resource_snapshots[]
+  saved_replies                 saved_replies[]
+  scheduled_imports             scheduled_imports[]
+  scheduled_reports             scheduled_reports[]
+  segments                      Segment[]
+  senderIdentities              SenderIdentity[]
+  sla_policies                  sla_policies[]
+  smart_segments                smart_segments[]
+  step_up_flows                 step_up_flows[]
+  survey_definitions            survey_definitions[]
+  survey_responses              survey_responses[]
+  usage_alerts                  usage_alerts[]
+  usageRecords                  UsageRecord[]
+  verifications                 verifications[]
+  verify_totp_enrollments       verify_totp_enrollments[]
+  voice_recordings              voice_recordings[]
+  voice_transcription_jobs      voice_transcription_jobs[]
+  warmup_ramps                  warmup_ramps[]
+  webhooks                      Webhook[]
+  webrtc_rooms                  webrtc_rooms[]
+  workflows                     Workflow[]
 
   @@unique([tenantId, slug])
   @@index([tenantId])
@@ -53,19 +105,18 @@ enum RateLimitScope {
 }
 
 model RateLimit {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String          @db.Uuid
-  projectId       String?         @db.Uuid
-  scope           RateLimitScope
-  channel         ChannelKind?                                  // null = applies to all channels
-  limitPerSecond  Int             @default(0)                   // 0 = no limit
-  limitPerMinute  Int             @default(0)
-  limitPerDay     Int             @default(0)
-  burstSize       Int             @default(0)
-  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
-
-  project         Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  projectId      String?        @map("project_id") @db.Uuid
+  scope          RateLimitScope
+  channel        ChannelKind?
+  limitPerSecond Int            @default(0) @map("limit_per_second")
+  limitPerMinute Int            @default(0) @map("limit_per_minute")
+  limitPerDay    Int            @default(0) @map("limit_per_day")
+  burstSize      Int            @default(0) @map("burst_size")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project        Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([projectId])
@@ -87,23 +138,112 @@ enum BudgetAction {
 }
 
 model Budget {
-  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String        @db.Uuid
-  projectId     String        @db.Uuid
-  channel       ChannelKind?                                    // null = whole-project budget
-  period        BudgetPeriod
-  amountCents   BigInt                                          // budget in minor units (USD cents)
-  currency      String        @default("USD")
-  softPct       Int           @default(80)                      // alert at 80%
-  hardAction    BudgetAction  @default(THROTTLE)
-  alertEmails   String[]      @default([])
-  alertWebhook  String?
-  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime      @updatedAt @db.Timestamptz(6)
-
-  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String       @map("tenant_id") @db.Uuid
+  projectId    String       @map("project_id") @db.Uuid
+  channel      ChannelKind?
+  period       BudgetPeriod
+  amountCents  BigInt       @map("amount_cents")
+  currency     String       @default("USD")
+  softPct      Int          @default(80) @map("soft_pct")
+  hardAction   BudgetAction @default(THROTTLE) @map("hard_action")
+  alertEmails  String[]     @default([]) @map("alert_emails")
+  alertWebhook String?      @map("alert_webhook")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([projectId])
   @@map("budgets")
+}
+
+
+model project_holiday_subscriptions {
+  project_id    String   @db.Uuid
+  country_code  String
+  subscribed_at DateTime @default(now()) @db.Timestamptz(6)
+  projects      Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([project_id, country_code])
+}
+
+model project_settings {
+  project_id             String    @id @db.Uuid
+  message_retention_days Int?
+  pii_retention_days     Int?
+  daily_send_cap         Int?
+  bounce_rate_threshold  Decimal?  @default(0.05) @db.Decimal(4, 3)
+  quiet_hours_start      DateTime? @db.Time(6)
+  quiet_hours_end        DateTime? @db.Time(6)
+  unsubscribe_footer     String?
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime  @default(now()) @db.Timestamptz(6)
+  projects               Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model project_suppressions {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model custom_field_schemas {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String   @db.Uuid
+  project_id    String   @db.Uuid
+  resource_type String
+  key           String
+  label         String
+  description   String?
+  kind          String
+  constraints   Json     @default("{}")
+  required      Boolean  @default(false)
+  indexed       Boolean  @default(false)
+  pii           Boolean  @default(false)
+  display_order Int      @default(100)
+  archived      Boolean  @default(false)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+  created_by    String?  @db.Uuid
+  projects      Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([project_id, resource_type, key])
+  @@index([project_id, resource_type, archived], map: "custom_field_schemas_lookup_idx")
+}
+
+
+model holiday_calendar_entries {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  project_id  String   @db.Uuid
+  name        String
+  observed_on DateTime @db.Date
+  kind        String   @default("PUBLIC")
+  source      String   @default("CUSTOM")
+  half_day    Boolean  @default(false)
+  notes       String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  created_by  String?  @db.Uuid
+  projects    Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([project_id, observed_on, name])
+  @@index([project_id, observed_on], map: "holiday_calendar_lookup_idx")
+}
+
+
+model public_holiday_catalog {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  country_code      String
+  name              String
+  observed_on       DateTime @db.Date
+  is_observed_shift Boolean  @default(false)
+
+  @@unique([country_code, observed_on, name])
+  @@index([country_code, observed_on], map: "public_holiday_catalog_country_idx")
 }

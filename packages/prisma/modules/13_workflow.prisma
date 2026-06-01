@@ -9,21 +9,22 @@ enum WorkflowStatus {
 }
 
 model Workflow {
-  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String            @db.Uuid
-  projectId       String            @db.Uuid
-  slug            String                                                              // unique within project
-  name            String
-  description     String?
-  status          WorkflowStatus    @default(DRAFT)
-  activeVersionId String?           @db.Uuid
-  triggersJson    Json?                                                               // event subscriptions
-  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime          @updatedAt @db.Timestamptz(6)
-
-  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  versions        WorkflowVersion[]
-  runs            WorkflowRun[]
+  id                                                               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                                                         String            @map("tenant_id") @db.Uuid
+  projectId                                                        String            @map("project_id") @db.Uuid
+  slug                                                             String
+  name                                                             String
+  description                                                      String?
+  status                                                           WorkflowStatus    @default(DRAFT)
+  activeVersionId                                                  String?           @map("active_version_id") @db.Uuid
+  triggersJson                                                     Json?             @map("triggers_json")
+  createdAt                                                        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                                        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  dslJson                                                          Json              @default("{}") @map("dsl_json")
+  runs                                                             WorkflowRun[]
+  versions                                                         WorkflowVersion[]
+  workflow_versions_workflows_active_version_idToworkflow_versions WorkflowVersion?  @relation("workflows_active_version_idToworkflow_versions", fields: [activeVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "workflows_active_version_fk")
+  project                                                          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, slug])
   @@index([tenantId])
@@ -31,19 +32,24 @@ model Workflow {
 }
 
 model WorkflowVersion {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  workflowId  String   @db.Uuid
-  version     Int
-  // The full graph DSL — nodes (triggers, conditions, actions) + edges.
-  dslJson     Json
-  // Compiled form (validated, ready for the engine).
-  compiledJson Json?
-  createdById String?  @db.Uuid
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
-
-  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  id                                                       String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workflowId                                               String     @map("workflow_id") @db.Uuid
+  version                                                  Int
+  dslJson                                                  Json       @map("dsl_json")
+  compiledJson                                             Json?      @map("compiled_json")
+  createdById                                              String?    @map("created_by_id") @db.Uuid
+  createdAt                                                DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  workflow                                                 Workflow   @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflows_workflows_active_version_idToworkflow_versions Workflow[] @relation("workflows_active_version_idToworkflow_versions")
 
   @@unique([workflowId, version])
+  @@index([workflowId, version(sort: Desc)])
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx1")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx2")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx3")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx4")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx5")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx6")
   @@map("workflow_versions")
 }
 
@@ -54,29 +60,98 @@ enum WorkflowRunStatus {
   TIMED_OUT
   CANCELLED
   AWAITING_SIGNAL
+  REPLAYED
 }
 
 model WorkflowRun {
-  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String             @db.Uuid
-  projectId       String             @db.Uuid
-  workflowId      String             @db.Uuid
-  workflowVersionId String?          @db.Uuid
-  // Temporal handle.
-  temporalWorkflowId String
-  temporalRunId   String?
-  status          WorkflowRunStatus  @default(RUNNING)
-  triggerSource   String
-  triggerJson     Json?
-  inputJson       Json?
-  outputJson      Json?
-  errorMessage    String?
-  startedAt       DateTime           @default(now()) @db.Timestamptz(6)
-  finishedAt      DateTime?          @db.Timestamptz(6)
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String               @map("tenant_id") @db.Uuid
+  projectId          String               @map("project_id") @db.Uuid
+  workflowId         String               @map("workflow_id") @db.Uuid
+  workflowVersionId  String?              @map("workflow_version_id") @db.Uuid
+  temporalWorkflowId String               @unique @map("temporal_workflow_id")
+  temporalRunId      String?              @map("temporal_run_id")
+  status             WorkflowRunStatus    @default(RUNNING)
+  triggerKind        String               @map("trigger_kind")
+  triggerJson        Json?                @map("trigger_json")
+  inputJson          Json?                @map("input_json")
+  outputJson         Json?                @map("output_json")
+  errorMessage       String?              @map("error_message")
+  parentRunId        String?              @map("parent_run_id") @db.Uuid
+  startedAt          DateTime             @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt         DateTime?            @map("finished_at") @db.Timestamptz(6)
+  durationMs         Int?                 @map("duration_ms")
+  workflow_run_steps workflow_run_steps[]
+  workflow           Workflow             @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  parentRun          WorkflowRun?         @relation("WorkflowRunToWorkflowRun", fields: [parentRunId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  childRuns          WorkflowRun[]        @relation("WorkflowRunToWorkflowRun")
 
-  workflow        Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-
-  @@unique([temporalWorkflowId])
   @@index([projectId, startedAt(sort: Desc)])
+  @@index([projectId, status, startedAt(sort: Desc)], map: "workflow_runs_project_status_idx")
+  @@index([workflowId, startedAt(sort: Desc)], map: "workflow_runs_workflow_started_idx")
   @@map("workflow_runs")
+}
+
+
+model cascade_rule_sets {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id    String          @db.Uuid
+  name          String
+  description   String?
+  is_default    Boolean         @default(false)
+  is_active     Boolean         @default(true)
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime        @default(now()) @db.Timestamptz(6)
+  cascade_steps cascade_steps[]
+
+  @@index([project_id], map: "cascade_rule_sets_project_idx")
+}
+
+model cascade_steps {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rule_set_id       String            @db.Uuid
+  step_order        Int
+  channel           String
+  template_id       String?           @db.Uuid
+  delay_seconds     Int               @default(0)
+  stop_on_read      Boolean           @default(true)
+  stop_on_delivered Boolean           @default(false)
+  condition_json    Json              @default("{}")
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  cascade_rule_sets cascade_rule_sets @relation(fields: [rule_set_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([rule_set_id, step_order])
+}
+
+model workflow_run_steps {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id        String      @db.Uuid
+  step_id       String
+  step_kind     String
+  status        String
+  input_json    Json?
+  output_json   Json?
+  error_message String?
+  started_at    DateTime    @default(now()) @db.Timestamptz(6)
+  finished_at   DateTime?   @db.Timestamptz(6)
+  duration_ms   Int?
+  workflow_runs WorkflowRun @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([run_id, started_at], map: "workflow_run_steps_run_idx")
+}
+
+model cascade_executions {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model cascade_step_executions {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
 }

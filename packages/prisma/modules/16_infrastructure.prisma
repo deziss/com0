@@ -1,0 +1,642 @@
+model backup_drills {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  backup_label      String
+  restore_target_at DateTime  @db.Timestamptz(6)
+  status            String    @default("RUNNING")
+  checks_json       Json?
+  bytes_restored    BigInt?
+  duration_ms       Int?
+  error_message     String?
+  started_at        DateTime  @default(now()) @db.Timestamptz(6)
+  finished_at       DateTime? @db.Timestamptz(6)
+
+  @@index([status, started_at(sort: Desc)], map: "backup_drills_status_idx")
+}
+
+model bot_challenges {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  project_id      String    @db.Uuid
+  kind            String
+  provider        String?
+  state           String    @default("PENDING")
+  bot_score       Int?      @db.SmallInt
+  token_hash      String?
+  expires_at      DateTime  @db.Timestamptz(6)
+  ip_address      String?   @db.Inet
+  user_agent      String?
+  referrer        String?
+  accept_language String?
+  signals         Json?
+  failure_reason  String?
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  cleared_at      DateTime? @db.Timestamptz(6)
+  projects        Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([state, expires_at], map: "bot_challenges_state_idx")
+  @@index([tenant_id, created_at(sort: Desc)], map: "bot_challenges_tenant_idx")
+}
+
+model bot_verification_config {
+  tenant_id                     String   @id @db.Uuid
+  provider                      String   @default("TURNSTILE")
+  secret_ref_id                 String?  @db.Uuid
+  escalate_invisible_at_score   Int      @default(40) @db.SmallInt
+  escalate_interactive_at_score Int      @default(70) @db.SmallInt
+  trusted_cidrs                 String[] @default([])
+  updated_at                    DateTime @default(now()) @db.Timestamptz(6)
+  tenants                       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model feature_flag_overrides {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flag_key      String
+  tenant_id     String        @db.Uuid
+  value         String
+  reason        String?
+  expires_at    DateTime?     @db.Timestamptz(6)
+  created_at    DateTime      @default(now()) @db.Timestamptz(6)
+  created_by    String?       @db.Uuid
+  feature_flags feature_flags @relation(fields: [flag_key], references: [key], onDelete: Cascade, onUpdate: NoAction)
+  tenants       Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([flag_key, tenant_id])
+  @@index([tenant_id], map: "feature_flag_overrides_tenant_idx")
+}
+
+model feature_flags {
+  key                    String                   @id
+  description            String
+  flag_kind              String                   @default("BOOLEAN")
+  default_value          String                   @default("false")
+  rollout_percentage     Int                      @default(0) @db.SmallInt
+  rollout_locked         Boolean                  @default(false)
+  state                  String                   @default("ACTIVE")
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  feature_flag_overrides feature_flag_overrides[]
+}
+
+model rate_limit_overrides {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String    @db.Uuid
+  project_id       String?   @db.Uuid
+  channel          String?
+  endpoint_pattern String?
+  rps              Int?
+  rpm              Int?
+  burst            Int?
+  reason           String
+  expires_at       DateTime? @db.Timestamptz(6)
+  enabled          Boolean   @default(true)
+  created_by       String    @db.Uuid
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+  tenants          Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, enabled, expires_at], map: "rate_limit_overrides_tenant_idx")
+}
+
+
+model chaos_exercises {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String               @db.Uuid
+  project_id         String?              @db.Uuid
+  fault_kind         String
+  target_channel     String
+  target_provider    String
+  fault_params       Json                 @default("{}")
+  scheduled_start    DateTime             @db.Timestamptz(6)
+  scheduled_end      DateTime             @db.Timestamptz(6)
+  actual_start       DateTime?            @db.Timestamptz(6)
+  actual_end         DateTime?            @db.Timestamptz(6)
+  status             String               @default("SCHEDULED")
+  abort_reason       String?
+  verdict            String?
+  runbook_link       String?
+  requested_by       String               @db.Uuid
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  projects           Project?             @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants            Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  chaos_observations chaos_observations[]
+}
+
+
+model chaos_observations {
+  exercise_id       String          @db.Uuid
+  bucket_at         DateTime        @db.Timestamptz(6)
+  fallback_provider String?
+  success_rate      Decimal         @db.Decimal(5, 4)
+  p95_latency_ms    Int?
+  failover_rate     Decimal?        @db.Decimal(5, 4)
+  chaos_exercises   chaos_exercises @relation(fields: [exercise_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([exercise_id, bucket_at])
+}
+
+
+model data_export_files {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  export_id       String       @db.Uuid
+  part_num        Int
+  storage_key     String
+  bytes           BigInt?
+  rows            BigInt?
+  checksum_sha256 String?
+  uploaded_at     DateTime     @default(now()) @db.Timestamptz(6)
+  data_exports    data_exports @relation(fields: [export_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([export_id, part_num], map: "data_export_files_export_idx")
+}
+
+
+model data_export_schedules {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String    @db.Uuid
+  project_id             String?   @db.Uuid
+  name                   String
+  export_type            String
+  format                 String    @default("NDJSON")
+  destination            String    @default("COM0_S3")
+  destination_config_enc String?
+  encrypt                Boolean   @default(true)
+  cron_expression        String
+  lookback_period        String    @default("P1D")
+  enabled                Boolean   @default(true)
+  last_run_at            DateTime? @db.Timestamptz(6)
+  last_run_status        String?
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+
+model dlq_messages {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String    @db.Uuid
+  project_id          String    @db.Uuid
+  channel             String
+  message_id          String?   @db.Uuid
+  idempotency_key     String?
+  failure_reason      String
+  attempt_log         Json      @default("[]")
+  attempts            Int       @default(1)
+  provider_error_code String?
+  provider_error_msg  String?
+  payload_json        Json
+  status              String    @default("PENDING")
+  retried_at          DateTime? @db.Timestamptz(6)
+  retried_by          String?   @db.Uuid
+  discarded_at        DateTime? @db.Timestamptz(6)
+  discarded_by        String?   @db.Uuid
+  discard_reason      String?
+  enqueued_at         DateTime  @default(now()) @db.Timestamptz(6)
+  projects            Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants             Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, channel, status], map: "dlq_messages_channel_idx")
+  @@index([enqueued_at], map: "dlq_messages_sweep_idx")
+  @@index([tenant_id, status, enqueued_at(sort: Desc)], map: "dlq_messages_tenant_pending_idx")
+}
+
+
+model lookup_cache {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  project_id  String   @db.Uuid
+  cache_key   String
+  result_json Json
+  cached_at   DateTime @default(now()) @db.Timestamptz(6)
+  projects    Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, cache_key])
+  @@index([cached_at], map: "lookup_cache_age_idx")
+}
+
+
+model media_library_folders {
+  id                          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                   String                  @db.Uuid
+  parent_id                   String?                 @db.Uuid
+  name                        String
+  full_path                   String
+  created_at                  DateTime                @default(now()) @db.Timestamptz(6)
+  created_by                  String?                 @db.Uuid
+  media_library_folders       media_library_folders?  @relation("media_library_foldersTomedia_library_folders", fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  other_media_library_folders media_library_folders[] @relation("media_library_foldersTomedia_library_folders")
+  tenants                     Tenant                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  media_library_items         media_library_items[]
+
+  @@unique([tenant_id, full_path])
+  @@index([tenant_id, parent_id], map: "media_library_folders_tenant_idx")
+}
+
+
+model media_library_items {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                String                     @db.Uuid
+  folder_id                String?                    @db.Uuid
+  storage_object_id        String                     @db.Uuid
+  name                     String
+  kind                     String
+  mime_type                String
+  bytes                    BigInt
+  width_px                 Int?
+  height_px                Int?
+  duration_ms              Int?
+  content_sha256           String
+  tags                     String[]                   @default([])
+  alt_text                 String?
+  reference_count          Int                        @default(0)
+  archived                 Boolean                    @default(false)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  created_by               String?                    @db.Uuid
+  media_library_folders    media_library_folders?     @relation(fields: [folder_id], references: [id], onUpdate: NoAction)
+  tenants                  Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  media_library_references media_library_references[]
+
+  @@index([tenant_id, folder_id, archived], map: "media_library_items_folder_idx")
+  @@index([tags], type: Gin)
+}
+
+
+model media_library_references {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  item_id             String              @db.Uuid
+  resource_type       String
+  resource_id         String              @db.Uuid
+  context             String?
+  created_at          DateTime            @default(now()) @db.Timestamptz(6)
+  media_library_items media_library_items @relation(fields: [item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([item_id, resource_type, resource_id, context])
+}
+
+
+model media_transcode_jobs {
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String                @db.Uuid
+  source_item_id        String                @db.Uuid
+  spec_id               String
+  state                 String                @default("QUEUED")
+  derived_item_id       String?               @db.Uuid
+  error_message         String?
+  duration_ms           Int?
+  triggered_by          String?               @db.Uuid
+  started_at            DateTime?             @db.Timestamptz(6)
+  completed_at          DateTime?             @db.Timestamptz(6)
+  created_at            DateTime              @default(now()) @db.Timestamptz(6)
+  media_transcode_specs media_transcode_specs @relation(fields: [spec_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tenants               Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([source_item_id, spec_id])
+  @@index([tenant_id, created_at(sort: Desc)], map: "media_transcode_jobs_tenant_idx")
+}
+
+
+model media_transcode_specs {
+  id                   String                 @id
+  description          String
+  target_kind          String
+  constraints          Json
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  media_transcode_jobs media_transcode_jobs[]
+}
+
+
+model persisted_queries {
+  sha256            String    @id
+  tenant_id         String?   @db.Uuid
+  scope             String
+  operation_name    String
+  query             String
+  depth             Int
+  complexity_score  Int
+  selection_set     String[]  @default([])
+  client_app        String?
+  client_version    String?
+  status            String    @default("ACTIVE")
+  revocation_reason String?
+  last_used_at      DateTime? @db.Timestamptz(6)
+  use_count         BigInt    @default(0)
+  registered_by     String?   @db.Uuid
+  registered_at     DateTime  @default(now()) @db.Timestamptz(6)
+  tenants           Tenant?   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([status, last_used_at(sort: Desc)], map: "persisted_queries_status_idx")
+  @@index([tenant_id, status], map: "persisted_queries_tenant_idx")
+}
+
+
+model data_exports {
+  id                      String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id               String              @db.Uuid
+  project_id              String?             @db.Uuid
+  export_type             String
+  format                  String              @default("NDJSON")
+  date_from               DateTime?           @db.Timestamptz(6)
+  date_to                 DateTime?           @db.Timestamptz(6)
+  destination             String              @default("COM0_S3")
+  destination_config_enc  String?
+  encrypt                 Boolean             @default(true)
+  status                  String              @default("QUEUED")
+  trigger                 String              @default("MANUAL")
+  schedule_id             String?             @db.Uuid
+  rows_exported           BigInt?
+  bytes_written           BigInt?
+  error_message           String?
+  download_url            String?
+  download_url_expires_at DateTime?           @db.Timestamptz(6)
+  started_at              DateTime?           @db.Timestamptz(6)
+  completed_at            DateTime?           @db.Timestamptz(6)
+  dsr_request_id          String?             @db.Uuid
+  requested_by            String?             @db.Uuid
+  created_at              DateTime            @default(now()) @db.Timestamptz(6)
+  data_export_files       data_export_files[]
+
+  @@index([tenant_id, status, created_at(sort: Desc)], map: "data_exports_tenant_status_idx")
+}
+
+
+
+model region_failover_plans {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_region         String
+  target_region         String
+  reason                String
+  trigger_source        String                  @default("MANUAL")
+  status                String                  @default("PROPOSED")
+  services              String[]                @default([])
+  tenant_ids            String[]                @default([]) @db.Uuid
+  excluded_tenant_ids   String[]                @default([]) @db.Uuid
+  proposed_by           String?                 @db.Uuid
+  proposed_at           DateTime                @default(now()) @db.Timestamptz(6)
+  approved_by           String?                 @db.Uuid
+  approved_at           DateTime?               @db.Timestamptz(6)
+  started_at            DateTime?               @db.Timestamptz(6)
+  completed_at          DateTime?               @db.Timestamptz(6)
+  rolled_back_at        DateTime?               @db.Timestamptz(6)
+  notes                 String?
+  metadata_json         Json                    @default("{}")
+  region_failover_steps region_failover_steps[]
+
+  @@index([source_region, status], map: "region_failover_plans_source_idx")
+  @@index([status, proposed_at(sort: Desc)], map: "region_failover_plans_status_idx")
+}
+
+
+
+model region_failover_steps {
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id               String                @db.Uuid
+  step_type             String
+  target_kind           String
+  target_id             String
+  status                String                @default("PENDING")
+  started_at            DateTime?             @db.Timestamptz(6)
+  completed_at          DateTime?             @db.Timestamptz(6)
+  error                 String?
+  metadata_json         Json                  @default("{}")
+  created_at            DateTime              @default(now()) @db.Timestamptz(6)
+  region_failover_plans region_failover_plans @relation(fields: [plan_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([plan_id, status, created_at], map: "region_failover_steps_plan_idx")
+}
+
+
+
+model region_heartbeats {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  region         String
+  service        String
+  status         String
+  latency_p95_ms Int?
+  error_rate_bps Int?
+  inflight_count Int?
+  metadata_json  Json?
+  reported_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([region, service, reported_at(sort: Desc)], map: "region_heartbeats_recent_idx")
+  @@index([reported_at], map: "region_heartbeats_sweep_idx")
+}
+
+
+
+model region_service_status {
+  region              String
+  service             String
+  status              String
+  latency_p95_ms      Int?
+  error_rate_bps      Int?
+  inflight_count      Int?
+  metadata_json       Json?
+  incident_started_at DateTime? @db.Timestamptz(6)
+  last_reported_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@id([region, service])
+  @@index([status])
+}
+
+
+
+model replication_lag_samples {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stream_id     String
+  source_region String
+  target_region String
+  stream_type   String
+  lag_seconds   Float
+  raw_metric    Json?
+  sampled_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([stream_id, sampled_at(sort: Desc)], map: "replication_lag_samples_stream_idx")
+  @@index([sampled_at], map: "replication_lag_samples_sweep_idx")
+  @@index([target_region, sampled_at(sort: Desc)], map: "replication_lag_samples_target_recent_idx")
+}
+
+
+
+model replication_streams {
+  id                       String   @id
+  source_region            String
+  target_region            String
+  stream_type              String
+  description              String?
+  warn_lag_seconds         Float    @default(5)
+  page_lag_seconds         Float    @default(30)
+  threshold_breach_seconds Int      @default(60)
+  alert_target             String?
+  enabled                  Boolean  @default(true)
+  created_at               DateTime @default(now()) @db.Timestamptz(6)
+}
+
+
+
+model residency_migrations {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String    @db.Uuid
+  source_region        String
+  destination_region   String
+  phase                String    @default("PROVISION")
+  backfill_lag_seconds Int?
+  parity_checks_json   Json?
+  cutover_started_at   DateTime? @db.Timestamptz(6)
+  cutover_completed_at DateTime? @db.Timestamptz(6)
+  journal_json         Json      @default("[]")
+  requested_by         String    @db.Uuid
+  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime  @default(now()) @db.Timestamptz(6)
+  tenants              Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, created_at(sort: Desc)], map: "residency_migrations_tenant_idx")
+}
+
+
+
+model resource_snapshots {
+  id                       String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                String               @db.Uuid
+  project_id               String               @db.Uuid
+  resource_type            String
+  resource_id              String               @db.Uuid
+  snapshot_json            Json
+  reason                   String
+  rolled_back_from         String?              @db.Uuid
+  actor_id                 String?              @db.Uuid
+  actor_kind               String               @default("OPERATOR")
+  notes                    String?
+  created_at               DateTime             @default(now()) @db.Timestamptz(6)
+  projects                 Project              @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  resource_snapshots       resource_snapshots?  @relation("resource_snapshotsToresource_snapshots", fields: [rolled_back_from], references: [id], onUpdate: NoAction)
+  other_resource_snapshots resource_snapshots[] @relation("resource_snapshotsToresource_snapshots")
+  tenants                  Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([resource_type, resource_id, created_at(sort: Desc)], map: "resource_snapshots_resource_idx")
+  @@index([tenant_id, created_at(sort: Desc)], map: "resource_snapshots_tenant_recent_idx")
+}
+
+
+
+model siem_forwarders {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String    @db.Uuid
+  name                 String
+  format               String
+  transport            String
+  endpoint             String
+  secret_hash          String
+  action_prefix        String?
+  resource_type        String?
+  enabled              Boolean   @default(true)
+  cursor_at            DateTime? @db.Timestamptz(6)
+  cursor_id            String?   @db.Uuid
+  last_success_at      DateTime? @db.Timestamptz(6)
+  last_failure_at      DateTime? @db.Timestamptz(6)
+  last_failure_reason  String?
+  consecutive_failures Int       @default(0)
+  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  created_by           String?   @db.Uuid
+  tenants              Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([enabled, last_success_at], map: "siem_forwarders_sweep_idx")
+  @@index([tenant_id, enabled], map: "siem_forwarders_tenant_idx")
+}
+
+
+
+model status_incident_updates {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  incident_id      String           @db.Uuid
+  status           String
+  body             String
+  created_by       String?          @db.Uuid
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  status_incidents status_incidents @relation(fields: [incident_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([incident_id, created_at], map: "status_incident_updates_incident_idx")
+}
+
+
+
+model status_incidents {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title                   String
+  summary                 String?
+  severity                String                    @default("MINOR")
+  status                  String                    @default("INVESTIGATING")
+  affected_components     String[]                  @default([])
+  started_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  resolved_at             DateTime?                 @db.Timestamptz(6)
+  created_by              String?                   @db.Uuid
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  status_incident_updates status_incident_updates[]
+
+  @@index([started_at(sort: Desc)], map: "status_incidents_started_idx")
+}
+
+
+
+model status_subscribers {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String    @unique @db.Citext
+  confirmation_token String
+  verified_at        DateTime? @db.Timestamptz(6)
+  unsubscribed_at    DateTime? @db.Timestamptz(6)
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+
+
+model stream_credentials {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String    @db.Uuid
+  label         String    @db.VarChar(120)
+  username      String    @unique @db.VarChar(80)
+  password_hash String
+  namespaces    String[]  @default([])
+  enabled       Boolean   @default(true)
+  last_used_at  DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at    DateTime? @db.Timestamptz(6)
+}
+
+
+
+model stream_topics {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String    @db.Uuid
+  topic         String
+  display_name  String    @db.VarChar(120)
+  retention_ms  BigInt    @default(604800000)
+  backlog       BigInt    @default(0)
+  subscriptions String[]  @default([])
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at    DateTime? @db.Timestamptz(6)
+
+  @@unique([tenant_id, topic])
+}
+
+
+
+model provider_health {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+
+model provider_switch_events {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+
+  @@index([project_id, created_at(sort: Desc)], map: "pse_project_idx")
+}

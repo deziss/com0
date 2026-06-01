@@ -102,10 +102,11 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
             },
           });
           if (nextStatus === 'FAILED') {
+            const payload = row.payloadJson as Record<string, unknown>;
             // eslint-disable-next-line no-await-in-loop
             await this.dlq.recordFailure({
-              tenantId: row.tenantId,
-              projectId: row.projectId,
+              tenantId: (payload.tenantId as string | undefined) ?? '',
+              projectId: (payload.projectId as string | undefined) ?? '',
               channel: row.topic.startsWith('com0.dispatch.')
                 ? row.topic.slice('com0.dispatch.'.length)
                 : row.topic,

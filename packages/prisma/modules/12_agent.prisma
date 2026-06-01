@@ -3,45 +3,40 @@
 // channel bindings. Each invocation creates an AgentRun with full trace.
 
 enum AgentKind {
-  AUTORESPONDER       // replies to inbound on a channel within rules
-  IVR_VOICE           // conversational IVR replacement
-  COPILOT             // suggests replies to human agents (does not send)
-  WORKFLOW            // multi-step orchestrator triggered by events
-  CLASSIFIER          // sentiment / intent / topic on every inbound
+  AUTORESPONDER
+  IVR_VOICE
+  COPILOT
+  WORKFLOW
+  CLASSIFIER
 }
 
 model AIAgent {
-  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String            @db.Uuid
-  projectId       String            @db.Uuid
-  slug            String                                                              // unique per project
-  name            String
-  kind            AgentKind
-  description     String?
-  systemPrompt    String
-  // Model + provider routing — picked up by the LLM gateway.
-  modelRef        String                                                              // e.g. "anthropic:claude-opus-4-7" | "openai:gpt-5" | "self:llama-3-70b"
-  modelParamsJson Json?                                                               // temperature, max_tokens, etc.
-  // Allowed tools (resolved against AgentTool registry below).
-  allowedTools    String[]          @default([])
-  // Channels this agent can act on.
-  channels        ChannelKind[]     @default([])
-  // Optional knowledge bases attached for RAG.
-  knowledgeBaseIds String[]         @default([])
-  // Guardrail policy.
-  guardrailJson   Json?
-  // BYO key — overrides tenant-default LLM credentials.
-  byoKeyEnvVar    String?
-  enabled         Boolean           @default(true)
-  // Versioning — editing creates a new version row; this points to active.
-  activeVersionId String?           @db.Uuid
-  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime          @updatedAt @db.Timestamptz(6)
-
-  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  versions        AgentVersion[]
-  runs            AgentRun[]
+  id                                                         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                                                   String         @map("tenant_id") @db.Uuid
+  projectId                                                  String         @map("project_id") @db.Uuid
+  slug                                                       String
+  name                                                       String
+  kind                                                       AgentKind
+  description                                                String?
+  systemPrompt                                               String         @map("system_prompt")
+  modelRef                                                   String         @map("model")
+  modelParamsJson                                            Json?          @map("model_params_json")
+  allowedTools                                               String[]       @default([]) @map("allowed_tools")
+  channels                                                   ChannelKind[]  @default([])
+  knowledgeBaseIds                                           String[]       @default([]) @map("knowledge_base_ids")
+  guardrailJson                                              Json?          @map("guardrail_json")
+  byoKeyEnvVar                                               String?        @map("byo_key_env_var")
+  enabled                                                    Boolean        @default(true)
+  activeVersionId                                            String?        @map("active_version_id") @db.Uuid
+  createdAt                                                  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                                  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                                                  DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  graph_json                                                 Json?
+  runs                                                       AgentRun[]
+  versions                                                   AgentVersion[]
+  project                                                    Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant                                                     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  agent_versions_ai_agents_active_version_idToagent_versions AgentVersion?  @relation("ai_agents_active_version_idToagent_versions", fields: [activeVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_active_version")
 
   @@unique([projectId, slug])
   @@index([tenantId])
@@ -49,20 +44,19 @@ model AIAgent {
 }
 
 model AgentVersion {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  agentId         String   @db.Uuid
-  version         Int
-  systemPrompt    String
-  modelRef        String
-  modelParamsJson Json?
-  allowedTools    String[]
-  guardrailJson   Json?
-  // Eval results recorded when this version was promoted.
-  evalSummaryJson Json?
-  createdById     String?  @db.Uuid
-  createdAt       DateTime @default(now()) @db.Timestamptz(6)
-
-  agent           AIAgent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  id                                                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId                                               String    @map("agent_id") @db.Uuid
+  version                                               Int
+  systemPrompt                                          String    @map("system_prompt")
+  modelRef                                              String    @map("model")
+  modelParamsJson                                       Json?     @map("model_params_json")
+  allowedTools                                          String[]  @map("allowed_tools")
+  guardrailJson                                         Json?     @map("guardrail_json")
+  evalSummaryJson                                       Json?     @map("eval_summary_json")
+  createdById                                           String?   @map("created_by_id") @db.Uuid
+  createdAt                                             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  agent                                                 AIAgent   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  ai_agents_ai_agents_active_version_idToagent_versions AIAgent[] @relation("ai_agents_active_version_idToagent_versions")
 
   @@unique([agentId, version])
   @@map("agent_versions")
@@ -77,18 +71,17 @@ enum AgentToolKind {
 }
 
 model AgentTool {
-  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String        @db.Uuid
-  projectId     String?       @db.Uuid
-  slug          String
-  name          String
-  kind          AgentToolKind
-  description   String?
-  // For BUILTIN: name is enough. For HTTP_OPENAPI: spec + auth. For WEBHOOK: url + secret.
-  configJson    Json
-  enabled       Boolean       @default(true)
-  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime      @updatedAt @db.Timestamptz(6)
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String        @map("tenant_id") @db.Uuid
+  projectId   String?       @map("project_id") @db.Uuid
+  slug        String
+  name        String
+  kind        AgentToolKind
+  description String?
+  configJson  Json          @map("config_json")
+  enabled     Boolean       @default(true)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([projectId, slug])
   @@index([tenantId])
@@ -105,35 +98,53 @@ enum AgentRunStatus {
 }
 
 model AgentRun {
-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String           @db.Uuid
-  projectId       String           @db.Uuid
-  agentId         String           @db.Uuid
-  agentVersionId  String?          @db.Uuid
-  conversationId  String?          @db.Uuid
-  triggerSource   String                                                                 // "webhook" | "inbound:sms" | "schedule" | ...
-  triggerJson     Json?
-  inputJson       Json?
-  status          AgentRunStatus   @default(RUNNING)
-  // Token + cost accounting (mirrors UsageRecord but local to the run).
-  tokensInput     Int              @default(0)
-  tokensOutput    Int              @default(0)
-  costMicrosUsd   BigInt           @default(0)
-  // Trace pointer to Langfuse (or compatible).
-  traceId         String?
-  startedAt       DateTime         @default(now()) @db.Timestamptz(6)
-  finishedAt      DateTime?        @db.Timestamptz(6)
-  errorMessage    String?
-  // Final output snapshot — last assistant message + structured result.
-  outputJson      Json?
-
-  agent           AIAgent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
-  conversation    Conversation?    @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String            @map("tenant_id") @db.Uuid
+  projectId       String            @map("project_id") @db.Uuid
+  agentId         String            @map("agent_id") @db.Uuid
+  agentVersionId  String?           @map("agent_version_id") @db.Uuid
+  conversationId  String?           @map("conversation_id") @db.Uuid
+  triggerSource   String            @map("trigger_source")
+  triggerJson     Json?             @map("trigger_json")
+  inputJson       Json?             @map("input_json")
+  status          AgentRunStatus    @default(RUNNING)
+  tokensInput     Int               @default(0) @map("tokens_input")
+  tokensOutput    Int               @default(0) @map("tokens_output")
+  costMicrosUsd   BigInt            @default(0) @map("cost_micros_usd")
+  traceId         String?           @map("trace_id")
+  startedAt       DateTime          @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt      DateTime?         @map("finished_at") @db.Timestamptz(6)
+  errorMessage    String?           @map("error_message")
+  outputJson      Json?             @map("output_json")
+  agent_run_steps agent_run_steps[]
+  agent           AIAgent           @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  conversation    Conversation?     @relation(fields: [conversationId], references: [id])
   steps           AgentStep[]
 
   @@index([tenantId, startedAt(sort: Desc)])
   @@index([agentId])
   @@index([conversationId])
+  @@index([agentId, startedAt(sort: Desc)])
+  @@index([tenantId, projectId, startedAt(sort: Desc)])
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx1")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx1")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx1")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx2")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx2")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx2")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx3")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx3")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx3")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx4")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx4")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx4")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx5")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx5")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx5")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx6")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx6")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx6")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx7")
   @@map("agent_runs")
 }
 
@@ -148,18 +159,17 @@ enum AgentStepKind {
 }
 
 model AgentStep {
-  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  runId         String         @db.Uuid
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId         String        @map("run_id") @db.Uuid
   index         Int
   kind          AgentStepKind
-  payloadJson   Json
-  startedAt     DateTime       @default(now()) @db.Timestamptz(6)
-  finishedAt    DateTime?      @db.Timestamptz(6)
-  tokensInput   Int?
-  tokensOutput  Int?
-  costMicrosUsd BigInt?
-
-  run           AgentRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  payloadJson   Json          @map("payload_json")
+  startedAt     DateTime      @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt    DateTime?     @map("finished_at") @db.Timestamptz(6)
+  tokensInput   Int?          @map("tokens_input")
+  tokensOutput  Int?          @map("tokens_output")
+  costMicrosUsd BigInt?       @map("cost_micros_usd")
+  run           AgentRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@unique([runId, index])
   @@index([runId])
@@ -176,24 +186,21 @@ enum KnowledgeBaseStatus {
 
 model KnowledgeBase {
   id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String              @db.Uuid
-  projectId     String              @db.Uuid
+  tenantId      String              @map("tenant_id") @db.Uuid
+  projectId     String              @map("project_id") @db.Uuid
   name          String
   description   String?
   status        KnowledgeBaseStatus @default(PROVISIONING)
-  // Embedder model + dimensions.
-  embedModel    String              @default("bge-large-en-v1.5")
-  embedDims     Int                 @default(1024)
-  // Vector store backend ref (qdrant collection name / pgvector table).
-  vectorStore   String              @default("qdrant")
-  vectorRef     String?
-  documentCount Int                 @default(0)
-  chunkCount    Int                 @default(0)
-  createdAt     DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
-
-  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  embedModel    String              @default("bge-large-en-v1.5") @map("embed_model")
+  embedDims     Int                 @default(1024) @map("embed_dims")
+  vectorStore   String              @default("qdrant") @map("vector_store")
+  vectorRef     String?             @map("vector_ref")
+  documentCount Int                 @default(0) @map("document_count")
+  chunkCount    Int                 @default(0) @map("chunk_count")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   documents     KnowledgeDocument[]
 
   @@index([projectId])
@@ -212,24 +219,393 @@ enum DocumentSource {
 }
 
 model KnowledgeDocument {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  knowledgeBaseId String          @db.Uuid
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  knowledgeBaseId String         @map("knowledge_base_id") @db.Uuid
   source          DocumentSource
   title           String?
   uri             String?
-  contentType     String?
-  byteSize        Int?
-  hashSha256      String?
-  chunkCount      Int             @default(0)
-  ingestStatus    String          @default("PENDING")
-  ingestError     String?
-  metadataJson    Json?
-  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
-
-  knowledgeBase   KnowledgeBase   @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  contentType     String?        @map("content_type")
+  byteSize        Int?           @map("byte_size")
+  hashSha256      String?        @map("hash_sha256")
+  chunkCount      Int            @default(0) @map("chunk_count")
+  ingestStatus    String         @default("PENDING") @map("ingest_status")
+  ingestError     String?        @map("ingest_error")
+  metadataJson    Json?          @map("metadata_json")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  knowledgeBase   KnowledgeBase  @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
 
   @@index([knowledgeBaseId])
   @@index([hashSha256])
+  @@index([knowledgeBaseId, createdAt(sort: Desc)])
+  @@index([knowledgeBaseId, ingestStatus])
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx1")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx1")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx2")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx2")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx3")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx3")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx4")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx4")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx5")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx5")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx6")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx6")
   @@map("knowledge_documents")
+}
+
+
+model agent_budget_usage {
+  tenant_id        String    @db.Uuid
+  project_id       String    @db.Uuid
+  day              DateTime  @db.Date
+  spent_micros_usd BigInt    @default(0)
+  last_alert       String?
+  last_alerted_at  DateTime? @db.Timestamptz(6)
+  projects         Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants          Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([tenant_id, project_id, day])
+}
+
+model agent_budgets {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String   @db.Uuid
+  project_id             String   @db.Uuid
+  agent_id               String?  @db.Uuid
+  per_run_max_micros_usd BigInt   @default(50000000)
+  per_day_max_micros_usd BigInt   @default(5000000000)
+  soft_alert_fraction    Decimal  @default(0.80) @db.Decimal(3, 2)
+  enabled                Boolean  @default(true)
+  notes                  String?
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @default(now()) @db.Timestamptz(6)
+  projects               Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([project_id, agent_id])
+  @@index([project_id, enabled], map: "agent_budgets_project_idx")
+}
+
+model agent_cost_daily {
+  tenant_id       String   @db.Uuid
+  project_id      String   @db.Uuid
+  agent_id        String   @db.Uuid
+  kind            String
+  target          String
+  day             DateTime @db.Date
+  calls           Int      @default(0)
+  cost_millicents BigInt   @default(0)
+  error_calls     Int      @default(0)
+  avg_latency_ms  Int?
+  projects        Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([agent_id, kind, target, day])
+}
+
+model agent_eval_case_results {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id           String           @db.Uuid
+  case_id          String           @db.Uuid
+  passed           Boolean
+  score            Decimal          @db.Decimal(4, 3)
+  output_json      Json?
+  rubric_diff      Json?
+  duration_ms      Int?
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  agent_eval_cases agent_eval_cases @relation(fields: [case_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  agent_eval_runs  agent_eval_runs  @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([run_id], map: "agent_eval_case_results_run_idx")
+}
+
+model agent_eval_cases {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  suite_id                String                    @db.Uuid
+  name                    String
+  input_json              Json
+  rubric_json             Json
+  weight                  Decimal                   @default(1.000) @db.Decimal(4, 3)
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  agent_eval_case_results agent_eval_case_results[]
+  agent_eval_suites       agent_eval_suites         @relation(fields: [suite_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([suite_id], map: "agent_eval_cases_suite_idx")
+}
+
+model agent_eval_datasets {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String               @db.Uuid
+  project_id         String               @db.Uuid
+  agent_id           String?              @db.Uuid
+  slug               String               @db.VarChar(120)
+  name               String               @db.VarChar(200)
+  description        String?
+  version            Int                  @default(1)
+  fingerprint        String               @db.VarChar(64)
+  cases_json         Json
+  created_by         String?              @db.Uuid
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  agent_eval_reports agent_eval_reports[]
+
+  @@unique([project_id, slug, version])
+  @@index([project_id, slug, version(sort: Desc)], map: "agent_eval_datasets_project_idx")
+}
+
+model agent_eval_reports {
+  id                       String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                String               @db.Uuid
+  project_id               String               @db.Uuid
+  agent_id                 String               @db.Uuid
+  dataset_id               String               @db.Uuid
+  dataset_version          Int
+  dataset_fingerprint      String               @db.VarChar(64)
+  agent_fingerprint        String               @db.VarChar(64)
+  pass_count               Int
+  fail_count               Int
+  flag_count               Int
+  pass_rate                Decimal              @db.Decimal(5, 4)
+  early_stopped            Boolean              @default(false)
+  report_json              Json
+  baseline_report_id       String?              @db.Uuid
+  delta_json               Json?
+  triggered_by             String               @default("manual") @db.VarChar(40)
+  triggered_by_id          String?              @db.Uuid
+  generated_at             DateTime             @default(now()) @db.Timestamptz(6)
+  duration_ms              Int?
+  agent_eval_reports       agent_eval_reports?  @relation("agent_eval_reportsToagent_eval_reports", fields: [baseline_report_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_agent_eval_reports agent_eval_reports[] @relation("agent_eval_reportsToagent_eval_reports")
+  agent_eval_datasets      agent_eval_datasets  @relation(fields: [dataset_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([agent_id, generated_at(sort: Desc)], map: "agent_eval_reports_agent_idx")
+}
+
+model agent_eval_runs {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  suite_id                String                    @db.Uuid
+  agent_version           String
+  triggered_by            String
+  pull_request            String?
+  status                  String                    @default("RUNNING")
+  started_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  finished_at             DateTime?                 @db.Timestamptz(6)
+  pass_rate               Decimal?                  @db.Decimal(4, 3)
+  score                   Decimal?                  @db.Decimal(4, 3)
+  summary_json            Json?
+  agent_eval_case_results agent_eval_case_results[]
+  agent_eval_suites       agent_eval_suites         @relation(fields: [suite_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([suite_id, started_at(sort: Desc)], map: "agent_eval_runs_suite_idx")
+}
+
+model agent_eval_suites {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String             @db.Uuid
+  project_id       String             @db.Uuid
+  agent_id         String             @db.Uuid
+  name             String
+  description      String?
+  threshold        Decimal            @default(0.800) @db.Decimal(4, 3)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  agent_eval_cases agent_eval_cases[]
+  agent_eval_runs  agent_eval_runs[]
+  projects         Project            @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants          Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([agent_id], map: "agent_eval_suites_agent_idx")
+}
+
+model agent_run_steps {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id       String    @db.Uuid
+  index        Int
+  kind         String    @db.VarChar(40)
+  input_json   Json      @default("{}")
+  output_json  Json?
+  started_at   DateTime  @default(now()) @db.Timestamptz(6)
+  completed_at DateTime? @db.Timestamptz(6)
+  agent_runs   AgentRun  @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([run_id, index])
+  @@index([run_id, index])
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx1")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx2")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx3")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx4")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx5")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx6")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx7")
+}
+
+model agent_team_members {
+  team_id     String      @db.Uuid
+  user_id     String      @db.Uuid
+  role        String      @default("MEMBER") @db.VarChar(20)
+  joined_at   DateTime    @default(now()) @db.Timestamptz(6)
+  agent_teams agent_teams @relation(fields: [team_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users       User        @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@id([team_id, user_id])
+  @@index([user_id])
+  @@index([user_id], map: "agent_team_members_user_id_idx1")
+  @@index([user_id], map: "agent_team_members_user_id_idx2")
+  @@index([user_id], map: "agent_team_members_user_id_idx3")
+  @@index([user_id], map: "agent_team_members_user_id_idx4")
+  @@index([user_id], map: "agent_team_members_user_id_idx5")
+  @@index([user_id], map: "agent_team_members_user_id_idx6")
+  @@index([user_id], map: "agent_team_members_user_id_idx7")
+}
+
+model agent_teams {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String               @db.Uuid
+  project_id         String               @db.Uuid
+  name               String               @db.VarChar(80)
+  description        String?              @db.VarChar(280)
+  timezone           String?              @db.VarChar(60)
+  is_default         Boolean              @default(false)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  deleted_at         DateTime?            @db.Timestamptz(6)
+  agent_team_members agent_team_members[]
+}
+
+model agent_tool_calls {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String   @db.Uuid
+  project_id         String   @db.Uuid
+  agent_id           String   @db.Uuid
+  agent_run_id       String   @db.Uuid
+  kind               String
+  target             String
+  input_tokens       Int?
+  output_tokens      Int?
+  cache_read_tokens  Int?
+  cache_write_tokens Int?
+  cost_millicents    BigInt   @default(0)
+  latency_ms         Int?
+  outcome            String   @default("OK")
+  error_message      String?
+  metadata           Json?
+  occurred_at        DateTime @default(now()) @db.Timestamptz(6)
+  projects           Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants            Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([agent_id, occurred_at(sort: Desc)], map: "agent_tool_calls_agent_idx")
+  @@index([agent_run_id, occurred_at], map: "agent_tool_calls_run_idx")
+  @@index([tenant_id, occurred_at(sort: Desc)], map: "agent_tool_calls_tenant_idx")
+}
+
+model agent_availability {
+  agent_id          String   @id @db.Uuid
+  user_id           String?  @unique @db.Uuid
+  tenant_id         String?  @db.Uuid
+  project_id        String   @db.Uuid
+  status            String   @default("OFFLINE")
+  state             String   @default("OFFLINE")
+  status_message    String?
+  channel_mask      String[] @default([])
+  max_concurrent    Int      @default(5)
+  active_count      Int      @default(0)
+  last_active_at    DateTime @default(now()) @db.Timestamptz(6)
+  status_set_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime @default(now()) @db.Timestamptz(6)
+  skills            String[] @default([])
+  state_changed_at  DateTime @default(now()) @db.Timestamptz(6)
+  last_heartbeat_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model agent_conversation_assignments {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id String    @db.Uuid
+  user_id         String    @db.Uuid
+  assigned_at     DateTime  @default(now()) @db.Timestamptz(6)
+  unassigned_at   DateTime? @db.Timestamptz(6)
+
+  @@index([conversation_id], map: "agent_conversation_assignments_conversation_idx")
+  @@index([user_id, assigned_at(sort: Desc)], map: "agent_conversation_assignments_user_idx")
+}
+
+model agent_skill_installs {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id               String                    @db.Uuid
+  agent_id                String                    @db.Uuid
+  skill_id                String                    @db.Uuid
+  policy                  Json                      @default("{}")
+  enabled                 Boolean                   @default(true)
+  installed_at            DateTime                  @default(now()) @db.Timestamptz(6)
+  installed_by            String?                   @db.Uuid
+  agent_skills            agent_skills              @relation(fields: [skill_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                 Tenant                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  agent_skill_usage_daily agent_skill_usage_daily[]
+
+  @@unique([agent_id, skill_id])
+  @@index([agent_id, enabled], map: "agent_skill_installs_agent_idx")
+}
+
+model agent_skill_usage_daily {
+  install_id           String               @db.Uuid
+  day                  DateTime             @db.Date
+  invocations          Int                  @default(0)
+  errors               Int                  @default(0)
+  cost_millicents      BigInt               @default(0)
+  avg_latency_ms       Int?
+  agent_skill_installs agent_skill_installs @relation(fields: [install_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([install_id, day])
+}
+
+model agent_skills {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String?                @db.Uuid
+  agent_id             String                 @db.Uuid
+  project_id           String                 @db.Uuid
+  skill                String
+  level                Int                    @default(1)
+  visibility           String?
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  agent_skill_installs agent_skill_installs[]
+
+  @@unique([agent_id, project_id, skill])
+  @@index([project_id, skill, level(sort: Desc)], map: "agent_skills_project_skill_idx")
+}
+
+model agent_availability_log {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String?   @db.Uuid
+  agent_id    String    @db.Uuid
+  project_id  String    @db.Uuid
+  from_status String
+  to_status   String
+  changed_at  DateTime  @default(now()) @db.Timestamptz(6)
+  created_at  DateTime? @db.Timestamptz(6)
+  updated_at  DateTime? @db.Timestamptz(6)
+
+  @@index([agent_id, changed_at(sort: Desc)], map: "aal_agent_changed_idx")
+  @@index([project_id, changed_at(sort: Desc)], map: "aal_project_changed_idx")
+}
+
+model agent_workload {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.Uuid
+  project_id String?   @db.Uuid
+  agent_id   String?   @db.Uuid
+  user_id    String?   @db.Uuid
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model agent_assigned_skills {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agent_id   String   @db.Uuid
+  project_id String   @db.Uuid
+  skill      String
+  level      Int      @default(1)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([agent_id, project_id, skill])
+  @@index([project_id, skill, level(sort: Desc)], map: "agent_assigned_skills_project_skill_idx")
 }

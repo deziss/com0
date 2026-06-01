@@ -5,6 +5,7 @@ import {
   EngagementScoreService,
   type EngagementEvent,
 } from '../engagement-score/engagement-score.service.js';
+import { JourneyTimelineService } from '../journey-timeline/journey-timeline.service.js';
 
 const HARD_BOUNCE_SUBTYPES = ['GENERAL', 'NOEMAIL', 'SUPPRESSED'];
 const AUTO_SUPPRESS_ON = new Set(['HARD_BOUNCE', 'COMPLAINT', 'SPAM_REPORT']);
@@ -36,6 +37,7 @@ export class BounceHandlerService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly engagement: EngagementScoreService,
+    private readonly journey: JourneyTimelineService,
   ) {}
 
   // ── Ingest ────────────────────────────────────────────────────────────────
@@ -77,6 +79,15 @@ export class BounceHandlerService {
         event: engagementEvent,
       }).catch(() => undefined);
     }
+
+    await this._emitJourneyEvent({
+      projectId,
+      tenantId,
+      messageId: input.messageId,
+      recipient: input.recipient,
+      eventType: event.event_type,
+      bounceCode: input.diagnosticCode ?? event.bounce_subtype ?? event.bounce_type,
+    }).catch(() => undefined);
 
     // Bump bounce-rate bucket (15-min window)
     const domain = event.recipient.split('@')[1] ?? 'unknown';
@@ -235,6 +246,73 @@ export class BounceHandlerService {
       tenantId: input.tenantId,
       contactId,
       event: input.event,
+    });
+  }
+
+  private async _emitJourneyEvent(input: {
+    projectId: string;
+    tenantId: string;
+    messageId: string | undefined;
+    recipient: string;
+    eventType: string;
+    bounceCode: string | null | undefined;
+  }): Promise<void> {
+    let kind: string;
+    switch (input.eventType) {
+      case 'COMPLAINT':
+      case 'SPAM_REPORT':
+        kind = 'message.complaint';
+        break;
+      case 'OPT_OUT':
+      case 'UNSUBSCRIBE':
+        kind = 'message.opt_out';
+        break;
+      case 'BOUNCE':
+      case 'HARD_BOUNCE':
+        kind = 'message.bounced';
+        break;
+      default:
+        return;
+    }
+    let contactId: string | null = null;
+    let channel: string | null = null;
+    if (input.messageId) {
+      const rows = await this.prisma.$queryRawUnsafe<
+        { contactId: string | null; channel: string | null }[]
+      >(
+        `SELECT "contactId", channel FROM messages WHERE id = $1::uuid`,
+        input.messageId,
+      );
+      contactId = rows[0]?.contactId ?? null;
+      channel = rows[0]?.channel ?? null;
+    }
+    if (!contactId) {
+      const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM contacts
+         WHERE tenant_id = $1::uuid AND lower(email) = $2
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        input.tenantId,
+        input.recipient.toLowerCase(),
+      );
+      contactId = rows[0]?.id ?? null;
+    }
+    if (!contactId) return;
+    await this.journey.record({
+      tenantId: input.tenantId,
+      projectId: input.projectId,
+      contactId,
+      kind,
+      severity: 'WARNING',
+      channel: channel ?? 'email',
+      sourceType: input.messageId ? 'message' : undefined,
+      sourceId: input.messageId,
+      payload: {
+        channel: channel ?? 'email',
+        messageId: input.messageId ?? null,
+        bounceCode: input.bounceCode ?? null,
+        eventType: input.eventType,
+      },
     });
   }
 

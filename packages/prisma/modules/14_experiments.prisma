@@ -1,0 +1,190 @@
+model ab_enrollments {
+  experiment_id  String         @db.Uuid
+  variant_id     String         @db.Uuid
+  contact_id     String         @db.Uuid
+  enrolled_at    DateTime       @default(now()) @db.Timestamptz(6)
+  ab_experiments ab_experiments @relation(fields: [experiment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ab_variants    ab_variants    @relation(fields: [variant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([experiment_id, contact_id])
+  @@index([variant_id], map: "ab_enrollments_variant_idx")
+}
+
+model ab_experiments {
+  id                                                        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                                                 String           @db.Uuid
+  project_id                                                String           @db.Uuid
+  name                                                      String
+  description                                               String?
+  channel                                                   String
+  status                                                    String           @default("DRAFT")
+  primary_metric                                            String           @default("click_rate")
+  win_threshold                                             Decimal          @default(0.950) @db.Decimal(4, 3)
+  min_sample                                                Int              @default(100)
+  traffic_pct                                               Decimal          @default(100.00) @db.Decimal(5, 2)
+  started_at                                                DateTime?        @db.Timestamptz(6)
+  concluded_at                                              DateTime?        @db.Timestamptz(6)
+  winner_variant_id                                         String?          @db.Uuid
+  created_at                                                DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at                                                DateTime         @default(now()) @db.Timestamptz(6)
+  ab_enrollments                                            ab_enrollments[]
+  ab_variants_ab_experiments_winner_variant_idToab_variants ab_variants?     @relation("ab_experiments_winner_variant_idToab_variants", fields: [winner_variant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_ab_winner_variant")
+  ab_variants_ab_variants_experiment_idToab_experiments     ab_variants[]    @relation("ab_variants_experiment_idToab_experiments")
+
+  @@index([tenant_id, project_id, status], map: "ab_experiments_tenant_status_idx")
+}
+
+model ab_result_runs {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String               @db.Uuid
+  experiment_id      String               @db.Uuid
+  metric_key         String
+  window_start       DateTime             @db.Timestamptz(6)
+  window_end         DateTime             @db.Timestamptz(6)
+  state              String               @default("QUEUED")
+  total_assignments  Int                  @default(0)
+  winner_variant_id  String?              @db.Uuid
+  winner_prob_best   Float?
+  notes              String?
+  triggered_by       String?              @db.Uuid
+  started_at         DateTime?            @db.Timestamptz(6)
+  completed_at       DateTime?            @db.Timestamptz(6)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  tenants            Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ab_variant_results ab_variant_results[]
+
+  @@index([experiment_id, created_at(sort: Desc)], map: "ab_result_runs_experiment_idx")
+}
+
+model ab_variant_results {
+  run_id          String         @db.Uuid
+  variant_id      String         @db.Uuid
+  label           String?
+  assignments     Int            @default(0)
+  successes       Int            @default(0)
+  conversion_rate Float?
+  prob_best       Float?
+  ci_low          Float?
+  ci_high         Float?
+  lift_pct        Float?
+  is_control      Boolean        @default(false)
+  ab_result_runs  ab_result_runs @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([run_id, variant_id])
+}
+
+model ab_variants {
+  id                                                           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  experiment_id                                                String           @db.Uuid
+  name                                                         String
+  template_id                                                  String?          @db.Uuid
+  traffic_share                                                Decimal          @default(50.00) @db.Decimal(5, 2)
+  is_control                                                   Boolean          @default(false)
+  sends                                                        BigInt           @default(0)
+  deliveries                                                   BigInt           @default(0)
+  opens                                                        BigInt           @default(0)
+  clicks                                                       BigInt           @default(0)
+  conversions                                                  BigInt           @default(0)
+  unsubscribes                                                 BigInt           @default(0)
+  revenue_cents                                                BigInt           @default(0)
+  win_probability                                              Decimal?         @db.Decimal(6, 5)
+  created_at                                                   DateTime         @default(now()) @db.Timestamptz(6)
+  ab_enrollments                                               ab_enrollments[]
+  ab_experiments_ab_experiments_winner_variant_idToab_variants ab_experiments[] @relation("ab_experiments_winner_variant_idToab_variants")
+  ab_experiments_ab_variants_experiment_idToab_experiments     ab_experiments   @relation("ab_variants_experiment_idToab_experiments", fields: [experiment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([experiment_id], map: "ab_variants_experiment_idx")
+}
+
+model ab_assignments {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model conversion_funnel_results {
+  run_id                 String                 @db.Uuid
+  step_id                String
+  step_index             Int
+  reached_count          BigInt                 @default(0)
+  median_time_to_step_ms BigInt?
+  conversion_funnel_runs conversion_funnel_runs @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([run_id, step_index])
+}
+
+
+model conversion_funnel_runs {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  funnel_id                 String                      @db.Uuid
+  campaign_id               String?                     @db.Uuid
+  window_start              DateTime                    @db.Timestamptz(6)
+  window_end                DateTime                    @db.Timestamptz(6)
+  state                     String                      @default("QUEUED")
+  entrants                  BigInt                      @default(0)
+  triggered_by              String?                     @db.Uuid
+  error_message             String?
+  started_at                DateTime?                   @db.Timestamptz(6)
+  completed_at              DateTime?                   @db.Timestamptz(6)
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  conversion_funnel_results conversion_funnel_results[]
+  conversion_funnels        conversion_funnels          @relation(fields: [funnel_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([funnel_id, created_at(sort: Desc)], map: "conversion_funnel_runs_funnel_idx")
+}
+
+
+model conversion_funnels {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String                   @db.Uuid
+  project_id             String                   @db.Uuid
+  name                   String
+  description            String?
+  steps                  Json
+  enabled                Boolean                  @default(true)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by             String?                  @db.Uuid
+  conversion_funnel_runs conversion_funnel_runs[]
+  projects               Project                  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                Tenant                   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, project_id, enabled], map: "conversion_funnels_project_idx")
+}
+
+
+model short_link_clicks {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model short_links {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String    @db.Uuid
+  project_id         String    @db.Uuid
+  slug               String
+  domain             String    @default("c0.link")
+  destination_url    String
+  utm_source         String?
+  utm_medium         String?
+  utm_campaign       String?
+  utm_content        String?
+  message_id         String?   @db.Uuid
+  campaign_id        String?   @db.Uuid
+  contact_id         String?   @db.Uuid
+  status             String    @default("ACTIVE")
+  expires_at         DateTime? @db.Timestamptz(6)
+  click_count        BigInt    @default(0)
+  unique_click_count BigInt    @default(0)
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([domain, slug])
+  @@index([project_id, status, created_at(sort: Desc)], map: "short_links_project_status_idx")
+}

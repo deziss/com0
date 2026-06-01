@@ -20,14 +20,12 @@ enum ChannelKind {
 }
 
 enum ProviderKind {
-  // Email
   SES
   SENDGRID
   MAILGUN
   POSTMARK
   SMTP_RELAY
   POSTFIX
-  // SMS
   TWILIO
   VONAGE
   MESSAGEBIRD
@@ -39,25 +37,20 @@ enum ProviderKind {
   MSG91
   KALEYRA
   ZENVIA
-  // WhatsApp
   META_WA_CLOUD
   WA_360DIALOG
   TWILIO_WA
-  // RCS
   GOOGLE_RBM
-  // Voice
   TWILIO_VOICE
   VONAGE_VOICE
   TELNYX_VOICE
   PLIVO_VOICE
   ASTERISK
   FREESWITCH
-  // Push
   FCM
   APNS
   WEB_PUSH
   HUAWEI_HMS
-  // Social
   IG_GRAPH
   FB_MESSENGER
   TELEGRAM_BOT
@@ -65,24 +58,21 @@ enum ProviderKind {
   X_API
   DISCORD_BOT
   SLACK_BOT
-  // Custom
   CUSTOM
 }
 
 model ProjectChannel {
-  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String        @db.Uuid
-  projectId       String        @db.Uuid
+  id              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String                   @map("tenant_id") @db.Uuid
+  projectId       String                   @map("project_id") @db.Uuid
   channel         ChannelKind
-  enabled         Boolean       @default(true)
-  // Ordered list of provider configs — first non-circuit-broken provider wins.
+  enabled         Boolean                  @default(true)
+  defaultSenderId String?                  @map("default_sender_id") @db.Uuid
+  metadataJson    Json?                    @map("metadata_json")
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
   providers       ProjectChannelProvider[]
-  defaultSenderId String?       @db.Uuid
-  metadataJson    Json?
-  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
-
-  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project         Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, channel])
   @@index([tenantId])
@@ -91,22 +81,20 @@ model ProjectChannel {
 
 model ProjectChannelProvider {
   id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  projectChannelId  String         @db.Uuid
+  projectChannelId  String         @map("project_channel_id") @db.Uuid
   provider          ProviderKind
-  priority          Int            @default(100)            // lower = higher priority
-  // Credentials are encrypted at the application layer with the tenant DEK.
-  credentialsCipher Bytes
-  credentialsIv     Bytes
-  credentialsKid    String                                  // KEK id used to wrap the DEK
-  configJson        Json?                                   // non-secret options (region, scopes, ...)
-  weight            Int            @default(100)            // for weighted distribution
+  priority          Int            @default(100)
+  credentialsCipher Bytes          @map("credentials_cipher")
+  credentialsIv     Bytes          @map("credentials_iv")
+  credentialsKid    String         @map("credentials_kid")
+  configJson        Json?          @map("config_json")
+  weight            Int            @default(100)
   enabled           Boolean        @default(true)
-  healthState       String         @default("HEALTHY")      // HEALTHY | DEGRADED | CIRCUIT_OPEN
-  lastErrorAt       DateTime?      @db.Timestamptz(6)
-  lastErrorJson     Json?
-  createdAt         DateTime       @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime       @updatedAt @db.Timestamptz(6)
-
+  healthState       String         @default("HEALTHY") @map("health_state")
+  lastErrorAt       DateTime?      @map("last_error_at") @db.Timestamptz(6)
+  lastErrorJson     Json?          @map("last_error_json")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   projectChannel    ProjectChannel @relation(fields: [projectChannelId], references: [id], onDelete: Cascade)
 
   @@index([projectChannelId, priority])
@@ -138,27 +126,1225 @@ enum SenderStatus {
 }
 
 model SenderIdentity {
-  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String        @db.Uuid
-  projectId       String        @db.Uuid
-  channel         ChannelKind
-  kind            SenderKind
-  identifier      String                                       // E.164 number, domain, handle, etc.
-  displayName     String?
-  status          SenderStatus  @default(PENDING)
-  countryCode     String?                                      // ISO-3166 alpha-2 if relevant
-  // Channel-specific lifecycle: 10DLC brand/campaign refs, WABA id, DKIM/SPF state, etc.
-  lifecycleJson   Json?
-  // Throughput tier (10DLC) or per-second send cap.
-  throughputTier  String?
-  capabilities    String[]      @default([])                   // ["sms","mms","voice","fax"]
-  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
-
-  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id                            String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                      String                          @map("tenant_id") @db.Uuid
+  projectId                     String                          @map("project_id") @db.Uuid
+  channel                       ChannelKind
+  kind                          SenderKind
+  identifier                    String
+  displayName                   String?                         @map("display_name")
+  status                        SenderStatus                    @default(PENDING)
+  countryCode                   String?                         @map("country_code")
+  lifecycleJson                 Json?                           @map("lifecycle_json")
+  throughputTier                String?                         @map("throughput_tier")
+  capabilities                  String[]                        @default([])
+  createdAt                     DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                     DateTime                        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project                       Project                         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sender_identity_events        sender_identity_events[]
+  sender_identity_verifications sender_identity_verifications[]
 
   @@unique([projectId, channel, identifier])
   @@index([tenantId])
   @@index([status])
+  @@index([tenantId, projectId, kind, status], map: "sender_identities_tenant_kind_idx")
   @@map("sender_identities")
+}
+
+
+model carrier_outage_updates {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outage_id       String          @db.Uuid
+  update_kind     String
+  body            String
+  posted_by       String?         @db.Uuid
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  carrier_outages carrier_outages @relation(fields: [outage_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([outage_id, created_at(sort: Desc)], map: "carrier_outage_updates_outage_idx")
+}
+
+model carrier_outages {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind                   String
+  target                 String
+  display_label          String
+  status                 String                   @default("INVESTIGATING")
+  severity               String                   @default("DEGRADED")
+  affected_channels      String[]                 @default([])
+  affected_countries     String[]                 @default([])
+  summary                String
+  source                 String                   @default("manual")
+  external_ref           String?
+  started_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  resolved_at            DateTime?                @db.Timestamptz(6)
+  public_visible         Boolean                  @default(true)
+  created_by             String?                  @db.Uuid
+  metadata_json          Json                     @default("{}")
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  carrier_outage_updates carrier_outage_updates[]
+
+  @@index([kind, target, status], map: "carrier_outages_target_idx")
+}
+
+model email_bounce_rate_buckets {
+  domain       String
+  tenant_id    String   @db.Uuid
+  bucket_start DateTime @db.Timestamptz(6)
+  sends        Int      @default(0)
+  bounces      Int      @default(0)
+  complaints   Int      @default(0)
+
+  @@id([domain, tenant_id, bucket_start])
+  @@index([tenant_id, domain, bucket_start(sort: Desc)], map: "ebrb_tenant_domain_idx")
+}
+
+model email_dkim_keys {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  domain_id            String               @db.Uuid
+  selector             String
+  public_key           String
+  private_key_enc      Bytes
+  key_size             Int                  @default(2048)
+  algorithm            String               @default("rsa")
+  status               String               @default("ACTIVE")
+  rotated_at           DateTime?            @db.Timestamptz(6)
+  expires_at           DateTime?            @db.Timestamptz(6)
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  email_sender_domains email_sender_domains @relation(fields: [domain_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([domain_id, selector])
+  @@index([domain_id], map: "email_dkim_keys_domain_idx")
+}
+
+model email_dmarc_reports {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  domain_id            String               @db.Uuid
+  reporting_org        String
+  report_id            String
+  range_begin          DateTime             @db.Timestamptz(6)
+  range_end            DateTime             @db.Timestamptz(6)
+  records              Json                 @default("[]")
+  total_messages       Int                  @default(0)
+  pass_count           Int                  @default(0)
+  fail_count           Int                  @default(0)
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  email_sender_domains email_sender_domains @relation(fields: [domain_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([domain_id, reporting_org, report_id])
+  @@index([domain_id, range_end(sort: Desc)], map: "email_dmarc_reports_domain_idx")
+}
+
+model email_dns_records {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  domain_id            String               @db.Uuid
+  record_type          String
+  host                 String
+  value                String
+  priority             Int?
+  ttl_seconds          Int                  @default(3600)
+  is_verified          Boolean              @default(false)
+  verified_at          DateTime?            @db.Timestamptz(6)
+  last_checked_at      DateTime?            @db.Timestamptz(6)
+  failure_reason       String?
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  email_sender_domains email_sender_domains @relation(fields: [domain_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([domain_id], map: "email_dns_records_domain_idx")
+}
+
+model email_dnsbl_listings {
+  ip_id                 String                @db.Uuid
+  provider_id           String                @db.Uuid
+  state                 String
+  response_text         String?
+  first_seen_at         DateTime              @default(now()) @db.Timestamptz(6)
+  last_seen_at          DateTime              @default(now()) @db.Timestamptz(6)
+  cleared_at            DateTime?             @db.Timestamptz(6)
+  email_sending_ips     email_sending_ips     @relation(fields: [ip_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  email_dnsbl_providers email_dnsbl_providers @relation(fields: [provider_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([ip_id, provider_id])
+}
+
+model email_dnsbl_providers {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                 String                 @unique
+  zone                 String
+  severity             String                 @default("CRITICAL")
+  response_kind        String                 @default("A")
+  enabled              Boolean                @default(true)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  email_dnsbl_listings email_dnsbl_listings[]
+}
+
+model email_heatmap_cursor {
+  template_id   String    @id @db.Uuid
+  last_event_id String?   @db.Uuid
+  last_event_at DateTime? @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+model email_heatmap_daily {
+  tenant_id   String   @db.Uuid
+  template_id String   @db.Uuid
+  link_url    String
+  day         DateTime @db.Date
+  opens       BigInt   @default(0)
+  clicks      BigInt   @default(0)
+  tenants     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([template_id, link_url, day])
+  @@index([template_id, day(sort: Desc)], map: "email_heatmap_daily_template_idx")
+}
+
+model email_heatmap_link_totals {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  template_id     String    @db.Uuid
+  link_url        String
+  dom_zone        String    @default("unknown")
+  opens           BigInt    @default(0)
+  clicks          BigInt    @default(0)
+  unique_clickers BigInt    @default(0)
+  first_click_at  DateTime? @db.Timestamptz(6)
+  last_click_at   DateTime? @db.Timestamptz(6)
+  tenants         Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([template_id, link_url])
+  @@index([template_id, clicks(sort: Desc)], map: "email_heatmap_link_totals_template_idx")
+}
+
+model email_ip_reputation_snapshots {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ip_id             String            @db.Uuid
+  snapshot_date     DateTime          @db.Date
+  reputation_score  Int
+  bounce_rate       Decimal?          @db.Decimal(5, 4)
+  spam_rate         Decimal?          @db.Decimal(5, 4)
+  dnsbl_hits        Int               @default(0)
+  metadata_json     Json              @default("{}")
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  email_sending_ips email_sending_ips @relation(fields: [ip_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([ip_id, snapshot_date])
+  @@index([ip_id, snapshot_date(sort: Desc)], map: "email_ip_reputation_snapshots_ip_idx")
+}
+
+model email_sender_domains {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id          String                @db.Uuid
+  tenant_id           String                @db.Uuid
+  domain              String
+  status              String                @default("PENDING")
+  last_checked_at     DateTime?             @db.Timestamptz(6)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  email_dkim_keys     email_dkim_keys[]
+  email_dmarc_reports email_dmarc_reports[]
+  email_dns_records   email_dns_records[]
+
+  @@unique([project_id, domain])
+  @@index([project_id], map: "email_sender_domains_project_idx")
+}
+
+model email_sending_ips {
+  id                            String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ip_address                    String                          @unique
+  pool                          String                          @default("shared")
+  tenant_id                     String?                         @db.Uuid
+  region                        String
+  status                        String                          @default("ACTIVE")
+  reputation_score              Int?
+  last_scored_at                DateTime?                       @db.Timestamptz(6)
+  created_at                    DateTime                        @default(now()) @db.Timestamptz(6)
+  updated_at                    DateTime                        @default(now()) @db.Timestamptz(6)
+  email_dnsbl_listings          email_dnsbl_listings[]
+  email_ip_reputation_snapshots email_ip_reputation_snapshots[]
+
+  @@index([status, pool], map: "email_sending_ips_status_idx")
+}
+
+model email_suppression_entries {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  email           String
+  reason          String
+  source_event_id String?   @db.Uuid
+  added_at        DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at      DateTime? @db.Timestamptz(6)
+  removed_at      DateTime? @db.Timestamptz(6)
+  removed_reason  String?
+
+  @@index([tenant_id], map: "ese_tenant_idx")
+}
+
+model push_credentials {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id      String   @db.Uuid
+  app_id          String
+  platform        String
+  credentials_enc Bytes
+  is_active       Boolean  @default(true)
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([project_id, app_id, platform])
+  @@index([project_id], map: "push_credentials_project_idx")
+}
+
+model push_device_tokens {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id               String                     @db.Uuid
+  contact_id               String?                    @db.Uuid
+  platform                 String
+  token                    String
+  app_id                   String
+  environment              String                     @default("PRODUCTION")
+  device_id                String?
+  device_name              String?
+  app_version              String?
+  os_version               String?
+  locale                   String?
+  timezone                 String?
+  is_active                Boolean                    @default(true)
+  last_seen_at             DateTime                   @default(now()) @db.Timestamptz(6)
+  registered_at            DateTime                   @default(now()) @db.Timestamptz(6)
+  deactivated_at           DateTime?                  @db.Timestamptz(6)
+  deactivation_reason      String?
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  push_topic_subscriptions push_topic_subscriptions[]
+
+  @@index([last_seen_at], map: "push_tokens_last_seen_idx")
+  @@index([project_id], map: "push_tokens_project_idx")
+}
+
+model push_topic_subscriptions {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id         String             @db.Uuid
+  token_id           String             @db.Uuid
+  topic              String
+  subscribed_at      DateTime           @default(now()) @db.Timestamptz(6)
+  push_device_tokens push_device_tokens @relation(fields: [token_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([token_id, topic])
+  @@index([project_id, topic], map: "push_topic_subs_project_topic_idx")
+}
+
+model rcs_accounts {
+  id                     String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String           @db.Uuid
+  project_id             String           @db.Uuid
+  agent_id               String           @unique(map: "rcs_accounts_agent_id_ux")
+  display_name           String
+  description            String?
+  logo_url               String?
+  brand_color            String?
+  status                 String           @default("PENDING_VERIFICATION")
+  credentials_enc        Bytes?
+  sms_fallback_enabled   Boolean          @default(true)
+  sms_fallback_sender_id String?          @db.Uuid
+  created_at             DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime         @default(now()) @db.Timestamptz(6)
+  rcs_rich_cards         rcs_rich_cards[]
+
+  @@index([project_id], map: "rcs_accounts_project_idx")
+}
+
+model rcs_capability_cache {
+  phone_e164 String   @id
+  has_rcs    Boolean
+  checked_at DateTime @default(now()) @db.Timestamptz(6)
+  expires_at DateTime @db.Timestamptz(6)
+
+  @@index([expires_at], map: "rcs_capability_expires_idx")
+}
+
+model rcs_rich_cards {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id     String       @db.Uuid
+  project_id     String       @db.Uuid
+  name           String
+  card_type      String       @default("STANDALONE")
+  card_width     String       @default("MEDIUM")
+  media_url      String?
+  media_type     String?
+  media_height   String       @default("MEDIUM")
+  title          String?
+  description    String?
+  suggestions    Json         @default("[]")
+  carousel_cards Json         @default("[]")
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime     @default(now()) @db.Timestamptz(6)
+  rcs_accounts   rcs_accounts @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([account_id], map: "rcs_rich_cards_account_idx")
+}
+
+model sender_identity_events {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  identity_id       String         @db.Uuid
+  from_status       String?
+  to_status         String
+  reason            String?
+  actor_id          String?        @db.Uuid
+  actor_kind        String?
+  metadata_json     Json           @default("{}")
+  occurred_at       DateTime       @default(now()) @db.Timestamptz(6)
+  sender_identities SenderIdentity @relation(fields: [identity_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([identity_id, occurred_at(sort: Desc)], map: "sender_identity_events_identity_idx")
+}
+
+model sender_identity_verifications {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  identity_id       String         @db.Uuid
+  check_kind        String
+  result            String         @default("PENDING")
+  detail            String?
+  retries_left      Int            @default(3)
+  next_check_at     DateTime?      @db.Timestamptz(6)
+  checked_at        DateTime?      @db.Timestamptz(6)
+  created_at        DateTime       @default(now()) @db.Timestamptz(6)
+  sender_identities SenderIdentity @relation(fields: [identity_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([identity_id, check_kind], map: "sender_identity_verifications_identity_idx")
+}
+
+model slack_destinations {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String    @db.Uuid
+  name              String
+  webhook_cipher    String
+  webhook_iv        String
+  webhook_tag       String
+  webhook_kid       String
+  channel_hint      String?
+  topics            String[]  @default([])
+  enabled           Boolean   @default(true)
+  last_delivery_at  DateTime? @db.Timestamptz(6)
+  consecutive_fails Int       @default(0)
+  last_error        String?
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @db.Timestamptz(6)
+  tenants           Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, enabled], map: "slack_destinations_tenant_idx")
+}
+
+model sms_rate_cards {
+  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider                 String
+  country_code             String?
+  carrier_mccmnc           String?
+  traffic_type             String    @default("ALL")
+  direction                String    @default("OUTBOUND")
+  price_micros             BigInt
+  currency_code            String    @default("USD")
+  unicode_surcharge_micros BigInt    @default(0)
+  deliverability_hint      Decimal?  @db.Decimal(4, 3)
+  effective_from           DateTime  @default(now()) @db.Timestamptz(6)
+  effective_until          DateTime? @db.Timestamptz(6)
+  source                   String?
+  notes                    String?
+  created_at               DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([country_code, traffic_type, direction, effective_from(sort: Desc)], map: "sms_rate_cards_country_idx")
+  @@index([provider, effective_from(sort: Desc)], map: "sms_rate_cards_provider_idx")
+}
+
+model sms_routing_decisions {
+  country_code   String
+  carrier_mccmnc String   @default("")
+  traffic_type   String
+  providers      Json
+  refreshed_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([country_code, carrier_mccmnc, traffic_type])
+  @@index([refreshed_at], map: "sms_routing_decisions_refresh_idx")
+}
+
+model sms_routing_overrides {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id    String   @db.Uuid
+  project_id   String?  @db.Uuid
+  country_code String?
+  mode         String
+  provider     String
+  priority     Int      @default(100)
+  reason       String?
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, project_id, country_code, priority], map: "sms_routing_overrides_tenant_idx")
+}
+
+model social_dm_accounts {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id                String                      @db.Uuid
+  platform                  String
+  display_name              String
+  platform_account_id       String
+  credentials_enc           Bytes?
+  webhook_secret            String?
+  status                    String                      @default("ACTIVE")
+  scopes                    String[]                    @default([])
+  metadata_json             Json                        @default("{}")
+  token_expires_at          DateTime?                   @db.Timestamptz(6)
+  last_webhook_at           DateTime?                   @db.Timestamptz(6)
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  social_dm_routing_rules   social_dm_routing_rules[]
+  social_dm_send_quota      social_dm_send_quota?
+  social_dm_sender_profiles social_dm_sender_profiles[]
+  social_dm_token_refreshes social_dm_token_refreshes[]
+
+  @@unique([project_id, platform, platform_account_id], map: "social_dm_accounts_project_platform_account_ux")
+  @@index([project_id], map: "social_dm_accounts_project_idx")
+}
+
+model social_dm_routing_rules {
+  id                     String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id             String             @db.Uuid
+  priority               Int                @default(0)
+  match_keywords         String[]           @default([])
+  match_user_tags        String[]           @default([])
+  default_assignee_id    String?            @db.Uuid
+  auto_reply_template_id String?            @db.Uuid
+  conversation_tag       String?
+  is_active              Boolean            @default(true)
+  created_at             DateTime           @default(now()) @db.Timestamptz(6)
+  social_dm_accounts     social_dm_accounts @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model social_dm_send_quota {
+  account_id         String             @id @db.Uuid
+  quota_date         DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Date
+  sends_today        Int                @default(0)
+  daily_limit        Int                @default(1000)
+  updated_at         DateTime           @default(now()) @db.Timestamptz(6)
+  social_dm_accounts social_dm_accounts @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model social_dm_sender_profiles {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id         String             @db.Uuid
+  platform_user_id   String
+  display_name       String?
+  username           String?
+  avatar_url         String?
+  follower_count     Int?
+  contact_id         String?            @db.Uuid
+  first_seen_at      DateTime           @default(now()) @db.Timestamptz(6)
+  last_active_at     DateTime           @default(now()) @db.Timestamptz(6)
+  metadata_json      Json               @default("{}")
+  social_dm_accounts social_dm_accounts @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([account_id, platform_user_id])
+}
+
+model social_dm_token_refreshes {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id         String             @db.Uuid
+  outcome            String
+  error_msg          String?
+  refreshed_at       DateTime           @default(now()) @db.Timestamptz(6)
+  social_dm_accounts social_dm_accounts @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([account_id, refreshed_at], map: "social_dm_token_refreshes_account_idx")
+}
+
+model suppression_bulk_imports {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String    @db.Uuid
+  project_id       String    @db.Uuid
+  channel          String    @db.VarChar(20)
+  reason           String    @db.VarChar(20)
+  s3_key           String
+  row_count        Int?
+  suppressed_count Int       @default(0)
+  skipped_count    Int       @default(0)
+  status           String    @default("PENDING") @db.VarChar(20)
+  error_message    String?
+  started_at       DateTime? @db.Timestamptz(6)
+  completed_at     DateTime? @db.Timestamptz(6)
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+model voice_call_legs {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id     String         @db.Uuid
+  leg_sid        String
+  leg_type       String         @default("PARTICIPANT")
+  participant    String
+  joined_at      DateTime       @default(now()) @db.Timestamptz(6)
+  left_at        DateTime?      @db.Timestamptz(6)
+  duration_sec   Int?
+  muted          Boolean        @default(false)
+  on_hold        Boolean        @default(false)
+  voice_sessions voice_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_id], map: "voice_legs_session_idx")
+}
+
+model voice_dtmf_inputs {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id     String         @db.Uuid
+  flow_node      String?
+  digits         String
+  gathered_at    DateTime       @default(now()) @db.Timestamptz(6)
+  voice_sessions voice_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_id], map: "voice_dtmf_session_idx")
+}
+
+model voice_quality_metrics {
+  session_id      String         @id @db.Uuid
+  mos_score       Decimal?       @db.Decimal(4, 2)
+  jitter_ms       Decimal?       @db.Decimal(8, 2)
+  packet_loss_pct Decimal?       @db.Decimal(5, 2)
+  rtt_ms          Decimal?       @db.Decimal(8, 2)
+  codec           String?
+  reported_at     DateTime       @default(now()) @db.Timestamptz(6)
+  voice_sessions  voice_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model voice_recordings {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String   @db.Uuid
+  project_id             String   @db.Uuid
+  message_id             String   @db.Uuid
+  s3_bucket              String
+  s3_key                 String
+  duration_ms            Int
+  sample_rate_hz         Int      @default(16000)
+  consent_captured       Boolean  @default(false)
+  consent_method         String?
+  audio_redactions_json  Json     @default("[]")
+  transcript_status      String   @default("PENDING")
+  transcript             String?
+  transcript_provider    String?
+  segments_json          Json?
+  redaction_summary_json Json     @default("{}")
+  expires_at             DateTime @db.Timestamptz(6)
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @default(now()) @db.Timestamptz(6)
+  projects               Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expires_at], map: "voice_recordings_expiring_idx")
+  @@index([message_id], map: "voice_recordings_message_idx")
+  @@index([project_id, created_at(sort: Desc)], map: "voice_recordings_project_idx")
+}
+
+model voice_sessions {
+  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id            String                 @db.Uuid
+  tenant_id             String                 @db.Uuid
+  call_sid              String                 @unique(map: "voice_sessions_call_sid_ux")
+  direction             String
+  provider              String
+  from_number           String
+  to_number             String
+  sender_id             String?                @db.Uuid
+  ivr_flow_id           String?                @db.Uuid
+  status                String                 @default("INITIATED")
+  answered_at           DateTime?              @db.Timestamptz(6)
+  ended_at              DateTime?              @db.Timestamptz(6)
+  duration_sec          Int?
+  hangup_cause          String?
+  recording_sid         String?
+  recording_url         String?
+  recording_status      String?
+  transcription_status  String?                @default("NONE")
+  created_at            DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime               @default(now()) @db.Timestamptz(6)
+  voice_call_legs       voice_call_legs[]
+  voice_dtmf_inputs     voice_dtmf_inputs[]
+  voice_quality_metrics voice_quality_metrics?
+
+  @@index([project_id, created_at], map: "voice_sessions_project_idx")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+model voice_transcription_jobs {
+  id                           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                    String                         @db.Uuid
+  project_id                   String                         @db.Uuid
+  recording_id                 String                         @db.Uuid
+  provider                     String
+  language                     String?
+  diarize                      Boolean                        @default(true)
+  keywords                     String[]                       @default([])
+  state                        String                         @default("QUEUED")
+  cost_cents                   Int                            @default(0)
+  full_text                    String?
+  confidence                   Float?
+  sentiment                    Float?
+  error_message                String?
+  duration_ms                  Int?
+  triggered_by                 String?                        @db.Uuid
+  started_at                   DateTime?                      @db.Timestamptz(6)
+  completed_at                 DateTime?                      @db.Timestamptz(6)
+  created_at                   DateTime                       @default(now()) @db.Timestamptz(6)
+  projects                     Project                        @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                      Tenant                         @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  voice_transcription_segments voice_transcription_segments[]
+
+  @@unique([recording_id, provider])
+  @@index([recording_id, created_at(sort: Desc)], map: "voice_transcription_jobs_recording_idx")
+}
+
+model voice_transcription_segments {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  job_id                   String                   @db.Uuid
+  speaker                  String?
+  start_ms                 Int
+  end_ms                   Int
+  text                     String
+  confidence               Float?
+  annotations              Json?
+  voice_transcription_jobs voice_transcription_jobs @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([job_id, start_ms], map: "voice_transcription_segments_job_idx")
+}
+
+model whatsapp_template_versions {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  template_id        String             @db.Uuid
+  version            Int
+  components         Json
+  status             String             @default("PENDING")
+  meta_template_id   String?
+  rejection_reason   String?
+  submitted_at       DateTime           @default(now()) @db.Timestamptz(6)
+  approved_at        DateTime?          @db.Timestamptz(6)
+  archived_at        DateTime?          @db.Timestamptz(6)
+  whatsapp_templates whatsapp_templates @relation(fields: [template_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([template_id, version])
+  @@index([template_id, version(sort: Desc)], map: "whatsapp_template_versions_template_idx")
+}
+
+model whatsapp_templates {
+  id                         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                  String                       @db.Uuid
+  project_id                 String                       @db.Uuid
+  waba_id                    String
+  name                       String
+  language                   String
+  category                   String
+  components                 Json
+  status                     String                       @default("DRAFT")
+  meta_template_id           String?
+  quality_rating             String?
+  rejection_reason           String?
+  paused_reason              String?
+  last_polled_at             DateTime?                    @db.Timestamptz(6)
+  submitted_at               DateTime?                    @db.Timestamptz(6)
+  approved_at                DateTime?                    @db.Timestamptz(6)
+  created_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  whatsapp_template_versions whatsapp_template_versions[]
+
+  @@unique([waba_id, name, language])
+  @@index([tenant_id, status], map: "whatsapp_templates_tenant_idx")
+}
+
+model channel_quota_allocations {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model email_bounce_events {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model email_domain_check_log {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model email_tracking_events {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model rcs_send_events {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+model voice_ivr_trace {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model channels {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String    @db.Uuid
+  project_id     String    @db.Uuid
+  kind           String    @db.VarChar(20)
+  provider       String    @db.VarChar(40)
+  credentials_id String?   @db.Uuid
+  is_primary     Boolean   @default(false)
+  is_enabled     Boolean   @default(true)
+  weight         Int       @default(100) @db.SmallInt
+  config_json    Json?
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at     DateTime? @db.Timestamptz(6)
+  projects       Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+
+model cnam_registrations {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String    @db.Uuid
+  number_id        String    @db.Uuid
+  display_name     String
+  provider         String    @default("TRANSNEXUS")
+  status           String    @default("PENDING")
+  submitted_at     DateTime? @db.Timestamptz(6)
+  activated_at     DateTime? @db.Timestamptz(6)
+  rejection_reason String?
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([number_id], map: "cnam_number_idx")
+  @@index([tenant_id], map: "cnam_tenant_idx")
+}
+
+
+model dlr_expectations {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String    @db.Uuid
+  message_id          String    @db.Uuid
+  channel             String
+  provider            String
+  provider_message_id String
+  expected_by         DateTime  @db.Timestamptz(6)
+  state               String    @default("WAITING")
+  final_status        String?
+  resolution_mode     String?
+  poll_attempts       Int       @default(0)
+  last_polled_at      DateTime? @db.Timestamptz(6)
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  reconciled_at       DateTime? @db.Timestamptz(6)
+  tenants             Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([provider, provider_message_id])
+  @@index([tenant_id, created_at(sort: Desc)], map: "dlr_expectations_tenant_idx")
+}
+
+
+model india_dlt_entities {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String                @db.Uuid
+  project_id          String?               @db.Uuid
+  pe_id               String?               @unique
+  legal_name          String
+  pan                 String?
+  gstin               String?
+  entity_type         String
+  contact_email       String
+  contact_phone       String?
+  status              String                @default("PENDING")
+  registrar           String?
+  rejection_reason    String?
+  last_polled_at      DateTime?             @db.Timestamptz(6)
+  verified_at         DateTime?             @db.Timestamptz(6)
+  metadata_json       Json                  @default("{}")
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  india_dlt_headers   india_dlt_headers[]
+  india_dlt_templates india_dlt_templates[]
+
+  @@index([tenant_id, status], map: "india_dlt_entities_tenant_idx")
+}
+
+
+model india_dlt_headers {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entity_id           String                @db.Uuid
+  tenant_id           String                @db.Uuid
+  header              String
+  header_type         String
+  dlt_header_id       String?               @unique
+  status              String                @default("PENDING")
+  operator_status     Json                  @default("{}")
+  rejection_reason    String?
+  last_polled_at      DateTime?             @db.Timestamptz(6)
+  approved_at         DateTime?             @db.Timestamptz(6)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  india_dlt_entities  india_dlt_entities    @relation(fields: [entity_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  india_dlt_templates india_dlt_templates[]
+
+  @@unique([entity_id, header])
+  @@index([entity_id, status], map: "india_dlt_headers_entity_idx")
+}
+
+
+model india_dlt_templates {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entity_id          String             @db.Uuid
+  header_id          String             @db.Uuid
+  tenant_id          String             @db.Uuid
+  dlt_template_id    String?            @unique
+  template_type      String
+  body               String
+  status             String             @default("PENDING")
+  operator_status    Json               @default("{}")
+  rejection_reason   String?
+  last_polled_at     DateTime?          @db.Timestamptz(6)
+  approved_at        DateTime?          @db.Timestamptz(6)
+  created_at         DateTime           @default(now()) @db.Timestamptz(6)
+  india_dlt_entities india_dlt_entities @relation(fields: [entity_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  india_dlt_headers  india_dlt_headers  @relation(fields: [header_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([header_id, body])
+  @@index([header_id, status], map: "india_dlt_templates_header_idx")
+}
+
+
+model ivr_flow_versions {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flow_id      String         @db.Uuid
+  version      Int
+  status       String         @default("DRAFT")
+  definition   Json
+  test_cases   Json           @default("[]")
+  notes        String?
+  created_by   String?        @db.Uuid
+  created_at   DateTime       @default(now()) @db.Timestamptz(6)
+  published_at DateTime?      @db.Timestamptz(6)
+  ivr_flows    ivr_flows      @relation(fields: [flow_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ivr_sessions ivr_sessions[]
+
+  @@unique([flow_id, version])
+  @@index([flow_id, status, version(sort: Desc)], map: "ivr_flow_versions_pub_idx")
+}
+
+
+model ivr_flows {
+  id                   String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String                @db.Uuid
+  project_id           String                @db.Uuid
+  name                 String
+  description          String?
+  published_version_id String?               @db.Uuid
+  is_default           Boolean               @default(false)
+  tags                 String[]              @default([])
+  created_by           String?               @db.Uuid
+  created_at           DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime              @default(now()) @db.Timestamptz(6)
+  ivr_flow_versions    ivr_flow_versions[]
+  ivr_number_bindings  ivr_number_bindings[]
+  ivr_sessions         ivr_sessions[]
+
+  @@unique([tenant_id, project_id, name])
+}
+
+
+model ivr_number_bindings {
+  sender_id String    @id @db.Uuid
+  tenant_id String    @db.Uuid
+  flow_id   String    @db.Uuid
+  bound_at  DateTime  @default(now()) @db.Timestamptz(6)
+  ivr_flows ivr_flows @relation(fields: [flow_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([flow_id], map: "ivr_number_bindings_flow_idx")
+}
+
+
+model ivr_sessions {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String            @db.Uuid
+  project_id        String            @db.Uuid
+  flow_id           String            @db.Uuid
+  flow_version_id   String            @db.Uuid
+  call_id           String            @unique
+  from_number       String?
+  to_number         String?
+  status            String            @default("ACTIVE")
+  current_node      String?
+  variables         Json              @default("{}")
+  steps             Json              @default("[]")
+  started_at        DateTime          @default(now()) @db.Timestamptz(6)
+  last_step_at      DateTime          @default(now()) @db.Timestamptz(6)
+  completed_at      DateTime?         @db.Timestamptz(6)
+  ivr_flows         ivr_flows         @relation(fields: [flow_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ivr_flow_versions ivr_flow_versions @relation(fields: [flow_version_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+
+model number_port_events {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_id           String               @db.Uuid
+  event_type           String
+  from_status          String?
+  to_status            String?
+  actor_id             String?              @db.Uuid
+  actor_kind           String?
+  message              String?
+  metadata_json        Json                 @default("{}")
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  number_port_requests number_port_requests @relation(fields: [request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([request_id, created_at(sort: Desc)], map: "number_port_events_request_idx")
+}
+
+
+model number_port_requests {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String               @db.Uuid
+  project_id           String?              @db.Uuid
+  direction            String
+  phone_number         String
+  sender_id            String?              @db.Uuid
+  other_carrier        String?
+  other_account_number String?
+  other_pin            String?
+  service_address      Json?
+  authorized_name      String
+  authorized_email     String?
+  authorized_phone     String?
+  status               String               @default("DRAFT")
+  upstream_ticket_id   String?
+  foc_at               DateTime?            @db.Timestamptz(6)
+  rejection_reason     String?
+  loa_document_key     String?
+  bill_document_key    String?
+  notes                String?
+  submitted_at         DateTime?            @db.Timestamptz(6)
+  completed_at         DateTime?            @db.Timestamptz(6)
+  canceled_at          DateTime?            @db.Timestamptz(6)
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime             @default(now()) @db.Timestamptz(6)
+  number_port_events   number_port_events[]
+
+  @@index([tenant_id, status, created_at(sort: Desc)], map: "number_port_requests_tenant_idx")
+}
+
+
+model provider_chain_slots {
+  id                      String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chain_id                String                  @db.Uuid
+  slot_order              Int
+  provider                String
+  weight                  Int                     @default(100)
+  destination_filter      String?
+  max_rps                 Int?
+  enabled                 Boolean                 @default(true)
+  created_at              DateTime                @default(now()) @db.Timestamptz(6)
+  provider_routing_chains provider_routing_chains @relation(fields: [chain_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([chain_id, slot_order, provider])
+  @@index([chain_id, slot_order], map: "pcs_chain_idx")
+}
+
+
+
+model provider_circuit_breakers {
+  provider        String
+  channel         String
+  project_id      String    @db.Uuid
+  state           String    @default("CLOSED")
+  failure_count   Int       @default(0)
+  success_count   Int       @default(0)
+  last_failure_at DateTime? @db.Timestamptz(6)
+  opened_at       DateTime? @db.Timestamptz(6)
+  next_probe_at   DateTime? @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@id([provider, channel, project_id])
+}
+
+
+
+model provider_credentials {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String    @db.Uuid
+  project_id    String    @db.Uuid
+  provider      String
+  name          String
+  creds_cipher  String
+  creds_iv      String
+  creds_tag     String
+  creds_kid     String
+  metadata_json Json?
+  last_used_at  DateTime? @db.Timestamptz(6)
+  last_status   String?
+  last_error    String?
+  enabled       Boolean   @default(true)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  projects      Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants       Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([project_id, provider, name], map: "provider_credentials_unique_name_idx")
+  @@index([project_id, provider, enabled], map: "provider_credentials_project_idx")
+}
+
+
+
+model provider_error_codes {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider       String
+  channel        String
+  code           String
+  canonical_code String
+  retryable      Boolean
+  max_retries    Int       @default(0)
+  description    String?
+  docs_url       String?
+  observed_count BigInt    @default(0)
+  last_seen_at   DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([provider, channel, code])
+  @@index([canonical_code, channel], map: "provider_error_codes_canonical_idx")
+  @@index([observed_count(sort: Desc), last_seen_at(sort: Desc)], map: "provider_error_codes_observed_idx")
+}
+
+
+
+model provider_error_codes_unknown {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider       String
+  channel        String
+  code           String
+  sample_message String?
+  observed_count BigInt   @default(1)
+  first_seen_at  DateTime @default(now()) @db.Timestamptz(6)
+  last_seen_at   DateTime @default(now()) @db.Timestamptz(6)
+  status         String   @default("PENDING")
+
+  @@unique([provider, channel, code])
+}
+
+
+
+model provider_routing_chains {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id           String                 @db.Uuid
+  channel              String
+  name                 String
+  is_default           Boolean                @default(false)
+  is_active            Boolean                @default(true)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  provider_chain_slots provider_chain_slots[]
+
+  @@unique([project_id, channel, name])
+  @@index([project_id], map: "prc_project_idx")
+}
+
+
+
+model proxy_pool_numbers {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone_number      String              @unique
+  country_code      String
+  capabilities      String[]            @default([])
+  status            String              @default("AVAILABLE")
+  last_released_at  DateTime?           @db.Timestamptz(6)
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime            @default(now()) @db.Timestamptz(6)
+  proxy_sessions_v2 proxy_sessions_v2[]
+
+  @@index([status, country_code, last_released_at], map: "proxy_pool_status_idx")
+}
+
+
+
+model proxy_session_events {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id        String            @db.Uuid
+  event_kind        String
+  direction         String
+  from_number       String?
+  to_number         String?
+  duration_sec      Int?
+  body_enc          String?
+  recording_key     String?
+  outcome           String
+  occurred_at       DateTime          @default(now()) @db.Timestamptz(6)
+  proxy_sessions_v2 proxy_sessions_v2 @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_id, occurred_at(sort: Desc)], map: "proxy_session_events_session_idx")
+}
+
+
+
+model proxy_sessions {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String    @db.Uuid
+  project_id     String    @db.Uuid
+  proxy_number   String
+  party_a_id     String
+  party_a_number String
+  party_b_id     String
+  party_b_number String
+  label          String?
+  status         String    @default("ACTIVE")
+  expires_at     DateTime  @db.Timestamptz(6)
+  record_audio   Boolean   @default(false)
+  metadata_json  Json?
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  terminated_at  DateTime? @db.Timestamptz(6)
+  projects       Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants        Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([proxy_number, party_a_number, status], map: "proxy_sessions_route_a_idx")
+  @@index([proxy_number, party_b_number, status], map: "proxy_sessions_route_b_idx")
+  @@index([tenant_id, project_id, created_at(sort: Desc)], map: "proxy_sessions_tenant_idx")
+}
+
+
+
+model proxy_sessions_v2 {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String                 @db.Uuid
+  project_id           String                 @db.Uuid
+  proxy_number_id      String                 @db.Uuid
+  proxy_number         String
+  party_a_ref          String
+  party_a_number       String
+  party_b_ref          String
+  party_b_number       String
+  record_calls         Boolean                @default(false)
+  status               String                 @default("ACTIVE")
+  expires_at           DateTime               @db.Timestamptz(6)
+  terminated_at        DateTime?              @db.Timestamptz(6)
+  termination_reason   String?
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  proxy_session_events proxy_session_events[]
+  proxy_pool_numbers   proxy_pool_numbers     @relation(fields: [proxy_number_id], references: [id], onUpdate: NoAction)
+
+  @@index([proxy_number, status], map: "proxy_sessions_v2_proxy_idx")
+  @@index([tenant_id, project_id, created_at(sort: Desc)], map: "proxy_sessions_v2_tenant_idx")
 }

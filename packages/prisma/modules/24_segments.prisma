@@ -1,0 +1,42 @@
+
+
+model segment_members {
+  segment_id String   @db.Uuid
+  contact_id String   @db.Uuid
+  added_at   DateTime @default(now()) @db.Timestamptz(6)
+  segments   Segment  @relation(fields: [segment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([segment_id, contact_id])
+  @@index([contact_id])
+  @@index([contact_id], map: "segment_members_contact_id_idx1")
+  @@index([contact_id], map: "segment_members_contact_id_idx2")
+  @@index([contact_id], map: "segment_members_contact_id_idx3")
+  @@index([contact_id], map: "segment_members_contact_id_idx4")
+  @@index([contact_id], map: "segment_members_contact_id_idx5")
+  @@index([contact_id], map: "segment_members_contact_id_idx6")
+  @@index([contact_id], map: "segment_members_contact_id_idx7")
+}
+
+model segment_membership_cache {
+  segment_id String   @db.Uuid
+  contact_id String   @db.Uuid
+  cached_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([segment_id, contact_id])
+  @@index([contact_id])
+  @@index([segment_id, cached_at(sort: Desc)])
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx1")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx1")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx2")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx2")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx3")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx3")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx4")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx4")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx5")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx5")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx6")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx6")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx7")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx7")
+}

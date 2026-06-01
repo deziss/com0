@@ -11,11 +11,11 @@ const config: NextConfig = {
     return [
       {
         source: '/api/v1/:path*',
-        destination: `${process.env.API_BASE_URL ?? 'http://localhost:3000'}/v1/:path*`,
+        destination: `${process.env.API_BASE_URL ?? 'http://control-plane:4000'}/v1/:path*`,
       },
       {
         source: '/api/graphql',
-        destination: `${process.env.API_BASE_URL ?? 'http://localhost:3000'}/graphql`,
+        destination: `${process.env.API_BASE_URL ?? 'http://control-plane:4000'}/graphql`,
       },
     ];
   },

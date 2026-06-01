@@ -65,10 +65,10 @@ export class InvoicePdfService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Render one invoice id end-to-end. Idempotent — returns the existing
-   *  url when ``invoice_pdf_url`` is already set. */
+   *  url when ``pdf_url`` is already set. */
   async renderOne(invoiceId: string): Promise<string> {
     const existing = await this.prisma.$queryRawUnsafe<{ url: string | null }[]>(
-      `SELECT invoice_pdf_url AS url FROM invoices WHERE id = $1::uuid`,
+      `SELECT pdf_url AS url FROM invoices WHERE id = $1::uuid`,
       invoiceId,
     );
     if (existing[0]?.url) return existing[0].url;
@@ -79,7 +79,7 @@ export class InvoicePdfService {
     const url = await this.upload(row, pdfBytes);
 
     await this.prisma.$executeRawUnsafe(
-      `UPDATE invoices SET invoice_pdf_url = $2, pdf_generated_at = now() WHERE id = $1::uuid`,
+      `UPDATE invoices SET pdf_url = $2, updated_at = now() WHERE id = $1::uuid`,
       invoiceId, url,
     );
     return url;
@@ -90,7 +90,7 @@ export class InvoicePdfService {
     const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
       `SELECT id FROM invoices
        WHERE status IN ('open','paid')
-         AND invoice_pdf_url IS NULL
+         AND pdf_url IS NULL
          AND created_at < now() - interval '1 minute'
        ORDER BY created_at ASC
        LIMIT $1`,

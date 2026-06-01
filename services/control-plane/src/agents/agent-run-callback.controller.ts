@@ -125,7 +125,7 @@ export class AgentRunCallbackController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cost: AgentCostAttributionService,
-    private readonly deflection: DeflectionMetricsService,
+    private readonly deflectionSvc: DeflectionMetricsService,
     private readonly evals: AgentEvalsService,
     private readonly skills: AgentSkillsService,
   ) {}
@@ -189,7 +189,7 @@ export class AgentRunCallbackController {
     @Body() dto: DeflectionDto,
   ) {
     assertCallbackAuth(auth);
-    return this.deflection.record(dto);
+    return this.deflectionSvc.record(dto);
   }
 
   // ---------- Eval run case results ---------------------------------------
@@ -247,11 +247,11 @@ export class AgentRunCallbackController {
     const result = await this.prisma.$executeRawUnsafe(
       `UPDATE agent_runs
        SET status = $2,
-           tokens_used = COALESCE($3, tokens_used),
-           cost_usd = COALESCE($4, cost_usd),
+           tokens_input = COALESCE($3, tokens_input),
+           cost_micros_usd = COALESCE($4, cost_micros_usd),
            error_message = COALESCE($5, error_message),
            output_json = COALESCE($6::jsonb, output_json),
-           completed_at = now()
+           finished_at = now()
        WHERE id = $1::uuid AND status = 'RUNNING'`,
       runId,
       dto.status,

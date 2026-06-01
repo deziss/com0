@@ -1,0 +1,1920 @@
+[Audit] Initializing database connection...
+[Audit] Connected to database.
+[Audit] Analyzing 620 source files for raw SQL queries...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/ab-results/ab-results.service.ts:246
+   Message: column a.variant_id does not exist
+   Query:   SELECT v.id AS variant_id,                 v.label,                 COUNT(a.id)::int AS assignments,                 COUNT(*) FILTER (WHERE (a.outcomes ->> $4) IN ('true','1'))::int AS successes,     ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-capacity/capacity.service.ts:68
+   Message: there is no unique or exclusion constraint matching the ON CONFLICT specification
+   Query:   INSERT INTO agent_workload (user_id) VALUES ($1::uuid)        ON CONFLICT (user_id) DO NOTHING...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-capacity/capacity.service.ts:109
+   Message: column w.open_count does not exist
+   Query:   SELECT a.user_id, w.open_count        FROM agent_availability a        JOIN agent_workload w ON w.user_id = a.user_id        WHERE a.tenant_id = $1::uuid AND a.project_id = $2::uuid          AND a.sta...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-capacity/capacity.service.ts:129
+   Message: column "open_count" does not exist
+   Query:   UPDATE agent_workload SET open_count = open_count + 1, last_assigned_at = now()          WHERE user_id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-capacity/capacity.service.ts:149
+   Message: column "open_count" does not exist
+   Query:   UPDATE agent_workload SET open_count = GREATEST(0, open_count - 1)          WHERE user_id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-capacity/capacity.service.ts:176
+   Message: column w.open_count does not exist
+   Query:   SELECT a.user_id, a.state, a.max_concurrent, a.skills,               w.open_count, w.last_assigned_at, a.last_heartbeat_at        FROM agent_availability a        LEFT JOIN agent_workload w ON w.user_...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-capacity/capacity.service.ts:199
+   Message: column w.open_count does not exist
+   Query:   SELECT a.user_id, a.state, a.max_concurrent, a.skills,               w.open_count, w.last_assigned_at, a.last_heartbeat_at        FROM agent_availability a        LEFT JOIN agent_workload w ON w.user_...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-skills/agent-skills.service.ts:95
+   Message: column "name" of relation "agent_skills" does not exist
+   Query:   INSERT INTO agent_skills            (id, tenant_id, name, slug, description, kind, input_schema, output_schema,             config, version, created_by)          VALUES ($1::uuid, $2::uuid, $3, $4, $5...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-skills/agent-skills.service.ts:130
+   Message: column "updated_at" of relation "agent_skills" does not exist
+   Query:   UPDATE agent_skills SET visibility = $3, updated_at = now()        WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-skills/agent-skills.service.ts:143
+   Message: column "updated_at" of relation "agent_skills" does not exist
+   Query:   UPDATE agent_skills        SET visibility = 'GLOBAL', tenant_id = NULL, updated_at = now()        WHERE id = $1::uuid AND visibility = 'GLOBAL_PENDING'...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-skills/agent-skills.service.ts:161
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM agent_skills WHERE   ORDER BY name...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-skills/agent-skills.service.ts:169
+   Message: column "name" does not exist
+   Query:   SELECT * FROM agent_skills WHERE visibility = 'GLOBAL' ORDER BY name...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agent-skills/agent-skills.service.ts:267
+   Message: column s.name does not exist
+   Query:   SELECT i.*,               s.id AS s_id, s.tenant_id AS s_tenant_id, s.name AS s_name,               s.slug AS s_slug, s.description AS s_description, s.kind AS s_kind,               s.input_schema AS ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agents/agent-management.controller.ts:134
+   Message: column "tools_json" of relation "ai_agents" does not exist
+   Query:   INSERT INTO ai_agents            (tenant_id, project_id, name, description, model, system_prompt,             tools_json, guardrails_json)          VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::json...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agents/agent-management.controller.ts:145
+   Message: column "tools_json" of relation "agent_versions" does not exist
+   Query:   INSERT INTO agent_versions            (agent_id, version, system_prompt, model, tools_json, guardrails_json)          VALUES ($1::uuid, 1, $2, $3, $4::jsonb, $5::jsonb)          RETURNING id...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agents/agent-management.controller.ts:222
+   Message: column a.tools_json does not exist
+   Query:   SELECT a.id, a.name, a.description, a.model, a.system_prompt,               a.tools_json, a.guardrails_json, a.active_version_id, a.enabled,               (SELECT MAX(version) FROM agent_versions WHER...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agents/agent-management.controller.ts:287
+   Message: column "tools_json" of relation "agent_versions" does not exist
+   Query:   INSERT INTO agent_versions              (agent_id, version, system_prompt, model, tools_json, guardrails_json)            VALUES ($1::uuid, $2, $3, $4, $5::jsonb, $6::jsonb)            RETURNING id...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agents/agent-management.controller.ts:297
+   Message: column "tools_json" of relation "ai_agents" does not exist
+   Query:   UPDATE ai_agents          SET name = COALESCE($2, name),              description = COALESCE($3, description),              system_prompt = $4,              model = $5,              tools_json = $6::j...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agents/agent.service.ts:162
+   Message: column "completed_at" does not exist
+   Query:   SELECT id, tenant_id, project_id, agent_id, status, error_message,               started_at, completed_at, tokens_used, cost_usd        FROM agent_runs        WHERE id = $1 AND tenant_id = $2...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/analytics.service.ts:13
+   Message: column me.status does not exist
+   Query:   SELECT m.channel, me.status, COUNT(*)::bigint AS count        FROM   message_events me        JOIN   messages m ON m.id = me.message_id        WHERE  m.tenant_id  = $1          AND  m.project_id = $2 ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/analytics.service.ts:64
+   Message: column me.status does not exist
+   Query:   SELECT m.channel,               COUNT(*) FILTER (WHERE me.status IN ('SENT','DELIVERED'))::bigint AS sent,               COUNT(*) FILTER (WHERE me.status = 'DELIVERED')::bigint           AS delivered,...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/analytics.service.ts:116
+   Message: column me.status does not exist
+   Query:   SELECT m.channel,               COUNT(*) FILTER (WHERE me.status = 'SENT')::bigint         AS total_sent,               COUNT(*) FILTER (WHERE me.status = 'UNSUBSCRIBED')::bigint AS unsubscribes,     ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/analytics.service.ts:145
+   Message: column "cost_usd" does not exist
+   Query:   SELECT project_id, metric, unit,               SUM(quantity)::bigint              AS total,               SUM(cost_usd)::numeric(14,6)::text AS cost_usd        FROM   usage_records        WHERE  tenan...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/analytics.service.ts:170
+   Message: column me.error_code does not exist
+   Query:   SELECT me.error_code, me.provider, COUNT(*)::bigint AS count        FROM   message_events me        JOIN   messages m ON m.id = me.message_id        WHERE  m.tenant_id  = $1          AND  m.project_id...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/analytics.service.ts:195
+   Message: column "period_start" does not exist
+   Query:   SELECT date_trunc('day', period_start) AS day,               project_id,               SUM(cost_usd)::numeric(14,4)::text AS cost_usd        FROM   usage_records        WHERE  tenant_id = $1          ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/deliverability-advisor.controller.ts:54
+   Message: column "address" does not exist
+   Query:   SELECT id, kind, status, address, config_json FROM sender_identities          WHERE tenant_id = $1::uuid AND project_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/deliverability-advisor.controller.ts:69
+   Message: column "removed_at" does not exist
+   Query:   SELECT COUNT(*)::bigint AS n FROM suppression_entries          WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND removed_at IS NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/realtime-tiles.service.ts:114
+   Message: column "tenantId" does not exist
+   Query:   WITH proj_filter AS (SELECT $2::uuid AS pid)        SELECT 'messages.sent_1m' AS metric,               COUNT(*)::bigint AS value          FROM messages          WHERE "tenantId" = $1::uuid            ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/realtime-tiles.service.ts:179
+   Message: syntax error at or near "LISTEN"
+   Query:   LISTEN com0_tile_updates...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/analytics/realtime-tiles.service.ts:191
+   Message: column "tenantId" does not exist
+   Query:   SELECT "tenantId" AS tenant_id, "projectId" AS project_id,               'conversations.open'::text AS metric,               COUNT(*)::bigint AS value        FROM conversations WHERE state = 'OPEN'   ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/api-changelog/api-changelog.service.ts:119
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE api_versions SET   WHERE version = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/audit/audit.controller.ts:45
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM audit_events        WHERE           ORDER BY occurred_at DESC        LIMIT $ ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/audit/chain-verification.service.ts:110
+   Message: syntax error at or near "$"
+   Query:   SELECT id, "tenantId", "actorId", "actorKind", action, "resourceType",                   "resourceId", "metadataJson", "prevHash", "rowHash", "createdAt"            FROM audit_events            WHERE ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/audit/diff.service.ts:61
+   Message: operator does not exist: text = uuid
+   Query:   SELECT id, "actorId", "actorKind", action, "metadataJson",               "rowHash", "createdAt"        FROM audit_events        WHERE "tenantId" = $1::uuid          AND "resourceType" = $2          AN...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/audit/diff.service.ts:141
+   Message: operator does not exist: text = uuid
+   Query:   SELECT id, "metadataJson", "createdAt"        FROM audit_events        WHERE "tenantId" = $1::uuid          AND "resourceType" = $2          AND "resourceId" = $3::uuid        ORDER BY "createdAt" DES...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/auth/api-key.service.ts:47
+   Message: column "created_by" of relation "api_keys" does not exist
+   Query:   INSERT INTO api_keys          (tenant_id, project_id, name, key_prefix, key_hash, scopes, created_by)        VALUES ($1,$2,$3,$4,$5,$6::text[],$7)        RETURNING id, name, key_prefix...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/billing.controller.ts:229
+   Message: column "reason" of relation "billing_credits" does not exist
+   Query:   INSERT INTO billing_credits                (tenant_id, amount_micros_usd, reason, reference_id, issued_at, expires_at)              VALUES ($1::uuid, $2, $3, $4, now(), now() + interval '1 year')...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/billing.controller.ts:244
+   Message: column "reason" of relation "billing_credits" does not exist
+   Query:   INSERT INTO billing_credits                (tenant_id, amount_micros_usd, reason, reference_id, issued_at, expires_at)              VALUES ($1::uuid, $2, $3, $4, now(), now() + interval '90 days')...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/billing.controller.ts:281
+   Message: column "reason" of relation "billing_credits" does not exist
+   Query:   INSERT INTO billing_credits          (tenant_id, amount_micros_usd, reason, reference_id, issued_at, expires_at)        VALUES ($1::uuid, $2, $3, $4, now(), now() + interval '1 year')        RETURNING...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/billing.controller.ts:293
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT * FROM billing_credits WHERE tenant_id = $1::uuid ORDER BY issued_at DESC LIMIT 50...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/billing.controller.ts:303
+   Message: column "total_micros" does not exist
+   Query:   SELECT id, status, total_micros, provider, provider_payment_id        FROM invoices WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/billing.controller.ts:314
+   Message: column "amount_micros_usd" of relation "billing_refunds" does not exist
+   Query:   INSERT INTO billing_refunds          (invoice_id, tenant_id, amount_micros_usd, reason, status, requested_at)        VALUES ($1::uuid, $2::uuid, $3, $4, 'PENDING', now())        RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/billing.controller.ts:329
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT r.*, i.number AS invoice_number        FROM billing_refunds r        JOIN invoices i ON i.id = r.invoice_id        WHERE r.tenant_id = $1::uuid ORDER BY r.requested_at DESC LIMIT 50...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/invoice-pdf.service.ts:90
+   Message: invalid input value for enum "InvoiceStatus": "open"
+   Query:   SELECT id FROM invoices        WHERE status IN ('open','paid')          AND pdf_url IS NULL          AND created_at < now() - interval '1 minute'        ORDER BY created_at ASC        LIMIT $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/invoice-pdf.service.ts:116
+   Message: column l.line_no does not exist
+   Query:   SELECT i.*, COALESCE(          (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.line_no)           FROM   invoice_lines l WHERE l.invoice_id = i.id), '[]'::jsonb        ) AS lines        FROM invoices i      ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/usage.service.ts:57
+   Message: column "provider" of relation "usage_records" does not exist
+   Query:   INSERT INTO usage_records          (tenant_id, project_id, subscription_id, metric, quantity, unit,           charged_micros_usd, provider, message_id, idempotency_key)        VALUES ($1,$2,$3,$4,$5,$...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/billing/usage.service.ts:117
+   Message: syntax error at or near "ON"
+   Query:   INSERT INTO usage_records          (tenant_id, project_id, subscription_id, metric, quantity, unit,           charged_micros_usd, provider, message_id, idempotency_key)        VALUES          ON CONFL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/bounce-handler/bounce-handler.service.ts:51
+   Message: column "message_id" of relation "email_bounce_events" does not exist
+   Query:   INSERT INTO email_bounce_events          (project_id, tenant_id, message_id, provider, provider_event_id, event_type,           bounce_type, bounce_subtype, recipient, diagnostic_code, feedback_type, ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/bounce-handler/bounce-handler.service.ts:199
+   Message: column "event_type" does not exist
+   Query:   SELECT id, event_type, bounce_type, bounce_subtype, recipient,               diagnostic_code, provider, processed_at          FROM email_bounce_events         WHERE project_id = $1         ORDER BY pr...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/bounce-handler/bounce-handler.service.ts:223
+   Message: column "contactId" does not exist
+   Query:   SELECT "contactId" FROM messages WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/bounce-handler/bounce-handler.service.ts:280
+   Message: column "contactId" does not exist
+   Query:   SELECT "contactId", channel FROM messages WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/bulk/bulk.service.ts:174
+   Message: syntax error at end of input
+   Query:   INSERT INTO bulk_job_rows (job_id, row_seq, recipient, variables_json, status, scheduled_for) VALUES  ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:145
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE campaigns SET   WHERE id = $1 AND tenant_id = $2 RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:186
+   Message: syntax error at or near "ON"
+   Query:   INSERT INTO campaign_messages (campaign_id, contact_id, channel)          VALUES            ON CONFLICT DO NOTHING...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:224
+   Message: column cm.campaign_id does not exist
+   Query:   SELECT cm.contact_id,               cm.channel,               c.project_id,               c.template_id,               ct.email,               ct.phone_e164,               ct.whatsapp_e164          FR...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:249
+   Message: column "campaign_id" does not exist
+   Query:   UPDATE campaign_messages               SET status = 'FAILED', sent_at = now()             WHERE campaign_id = $1::uuid AND contact_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:268
+   Message: column "campaign_id" does not exist
+   Query:   UPDATE campaign_messages               SET status = 'SENDING', message_id = $3::uuid, sent_at = now()             WHERE campaign_id = $1::uuid AND contact_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:277
+   Message: column "campaign_id" does not exist
+   Query:   UPDATE campaign_messages               SET status = 'FAILED', sent_at = now()             WHERE campaign_id = $1::uuid AND contact_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:295
+   Message: syntax error at or near "="
+   Query:   UPDATE campaigns SET   =   + 1, updated_at = now() WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:300
+   Message: column "campaign_id" does not exist
+   Query:   UPDATE campaign_messages        SET status = $1, message_id = COALESCE($2::uuid, message_id), sent_at = CASE WHEN $1 = 'SENT' THEN now() ELSE sent_at END        WHERE campaign_id = $3 AND contact_id =...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:310
+   Message: column cm.campaign_id does not exist
+   Query:   SELECT cm.* FROM campaign_messages cm        JOIN campaigns c ON c.id = cm.campaign_id        WHERE cm.campaign_id = $1 AND c.tenant_id = $2          ORDER BY cm.queued_at DESC LIMIT $3...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/campaigns/campaigns.service.ts:322
+   Message: syntax error at or near "="
+   Query:   UPDATE campaigns SET   =   + $1, updated_at = now() WHERE id = $2...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/carrier-outages/carrier-outages.service.ts:180
+   Message: syntax error at or near ")"
+   Query:   SELECT * FROM carrier_outages         WHERE status <> 'RESOLVED'           AND ( )           AND (affected_channels = '{}' OR   = ANY(affected_channels))                     ORDER BY           CASE se...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/carrier-outages/carrier-outages.service.ts:296
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE carrier_outages SET   WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:74
+   Message: column "channel" of relation "channel_quota_allocations" does not exist
+   Query:   INSERT INTO channel_quota_allocations          (tenant_id, project_id, channel, period_capacity, period_kind,           period_start, period_end, overage_policy, created_by)        VALUES ($1::uuid, $...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:110
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT * FROM channel_quota_allocations        WHERE tenant_id = $1::uuid          ORDER BY channel, project_id NULLS FIRST...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:124
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT * FROM channel_quota_allocations        WHERE tenant_id = $1::uuid AND channel = $2          AND COALESCE(project_id, '00000000-0000-0000-0000-000000000000'::uuid)              = COALESCE($3::u...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:161
+   Message: column "period_capacity" does not exist
+   Query:   SELECT id, period_capacity, consumed, overage_policy        FROM channel_quota_allocations        WHERE tenant_id = $1::uuid AND channel = $2           ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:199
+   Message: column "consumed" does not exist
+   Query:   UPDATE channel_quota_allocations        SET consumed = consumed + $2,            exhausted_at = CASE WHEN consumed + $2 >= period_capacity AND exhausted_at IS NULL THEN now() ELSE exhausted_at END,   ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:234
+   Message: column "consumed" does not exist
+   Query:   UPDATE channel_quota_allocations        SET consumed = GREATEST(0, consumed - $2),            exhausted_at = CASE WHEN consumed - $2 < period_capacity THEN NULL ELSE exhausted_at END,            updat...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:251
+   Message: column "period_kind" does not exist
+   Query:   SELECT id, period_kind FROM channel_quota_allocations        WHERE period_kind <> 'ROLLING_30D' AND period_end <= now()        LIMIT 500        FOR UPDATE SKIP LOCKED...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:260
+   Message: column "consumed" of relation "channel_quota_allocations" does not exist
+   Query:   UPDATE channel_quota_allocations          SET consumed = 0,              exhausted_at = NULL,              period_start = $2,              period_end = $3,              updated_at = now()          WHE...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channel-quota/channel-quota.service.ts:292
+   Message: column "channel" does not exist
+   Query:   SELECT channel,               SUM(period_capacity)::bigint AS capacity,               SUM(consumed)::bigint        AS consumed        FROM channel_quota_allocations        WHERE tenant_id = $1::uuid  ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channels/channel.service.ts:161
+   Message: syntax error at or near "window"
+   Query:   INSERT INTO channel_send_limits (channel_id, window, max_count)        VALUES ($1, $2, $3)        ON CONFLICT (channel_id, window) DO UPDATE SET max_count = EXCLUDED.max_count        RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channels/channel.service.ts:173
+   Message: syntax error at or near "window"
+   Query:   SELECT * FROM channel_send_limits WHERE channel_id = $1 ORDER BY window...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channels/provider.service.ts:88
+   Message: there is no unique or exclusion constraint matching the ON CONFLICT specification
+   Query:   INSERT INTO channels          (tenant_id, project_id, kind, provider, credentials_id,           is_enabled, weight, config_json)        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)        ON CONFLICT (proj...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channels/sender-identity.service.ts:57
+   Message: column "address" of relation "sender_identities" does not exist
+   Query:   INSERT INTO sender_identities          (tenant_id, project_id, kind, display_name, address,           provider, country_code, capabilities, status, config_json)        VALUES ($1,$2,$3,$4,$5,$6,$7,$8:...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channels/sender-identity.service.ts:117
+   Message: column "provider" does not exist
+   Query:   UPDATE sender_identities        SET display_name  = COALESCE($4, display_name),            capabilities  = COALESCE($5::text[], capabilities),            provider      = COALESCE($6, provider),       ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channels/sender-identity.service.ts:142
+   Message: column "verified_at" of relation "sender_identities" does not exist
+   Query:   UPDATE sender_identities        SET status = 'ACTIVE', verified_at = now(), updated_at = now()        WHERE id = $1 AND tenant_id = $2 AND project_id = $3        RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/channels/sender-identity.service.ts:155
+   Message: invalid input value for enum "SenderStatus": "RETIRED"
+   Query:   UPDATE sender_identities        SET status = 'RETIRED', retired_at = now(), updated_at = now()        WHERE id = $1 AND tenant_id = $2 AND project_id = $3...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/common/hipaa.service.ts:26
+   Message: column "hipaa_enabled" does not exist
+   Query:   SELECT COALESCE(hipaa_enabled, FALSE) AS hipaa_enabled        FROM tenants WHERE id = $1::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/common/hipaa.service.ts:66
+   Message: syntax error at or near "SCHEMA"
+   Query:   CREATE SCHEMA IF NOT EXISTS " "...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/common/hipaa.service.ts:73
+   Message: syntax error at or near "("
+   Query:   CREATE TABLE IF NOT EXISTS " ".  (LIKE public.  INCLUDING ALL)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/compliance/compliance.service.ts:160
+   Message: column "hipaa_enabled" does not exist
+   Query:   SELECT id, name, region, data_residency, hipaa_enabled, pci_scope, metadata_json        FROM tenants WHERE id = $1::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/compliance/compliance.service.ts:238
+   Message: column "hipaa_enabled" of relation "tenants" does not exist
+   Query:   UPDATE tenants SET hipaa_enabled = $2, pci_scope = $3, updated_at = now() WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/compliance/compliance.service.ts:268
+   Message: column "dek_kid" does not exist
+   Query:   SELECT dek_kid AS kid FROM tenants WHERE id = $1::uuid AND dek_cipher IS NOT NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/compliance-attestation/attestation.service.ts:103
+   Message: column "hipaa_enabled" does not exist
+   Query:   SELECT hipaa_enabled FROM tenants WHERE id = $1::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/compliance-attestation/attestation.service.ts:125
+   Message: column "hipaa_enabled" does not exist
+   Query:   SELECT id, slug, name, region, hipaa_enabled, pci_scope        FROM tenants WHERE id = $1::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/consent/consent.service.ts:88
+   Message: column "contact_id" of relation "consent_records" does not exist
+   Query:   INSERT INTO consent_records          (project_id, contact_id, definition_id, action, consent_given, channel,           ip_address_enc, user_agent, capture_url, form_id, proof_hash, occurred_at, expire...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/consent/consent.service.ts:115
+   Message: column r.definition_id does not exist
+   Query:   SELECT r.id, r.action, r.consent_given, r.channel, r.capture_url,               r.occurred_at, r.expires_at, d.name AS definition_name          FROM consent_records r          JOIN consent_definitions...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/consent/consent.service.ts:156
+   Message: operator does not exist: uuid = character varying
+   Query:   SELECT r.project_id, r.contact_id, r.definition_id          FROM consent_records r          JOIN consent_state cs            ON cs.project_id = r.project_id           AND cs.contact_id = r.contact_id ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/consent-timeline/consent-timeline.service.ts:117
+   Message: column " " of relation "contacts" does not exist
+   Query:   UPDATE contacts SET " " = $1, "updatedAt" = now() WHERE id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-tags/contact-tags.service.ts:230
+   Message: column "tenantId" does not exist
+   Query:   INSERT INTO contact_tag_assignments         (contact_id, tag_id, applied_by_kind, applied_by_id)        SELECT id, $1::uuid, $2, $3::uuid        FROM contacts        WHERE id = ANY($4::uuid[]) AND "te...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-timeline/contact-timeline.service.ts:17
+   Message: column "contact_id" of relation "contact_timeline_events" does not exist
+   Query:   INSERT INTO contact_timeline_events          (project_id, contact_id, event_type, channel, message_id,           conversation_id, actor_type, actor_id, summary, metadata_json, occurred_at)        VALU...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-timeline/contact-timeline.service.ts:51
+   Message: syntax error at end of input
+   Query:   INSERT INTO contact_timeline_events          (project_id, contact_id, event_type, channel, message_id, conversation_id,           actor_type, actor_id, summary, metadata_json, occurred_at)        VALU...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-timeline/contact-timeline.service.ts:67
+   Message: column p.event_id does not exist
+   Query:   SELECT e.id, e.event_type, e.channel, e.message_id, e.conversation_id,               e.actor_type, e.actor_id, e.summary, e.metadata_json,               e.occurred_at,               p.note AS pin_note...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-timeline/contact-timeline.service.ts:93
+   Message: column "event_type" does not exist
+   Query:   SELECT DISTINCT event_type, COUNT(*)::int AS count          FROM contact_timeline_events         WHERE project_id = $1 AND contact_id = $2         GROUP BY event_type ORDER BY count DESC...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-timeline/contact-timeline.service.ts:105
+   Message: column e.contact_id does not exist
+   Query:   SELECT e.id, e.contact_id, e.event_type, e.channel,               e.summary, e.actor_type, e.occurred_at          FROM contact_timeline_events e         WHERE e.project_id = $1           AND ($2::text...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-timeline/contact-timeline.service.ts:125
+   Message: column "event_id" of relation "contact_timeline_pins" does not exist
+   Query:   INSERT INTO contact_timeline_pins (event_id, pinned_by, note)        VALUES ($1,$2,$3)        ON CONFLICT (event_id, pinned_by) DO UPDATE SET note = EXCLUDED.note        RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-timeline/contact-timeline.service.ts:136
+   Message: column "event_id" does not exist
+   Query:   DELETE FROM contact_timeline_pins WHERE event_id = $1 AND pinned_by = $2...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contact-timeline/contact-timeline.service.ts:143
+   Message: column p.event_id does not exist
+   Query:   SELECT e.id, e.event_type, e.channel, e.summary, e.occurred_at,               p.note, p.pinned_by, p.pinned_at          FROM contact_timeline_pins p          JOIN contact_timeline_events e ON e.id = p...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/contacts/contact.service.ts:301
+   Message: column "channel" of relation "project_suppressions" does not exist
+   Query:   INSERT INTO project_suppressions (project_id, channel, identifier, reason)        VALUES ($1, $2, $3, $4)        ON CONFLICT (project_id, channel, identifier) DO UPDATE SET reason = EXCLUDED.reason...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversation-sla/conversation-sla.service.ts:216
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT b.*, p.name AS policy_name, p.priority        FROM conversation_sla_breaches b        JOIN conversation_sla_policies p ON p.id = b.policy_id        WHERE          ORDER BY b.breached_at DESC LI...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/auto-tagger.service.ts:58
+   Message: column "channel" does not exist
+   Query:   SELECT id, channel, metadata_json FROM conversations        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/auto-tagger.service.ts:88
+   Message: column m.body_preview does not exist
+   Query:   SELECT m.body_preview, m.metadata_json, m.subject, m.created_at        FROM conversation_messages cm        JOIN messages m ON m.id = cm.message_id        WHERE cm.conversation_id = $1::uuid AND m.dir...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/export.service.ts:73
+   Message: column c.channel does not exist
+   Query:   SELECT c.id, c.channel, c.status, c.resolved_at, c.created_at, c.metadata_json,               ct.email AS contact_email, ct.phone_e164 AS contact_phone,               ct.first_name AS contact_first, c...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/export.service.ts:87
+   Message: column m.body_preview does not exist
+   Query:   SELECT m.id, m.direction, m.channel, m.status,               m.from_identifier, m.to_identifier, m.subject,               m.body_preview, m.metadata_json, m.created_at        FROM conversation_message...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/export.service.ts:100
+   Message: column "author_id" does not exist
+   Query:   SELECT id, author_id, body, created_at, edited_at, mention_user_ids            FROM conversation_notes            WHERE conversation_id = $1::uuid AND deleted_at IS NULL            ORDER BY created_at...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/merge-split.service.ts:56
+   Message: column "channel" does not exist
+   Query:   SELECT id, contact_id, channel, status, metadata_json FROM conversations          WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/merge-split.service.ts:61
+   Message: column "channel" does not exist
+   Query:   SELECT id, contact_id, channel, status, metadata_json FROM conversations          WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/merge-split.service.ts:107
+   Message: column "status" of relation "conversations" does not exist
+   Query:   UPDATE conversations          SET status = 'ARCHIVED',              metadata_json = jsonb_set(COALESCE(metadata_json, '{}'::jsonb),                                        '{merge}', $1::jsonb, true), ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/merge-split.service.ts:160
+   Message: column "channel" does not exist
+   Query:   SELECT id, contact_id, channel, status, metadata_json FROM conversations        WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/merge-split.service.ts:192
+   Message: column "channel" of relation "conversations" does not exist
+   Query:   INSERT INTO conversations            (id, tenant_id, project_id, contact_id, channel, status, metadata_json)          VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, 'OPEN', $6::jsonb)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/notes.service.ts:48
+   Message: column n.author_id does not exist
+   Query:   SELECT n.id, n.conversation_id, n.author_id,               u.email AS author_email,               u."firstName" AS author_first_name,               u."lastName" AS author_last_name,               n.bo...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/notes.service.ts:89
+   Message: column "tenant_id" of relation "conversation_notes" does not exist
+   Query:   INSERT INTO conversation_notes         (id, tenant_id, project_id, conversation_id, author_id, body, mention_user_ids)        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, $7::uuid[])...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/notes.service.ts:118
+   Message: column "tenant_id" does not exist
+   Query:   UPDATE conversation_notes        SET body = $1, mention_user_ids = $2::uuid[], edited_at = now()        WHERE id = $3::uuid AND tenant_id = $4::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/notes.service.ts:136
+   Message: column "tenant_id" does not exist
+   Query:   UPDATE conversation_notes        SET pinned = $1        WHERE id = $2::uuid AND tenant_id = $3::uuid AND project_id = $4::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/notes.service.ts:159
+   Message: column "deleted_at" of relation "conversation_notes" does not exist
+   Query:   UPDATE conversation_notes SET deleted_at = now() WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/notes.service.ts:178
+   Message: column "author_id" does not exist
+   Query:   SELECT id, conversation_id, author_id, body, mention_user_ids, pinned, edited_at, created_at        FROM conversation_notes        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uui...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/notes.service.ts:213
+   Message: column tm.userId does not exist
+   Query:   SELECT u.id        FROM users u        JOIN tenant_members tm ON tm."userId" = u.id        WHERE tm."tenantId" = $1::uuid          AND (LOWER(u.handle) = ANY($2::text[]) OR LOWER(u.email) = ANY($2::te...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/reassignments.service.ts:84
+   Message: column "assignedUserId" does not exist
+   Query:   SELECT id, "assignedUserId" AS assigned_user_id,               "assignedAgentId" AS assigned_agent_id,               assignment        FROM conversations        WHERE id = $1::uuid AND "tenantId" = $2...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/reassignments.service.ts:135
+   Message: column "assignedUserId" of relation "conversations" does not exist
+   Query:   UPDATE conversations          SET "assignedUserId" = $1::uuid,              "assignedAgentId" = $2::uuid,              assignment = $3,              "updatedAt" = now()          WHERE id = $4::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/reassignments.service.ts:161
+   Message: column "contactId" does not exist
+   Query:   SELECT "contactId" FROM conversations WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/search.service.ts:205
+   Message: column m.conversationId does not exist
+   Query:   WITH matches AS (          SELECT m.id AS message_id, m."conversationId", m.channel, m."createdAt",                 COALESCE(m."payloadJson" ->> 'text', m."payloadJson" ->> 'body', m.subject) AS body_...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/suggested-replies.service.ts:57
+   Message: column "channel" does not exist
+   Query:   SELECT id, channel, contact_id FROM conversations        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/suggested-replies.service.ts:64
+   Message: column m.body_preview does not exist
+   Query:   SELECT m.id, m.direction, m.channel, m.subject, m.body_preview, m.metadata_json, m.created_at        FROM conversation_messages cm        JOIN messages m ON m.id = cm.message_id        WHERE cm.conver...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversations/summary.service.ts:100
+   Message: column m.body_preview does not exist
+   Query:   SELECT m.direction, m.channel, m.to_identifier, m.from_identifier,               m.subject, m.body_preview, m.metadata_json, m.created_at        FROM conversation_messages cm        JOIN messages m ON...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/conversion-funnels/conversion-funnels.service.ts:333
+   Message: relation "analytics_events" does not exist
+   Query:   SELECT COUNT(DISTINCT recipient_id)::bigint AS count          FROM analytics_events          WHERE tenant_id = $1::uuid            AND project_id = $2::uuid            AND occurred_at >= $3::timestamp...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/cost-anomaly/anomaly.service.ts:61
+   Message: column "projectId" does not exist
+   Query:   WITH hourly AS (          SELECT "projectId" AS project_id, channel,                 date_trunc('hour', "createdAt") AS hour,                 SUM(COALESCE("costMicrosUsd", 0))::bigint AS micros       ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/cost-log/cost-log.service.ts:68
+   Message: column "provider" does not exist
+   Query:   SELECT id, channel, provider, to_identifier, cost_micros_usd, created_at, metadata_json        FROM messages        WHERE id = $1 AND tenant_id = $2 AND project_id = $3        LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/csat-feedback/csat-feedback.service.ts:149
+   Message: column "day" does not exist
+   Query:   SELECT day,               SUM(csat_responses)::int AS csat_responses,               AVG(csat_score_avg)::numeric(4,2) AS csat_score_avg,               SUM(nps_responses)::int AS nps_responses,        ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/csat-feedback/csat-feedback.service.ts:181
+   Message: column "agent_id" does not exist
+   Query:   SELECT agent_id,               AVG(csat_score_avg)::numeric(4,2) AS csat_score_avg,               SUM(csat_responses)::bigint       AS csat_responses,               AVG(nps_score)::numeric(5,2)      A...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/csat-feedback/csat-feedback.service.ts:251
+   Message: column "agent_id" of relation "csat_daily" does not exist
+   Query:   INSERT INTO csat_daily            (tenant_id, project_id, agent_id, day, csat_responses, csat_score_avg)          VALUES ($1::uuid, $2::uuid, $3::uuid, CURRENT_DATE, 1, $4)          ON CONFLICT (tenan...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/csat-feedback/csat-feedback.service.ts:304
+   Message: column "agent_id" of relation "csat_daily" does not exist
+   Query:   INSERT INTO csat_daily          (tenant_id, project_id, agent_id, day, nps_responses, nps_score)        VALUES ($1::uuid, $2::uuid, $3::uuid, CURRENT_DATE, $4, $5)        ON CONFLICT (tenant_id, proje...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/deflection-metrics/deflection-metrics.service.ts:89
+   Message: column "agent_id" of relation "deflection_daily" does not exist
+   Query:   INSERT INTO deflection_daily          (tenant_id, project_id, agent_id, day,           auto_resolved, handed_off, abandoned, total_handled,           cost_cents, avg_handle_time_ms)        SELECT     ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/deflection-metrics/deflection-metrics.service.ts:151
+   Message: column "day" does not exist
+   Query:   SELECT day,               SUM(auto_resolved)::int AS auto_resolved,               SUM(handed_off)::int    AS handed_off,               SUM(abandoned)::int     AS abandoned,               SUM(total_han...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/deflection-metrics/deflection-metrics.service.ts:195
+   Message: column "agent_id" does not exist
+   Query:   SELECT agent_id,               SUM(auto_resolved)::int AS auto_resolved,               SUM(handed_off)::int    AS handed_off,               SUM(abandoned)::int     AS abandoned,               SUM(tota...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/deploy-hooks/deploy-hooks.service.ts:298
+   Message: column "enabled" of relation "channels" does not exist
+   Query:   UPDATE channels SET enabled = FALSE            WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/deploy-hooks/deploy-hooks.service.ts:309
+   Message: column "enabled" of relation "channels" does not exist
+   Query:   UPDATE channels SET enabled = TRUE            WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dlq/dlq.service.ts:85
+   Message: syntax error at or near "$"
+   Query:   SELECT id, tenant_id, project_id, channel, message_id, idempotency_key,               failure_reason, attempts, provider_error_code, provider_error_msg,               status, retried_at, retried_by, d...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dlq/dlq.service.ts:157
+   Message: column "channel" of relation "outbox_messages" does not exist
+   Query:   INSERT INTO outbox_messages         (id, tenant_id, project_id, channel, payload_json, source_type,          source_id, idempotency_key)        VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5::jsonb,'DLQ_RET...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dlq/dlq.service.ts:241
+   Message: there is no unique or exclusion constraint matching the ON CONFLICT specification
+   Query:   INSERT INTO dlq_messages            (tenant_id, project_id, channel, message_id, idempotency_key,             failure_reason, attempts, provider_error_code, provider_error_msg,             payload_jso...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dlr-reconciliation/dlr-reconciliation.service.ts:247
+   Message: column "status" does not exist
+   Query:   SELECT status FROM provider_health WHERE provider = $1 LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dnc-registry/dnc-registry.service.ts:125
+   Message: syntax error at or near "ON"
+   Query:   INSERT INTO dnc_entries_hashed (registry_id, hash_prefix, hash_full)          VALUES            ON CONFLICT (registry_id, hash_full) DO NOTHING...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dnc-registry/dnc-registry.service.ts:151
+   Message: syntax error at or near "ON"
+   Query:   INSERT INTO dnc_entries (registry_id, phone_number, metadata_json)          VALUES            ON CONFLICT (registry_id, phone_number) DO NOTHING...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:166
+   Message: syntax error at end of input
+   Query:   SELECT * FROM contacts WHERE  ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:170
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM messages WHERE   ORDER BY created_at DESC LIMIT 5000...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:174
+   Message: column "removed_at" does not exist
+   Query:   SELECT * FROM suppression_entries            WHERE tenant_id = $1 AND lower(identifier) = lower($2) AND removed_at IS NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:197
+   Message: syntax error at or near "RETURNING"
+   Query:   WITH updated AS (            UPDATE messages            SET payload_json    = '{"redacted":true}'::jsonb,                rendered_json   = '{"redacted":true}'::jsonb,                to_identifier   = ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:212
+   Message: syntax error at or near "RETURNING"
+   Query:   WITH deleted AS (            DELETE FROM contacts WHERE   RETURNING id          ) SELECT COUNT(*) AS count FROM deleted...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:237
+   Message: column "contact_id" does not exist
+   Query:   SELECT DISTINCT contact_id FROM consent_grants            WHERE tenant_id = $1::uuid              AND lower(identifier) = lower($2)              AND contact_id IS NOT NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:270
+   Message: syntax error at or near "WHERE"
+   Query:   WITH updated AS (            UPDATE contacts SET   WHERE   RETURNING id          ) SELECT COUNT(*) AS count FROM updated...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:280
+   Message: syntax error at or near "$"
+   Query:   WITH updated AS (            UPDATE contacts            SET unsubscribed = TRUE,                unsubscribed_at = COALESCE(unsubscribed_at, now()),                attributes = attributes || $ ::jsonb,...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:298
+   Message: column "source" of relation "suppression_entries" does not exist
+   Query:   INSERT INTO suppression_entries              (tenant_id, project_id, channel, identifier, reason, source)            VALUES ($1,$2,$3,$4,'COMPLIANCE','DSR')            ON CONFLICT (tenant_id, project_...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/dsr/dsr.service.ts:316
+   Message: syntax error at end of input
+   Query:   SELECT id FROM contacts WHERE  ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-domain-auth/email-domain-auth.service.ts:119
+   Message: column "domain_id" of relation "email_domain_check_log" does not exist
+   Query:   INSERT INTO email_domain_check_log            (domain_id, record_id, passed, actual_value) VALUES ($1,$2,$3,$4)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-heatmap/email-heatmap.service.ts:56
+   Message: column "template_id" does not exist
+   Query:   SELECT DISTINCT template_id        FROM email_tracking_events        WHERE created_at >= now() - INTERVAL '1 day'        LIMIT 200...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-heatmap/email-heatmap.service.ts:182
+   Message: column "template_id" does not exist
+   Query:   SELECT id, tenant_id, template_id, kind, link_url, dom_zone,                 recipient_hash, created_at          FROM email_tracking_events          WHERE template_id = $1::uuid                       ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-onboarding/dns-records.service.ts:75
+   Message: column "address" of relation "sender_identities" does not exist
+   Query:   INSERT INTO sender_identities          (tenant_id, project_id, kind, display_name, address, status, config_json)        VALUES ($1::uuid, $2::uuid, 'EMAIL_DOMAIN', $3, $3, 'PENDING', $4::jsonb)       ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-onboarding/dns-records.service.ts:101
+   Message: column "address" does not exist
+   Query:   SELECT id, kind, address, status, config_json        FROM sender_identities        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid          AND kind LIKE 'EMAIL%' LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-onboarding/dns-records.service.ts:187
+   Message: column "config_json" does not exist
+   Query:   SELECT config_json FROM sender_identities        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid          AND kind LIKE 'EMAIL%' LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-onboarding/dns-records.service.ts:195
+   Message: column "config_json" of relation "sender_identities" does not exist
+   Query:   UPDATE sender_identities SET config_json = $2::jsonb, updated_at = now() WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-sender-auth/email-sender-auth.service.ts:111
+   Message: column "spf_expected" of relation "email_sender_domains" does not exist
+   Query:   INSERT INTO email_sender_domains           (id, tenant_id, project_id, domain, spf_expected, dmarc_expected)          VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-sender-auth/email-sender-auth.service.ts:176
+   Message: column "spf_observed" does not exist
+   Query:   UPDATE email_sender_domains          SET spf_status = $1, dkim_status = $2, dmarc_status = $3,              spf_observed = COALESCE($4, spf_observed),              dmarc_observed = COALESCE($5, dmarc_...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-sender-auth/email-sender-auth.service.ts:192
+   Message: column "activated_at" does not exist
+   Query:   UPDATE email_dkim_keys            SET status = 'ACTIVE', activated_at = COALESCE(activated_at, now())          WHERE domain_id = $1::uuid AND status = 'PENDING'...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-sender-auth/email-sender-auth.service.ts:234
+   Message: column "retired_at" of relation "email_dkim_keys" does not exist
+   Query:   UPDATE email_dkim_keys SET status = 'RETIRED', retired_at = now()         WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-sender-auth/email-sender-auth.service.ts:305
+   Message: column "bit_length" of relation "email_dkim_keys" does not exist
+   Query:   INSERT INTO email_dkim_keys         (id, domain_id, selector, public_key, private_key_enc, bit_length)        VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-tracking/tracking.service.ts:157
+   Message: column "messageId" does not exist
+   Query:   SELECT id FROM message_events          WHERE "messageId" = $1::uuid AND kind = $2            AND "occurredAt" > now() - interval '60 seconds'          LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-tracking/tracking.service.ts:166
+   Message: column "messageId" of relation "message_events" does not exist
+   Query:   INSERT INTO message_events ("messageId", kind, source, "detailsJson")          VALUES ($1::uuid, $2, 'tracker', $3::jsonb)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-tracking/tracking.service.ts:175
+   Message: column "readAt" does not exist
+   Query:   UPDATE messages SET "readAt" = COALESCE("readAt", now()), status = 'READ'            WHERE id = $1::uuid AND status NOT IN ('FAILED','CANCELLED')...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/email-tracking/tracking.service.ts:199
+   Message: column "tenantId" does not exist
+   Query:   SELECT "tenantId", "projectId", "contactId" FROM messages WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/engagement-score/engagement-score.service.ts:94
+   Message: syntax error at or near ")"
+   Query:   INSERT INTO contact_engagement_scores          (tenant_id, contact_id, score, last_engagement_at, last_send_at,  )        VALUES ($1::uuid, $2::uuid,                GREATEST(0, LEAST(100, 50 + $3)),  ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/engagement-score/engagement-score.service.ts:158
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE contact_engagement_scores          SET bucket =            WHERE last_engagement_at IS NOT NULL            AND last_engagement_at < now() - INTERVAL '30 days'...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/engagement-score/engagement-score.service.ts:241
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE contact_engagement_scores        SET bucket =          WHERE tenant_id = $1::uuid AND contact_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/forecasting/forecasting.service.ts:64
+   Message: column "createdAt" does not exist
+   Query:   SELECT date_trunc('day', "createdAt")::date AS day,               channel,               COALESCE(SUM("costMicrosUsd"), 0)::bigint AS total        FROM messages        WHERE "tenantId" = $1::uuid     ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/geo-fence/geo-fence.service.ts:139
+   Message: syntax error at end of input
+   Query:   UPDATE geo_fences SET enabled = $2, updated_at = now()        WHERE id = $1::uuid AND  ...
+[Warning] Could not parse SQL argument dynamically at /home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/geo-fence/geo-fence.service.ts:166
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/graphql/message.resolver.ts:35
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM messages        WHERE           ORDER BY created_at DESC        LIMIT $ ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/holiday-calendar/holiday-calendar.service.ts:203
+   Message: column "tenantId" does not exist
+   Query:   SELECT "tenantId" AS tenant_id FROM projects WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/inbound-classifier/inbound-classifier.service.ts:189
+   Message: column "tenantId" does not exist
+   Query:   SELECT COUNT(*)::bigint AS count        FROM messages        WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid          AND direction = 'INBOUND'          AND "fromIdentifier" = $3          AND "...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/inbound-classifier/inbound-classifier.service.ts:219
+   Message: column "tenantId" does not exist
+   Query:   SELECT COUNT(*)::bigint AS count FROM suppression_entries          WHERE "tenantId" = $1::uuid AND identifier = $2 AND reason = 'COMPLAINT'...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/inbound-observer/inbound-observer.controller.ts:237
+   Message: column "metadataJson" does not exist
+   Query:   SELECT id, "metadataJson", "createdAt"        FROM messages        WHERE "conversationId" = $1::uuid          AND direction = 'OUTBOUND'          AND "createdAt" > now() - interval '24 hours'         ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/inbound-routing/inbound-routing.service.ts:129
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE inbound_routing_rules SET          WHERE id = $1 AND tenant_id = $2 RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/india-dlt/india-dlt.service.ts:148
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE india_dlt_entities SET   WHERE id = $1::uuid...
+[Warning] Could not parse SQL argument dynamically at /home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/india-dlt/india-dlt.service.ts:161
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/india-dlt/india-dlt.service.ts:228
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE india_dlt_headers SET   WHERE id = $1::uuid...
+[Warning] Could not parse SQL argument dynamically at /home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/india-dlt/india-dlt.service.ts:241
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/india-dlt/india-dlt.service.ts:308
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE india_dlt_templates SET   WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/india-dlt/india-dlt.service.ts:343
+   Message: syntax error at end of input
+   Query:   (SELECT id, 'entity' AS kind FROM india_dlt_entities           WHERE status IN ('PENDING','VERIFIED')             AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '30 minutes'))       ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/india-dlt/india-dlt.service.ts:361
+   Message: syntax error at or near "="
+   Query:   UPDATE   SET last_polled_at = now() WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:70
+   Message: column "deleted_at" does not exist
+   Query:   SELECT * FROM knowledge_bases        WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL        ORDER BY created_at DESC...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:80
+   Message: column "deleted_at" does not exist
+   Query:   SELECT * FROM knowledge_bases        WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND deleted_at IS NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:104
+   Message: column "deleted_at" does not exist
+   Query:   UPDATE knowledge_bases        SET status = $2,            chunk_count = COALESCE($3, chunk_count),            updated_at  = now()        WHERE id = $1 AND deleted_at IS NULL        RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:133
+   Message: column "deleted_at" does not exist
+   Query:   SELECT id FROM knowledge_bases        WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND deleted_at IS NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:161
+   Message: column "doc_count" does not exist
+   Query:   UPDATE knowledge_bases SET doc_count = doc_count + 1, updated_at = now()        WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:175
+   Message: column "error_message" does not exist
+   Query:   UPDATE knowledge_documents        SET ingest_status = $2,            chunk_count   = COALESCE($3, chunk_count),            error_message = COALESCE($4, error_message),            ingested_at   = CASE ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:193
+   Message: column "last_ingest_at" of relation "knowledge_bases" does not exist
+   Query:   UPDATE knowledge_bases          SET chunk_count   = chunk_count + $2,              last_ingest_at = now(),              updated_at    = now()          WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:243
+   Message: column "doc_count" does not exist
+   Query:   UPDATE knowledge_bases        SET doc_count = GREATEST(0, doc_count - 1), updated_at = now()        WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:253
+   Message: column "deleted_at" does not exist
+   Query:   UPDATE knowledge_bases        SET status = 'DELETING', deleted_at = now(), updated_at = now()        WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND deleted_at IS NULL        RETURNING id...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:270
+   Message: column "knowledge_base_id" of relation "knowledge_search_logs" does not exist
+   Query:   INSERT INTO knowledge_search_logs          (knowledge_base_id, query_text, top_k, result_count, latency_ms, caller_type)        VALUES ($1,$2,$3,$4,$5,$6)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/knowledge/knowledge.service.ts:284
+   Message: column ksl.knowledge_base_id does not exist
+   Query:   SELECT COUNT(*)::bigint AS total_queries,               AVG(result_count)::float AS avg_results,               AVG(latency_ms)::float   AS avg_latency_ms,               MAX(searched_at)         AS las...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/lineage/lineage.service.ts:73
+   Message: column "tenantId" does not exist
+   Query:   SELECT id, name, status FROM workflows        WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid          AND ("dslJson"::text ILIKE $3 OR "dslJson"::text ILIKE $4)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/lineage/lineage.service.ts:140
+   Message: column "tenantId" does not exist
+   Query:   SELECT id, name, status FROM workflows        WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid          AND "dslJson"::text ILIKE $3...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/lineage/lineage.service.ts:159
+   Message: column "action_json" does not exist
+   Query:   SELECT id, name, enabled FROM inbound_routing_rules        WHERE tenant_id = $1::uuid AND project_id = $2::uuid          AND (action_json::text ILIKE $3)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/lineage/lineage.service.ts:264
+   Message: column "tenantId" does not exist
+   Query:   SELECT id, name, status FROM workflows        WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid          AND "dslJson"::text ILIKE $3...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/link-policies/link-policies.service.ts:48
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT * FROM link_policies        WHERE tenant_id = $1::uuid AND project_id = $2::uuid        ORDER BY priority ASC, created_at ASC...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/link-policies/link-policies.service.ts:72
+   Message: column "verdict" of relation "link_policies" does not exist
+   Query:   INSERT INTO link_policies         (id, tenant_id, project_id, verdict, pattern, priority, reason)        VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/link-policies/link-policies.service.ts:88
+   Message: operator does not exist: character varying = uuid
+   Query:   DELETE FROM link_policies WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/link-policies/link-policies.service.ts:97
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT * FROM link_policies WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/logs/logs.controller.ts:147
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT e.id           AS event_id,               m.id            AS message_id,               e.occurred_at,               m.channel::text AS channel,               m.status::text  AS status,         ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/logs/logs.service.ts:60
+   Message: column "tenant_id" of relation "message_events" does not exist
+   Query:   INSERT INTO message_events          (message_id, tenant_id, project_id, kind, source, provider_event_id, details_json)        VALUES ($1,$2,$3,$4,$5,$6,$7)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/logs/logs.service.ts:101
+   Message: syntax error at end of input
+   Query:   INSERT INTO message_events          (message_id, tenant_id, project_id, kind, source, provider_event_id, details_json)        VALUES  ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/logs/logs.service.ts:125
+   Message: column "body_preview" of relation "messages" does not exist
+   Query:   INSERT INTO messages          (tenant_id, project_id, channel, direction,           to_identifier, from_identifier, subject, body_preview,           provider, template_id, campaign_id, contact_id,    ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/logs/logs.service.ts:191
+   Message: column "tenant_id" does not exist
+   Query:   SELECT * FROM message_events        WHERE tenant_id = $1 AND project_id = $2 AND message_id = $3        ORDER BY occurred_at ASC...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/logs/logs.service.ts:207
+   Message: column e.tenant_id does not exist
+   Query:   SELECT m.channel::text AS channel,               e.kind::text    AS kind,               COUNT(*)::bigint AS cnt        FROM   message_events e        JOIN   messages m ON m.id = e.message_id        WH...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/logs/logs.service.ts:269
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT e.*        FROM   message_events e        JOIN   messages m ON m.id = e.message_id        WHERE           ORDER  BY e.occurred_at DESC        LIMIT  $ ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/message-retry/message-retry.service.ts:149
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM message_dlq_entries        WHERE          ORDER BY entered_dlq_at DESC LIMIT $ ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/message-retry/message-retry.service.ts:170
+   Message: syntax error at or near "NULL"
+   Query:   INSERT INTO message_dlq_entries          (tenant_id, project_id, message_id, channel, provider,           last_error_code, last_error_msg, canonical_code, attempts,           payload_snapshot, expires...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/notification-cascade/notification-cascade.service.ts:168
+   Message: column "rule_set_id" of relation "cascade_executions" does not exist
+   Query:   INSERT INTO cascade_executions          (project_id, rule_set_id, contact_id, trigger_event, payload_json)        VALUES ($1,$2,$3,$4,$5::jsonb) RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/notification-cascade/notification-cascade.service.ts:179
+   Message: column "status" does not exist
+   Query:   UPDATE cascade_executions           SET status = CASE WHEN $2 IS NOT NULL THEN 'ABORTED' ELSE 'COMPLETED' END,               stopped_reason = $2, completed_at = now()         WHERE id = $1 RETURNING i...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/notification-cascade/notification-cascade.service.ts:194
+   Message: column "execution_id" of relation "cascade_step_executions" does not exist
+   Query:   INSERT INTO cascade_step_executions          (execution_id, step_id, channel, message_id, status, skip_reason,           sent_at)        VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $5 = 'SENT' THEN now() ELS...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/notification-cascade/notification-cascade.service.ts:203
+   Message: column "steps_sent" does not exist
+   Query:   UPDATE cascade_executions SET steps_sent = steps_sent + 1 WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/notification-cascade/notification-cascade.service.ts:211
+   Message: column "status" does not exist
+   Query:   SELECT status, COUNT(*) AS executions, AVG(steps_sent)::numeric(5,2) AS avg_steps          FROM cascade_executions         WHERE project_id = $1 AND started_at BETWEEN $2 AND $3         GROUP BY statu...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/number-masking/number-masking.service.ts:132
+   Message: invalid input syntax for type interval: "  hours"
+   Query:   UPDATE proxy_pool_numbers          SET status = 'AVAILABLE', updated_at = now()        WHERE status = 'COOLDOWN'          AND last_released_at < now() - INTERVAL '  hours'...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/number-masking/number-masking.service.ts:209
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM proxy_sessions_v2 WHERE           ORDER BY created_at DESC LIMIT 500...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/number-masking/number-masking.service.ts:339
+   Message: syntax error at or near "::"
+   Query:   SELECT p.* FROM proxy_pool_numbers p         WHERE p.status = 'AVAILABLE'           AND p.capabilities @>  ::text[]                       AND NOT EXISTS (             SELECT 1 FROM proxy_sessions_v2 s...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/number-porting/number-porting.service.ts:104
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM number_port_requests WHERE           ORDER BY created_at DESC LIMIT 500...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/number-porting/number-porting.service.ts:245
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE number_port_requests SET   WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/numbers/numbers.service.ts:194
+   Message: column "address" does not exist
+   Query:   SELECT id, address, country_code, display_name, status, capabilities, config_json        FROM sender_identities        WHERE tenant_id = $1 AND project_id = $2 AND kind LIKE 'SMS_%'        ORDER BY cr...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/numbers/numbers.service.ts:230
+   Message: column "address" does not exist
+   Query:   SELECT id, address, country_code, display_name, status, capabilities, config_json        FROM sender_identities        WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND kind LIKE 'SMS_%'...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/numbers/numbers.service.ts:246
+   Message: column "address" does not exist
+   Query:   UPDATE sender_identities        SET config_json = $2::jsonb, updated_at = now()        WHERE id = $1        RETURNING id, address, country_code, display_name, status, capabilities, config_json...
+[Warning] Could not parse SQL argument dynamically at /home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/onboarding/onboarding.service.ts:54
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/preferences/preferences.controller.ts:70
+   Message: column "unsubscribed" does not exist
+   Query:   SELECT id, email, phone_e164, unsubscribed, attributes FROM contacts          WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/preferences/preferences.controller.ts:120
+   Message: column "attributes" does not exist
+   Query:   SELECT email, phone_e164, attributes FROM contacts        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/preferences/preferences.controller.ts:143
+   Message: column "unsubscribed_at" does not exist
+   Query:   UPDATE contacts SET attributes = $2::jsonb,          unsubscribed = $3,          unsubscribed_at = CASE WHEN $3 THEN COALESCE(unsubscribed_at, now()) ELSE NULL END,          updated_at = now()        ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/preferences/preferences.controller.ts:164
+   Message: column "removed_at" does not exist
+   Query:   INSERT INTO suppression_entries            (tenant_id, project_id, channel, identifier, reason, metadata_json)          VALUES ($1::uuid, $2::uuid, $3, $4, 'OPT_OUT', $5::jsonb)          ON CONFLICT (...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/presence/presence.service.ts:58
+   Message: column "actor_id" of relation "presence_state" does not exist
+   Query:   INSERT INTO presence_state          (tenant_id, actor_id, actor_kind, status, scope_conversation_id,           metadata, last_heartbeat_at, expires_at)        VALUES ($1::uuid, $2::uuid, $3, $4, $5::u...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/presence/presence.service.ts:108
+   Message: operator does not exist: character varying = uuid
+   Query:   UPDATE presence_state        SET status = 'OFFLINE',            expires_at = now()        WHERE tenant_id = $1::uuid          AND actor_id = $2::uuid          AND COALESCE(scope_conversation_id, '0000...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/presence/presence.service.ts:129
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT * FROM presence_state        WHERE tenant_id = $1::uuid          AND actor_id = $2::uuid          AND COALESCE(scope_conversation_id, '00000000-0000-0000-0000-000000000000'::uuid) =            ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/presence/presence.service.ts:153
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT * FROM presence_state        WHERE tenant_id = $1::uuid          AND actor_id = ANY($2::uuid[])          AND scope_conversation_id IS NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/presence/presence.service.ts:173
+   Message: operator does not exist: character varying = uuid
+   Query:   SELECT * FROM presence_state        WHERE tenant_id = $1::uuid          AND scope_conversation_id = $2::uuid          AND status = 'TYPING'          AND expires_at > now()...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/presence/presence.service.ts:187
+   Message: column "actor_kind" does not exist
+   Query:   SELECT actor_kind, COUNT(DISTINCT actor_id)::bigint AS count        FROM presence_state        WHERE tenant_id = $1::uuid          AND status IN ('ONLINE','TYPING')          AND expires_at > now()    ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/presence/presence.service.ts:204
+   Message: column "expires_at" does not exist
+   Query:   UPDATE presence_state        SET status = 'OFFLINE'        WHERE expires_at <= now() AND status <> 'OFFLINE'...
+[Warning] Could not parse SQL argument dynamically at /home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/pricing-simulator/pricing-simulator.service.ts:195
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/pricing-simulator/pricing-simulator.service.ts:256
+   Message: column "unit_price_cents" does not exist
+   Query:   SELECT id, unit_price_cents FROM sms_rate_cards            WHERE country_code = $1 ORDER BY effective_at DESC LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/pricing-simulator/pricing-simulator.service.ts:280
+   Message: column "monthly_fee_cents" does not exist
+   Query:   SELECT monthly_fee_cents FROM plans WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/pricing-simulator/pricing-simulator.service.ts:294
+   Message: column "rate" does not exist
+   Query:   SELECT rate FROM fx_rates WHERE quote_currency = $1 ORDER BY recorded_at DESC LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/project/project.service.ts:89
+   Message: column "budget_usd" does not exist
+   Query:   UPDATE projects        SET name           = COALESCE($3, name),            description    = COALESCE($4, description),            budget_usd     = COALESCE($5::numeric, budget_usd),            rate_li...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/provider-credentials/provider-credentials.service.ts:345
+   Message: column "dek_kid" does not exist
+   Query:   SELECT dek_kid FROM tenants WHERE id = $1::uuid AND dek_cipher IS NOT NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/provider-failover/provider-failover.service.ts:197
+   Message: column "channel" of relation "provider_switch_events" does not exist
+   Query:   INSERT INTO provider_switch_events          (project_id, channel, from_provider, to_provider, reason)        VALUES (NULL, $1, $2, $2, $3)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/provider-failover/provider-failover.service.ts:230
+   Message: column "channel" of relation "provider_switch_events" does not exist
+   Query:   INSERT INTO provider_switch_events          (project_id, channel, message_id, from_provider, to_provider, reason, slot_order)        VALUES ($1,$2,$3,$4,$5,$6,$7)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/provider-failover/provider-failover.service.ts:240
+   Message: column "channel" does not exist
+   Query:   SELECT channel, to_provider, reason, COUNT(*)::int AS switches          FROM provider_switch_events         WHERE project_id = $1 AND created_at BETWEEN $2 AND $3         GROUP BY channel, to_provider...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/proxy/proxy.service.ts:155
+   Message: column "kind" does not exist
+   Query:   SELECT id, direction, kind, bytes, occurred_at        FROM proxy_session_events WHERE session_id = $1::uuid        ORDER BY occurred_at DESC LIMIT $2...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/proxy/proxy.service.ts:213
+   Message: column "kind" of relation "proxy_session_events" does not exist
+   Query:   INSERT INTO proxy_session_events (session_id, direction, kind, bytes)        VALUES ($1::uuid, $2, $3, $4)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/proxy/proxy.service.ts:230
+   Message: column "address" does not exist
+   Query:   SELECT address FROM sender_identities        WHERE tenant_id = $1::uuid AND project_id = $2::uuid          AND kind LIKE 'SMS%' AND status = 'ACTIVE'          AND 'proxy' = ANY(capabilities)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/proxy/proxy.service.ts:239
+   Message: column "address" does not exist
+   Query:   SELECT address FROM sender_identities          WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND kind LIKE 'SMS%'          LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/rcs/rcs.service.ts:161
+   Message: column "status" does not exist
+   Query:   SELECT status, COUNT(*) AS count          FROM rcs_send_events         WHERE project_id = $1 AND sent_at BETWEEN $2 AND $3         GROUP BY status...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/resource-versioning/snapshots.service.ts:249
+   Message: syntax error at or near "WHERE"
+   Query:   SELECT * FROM   WHERE id = $1::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/resource-versioning/snapshots.service.ts:279
+   Message: syntax error at or near ","
+   Query:   UPDATE   SET  , "updatedAt" = now() WHERE id = $ ::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/routing/routing.service.ts:123
+   Message: column "match_json" of relation "inbound_routing_rules" does not exist
+   Query:   INSERT INTO inbound_routing_rules         (id, tenant_id, project_id, name, description, priority, match_json, action_json)        VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7::jsonb, $8::json...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/routing/routing.service.ts:174
+   Message: column "match_json" of relation "inbound_routing_rules" does not exist
+   Query:   UPDATE inbound_routing_rules        SET name = $1, description = $2, priority = $3, enabled = $4,            match_json = $5::jsonb, action_json = $6::jsonb, updated_at = now()        WHERE id = $7::u...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/routing/routing.service.ts:227
+   Message: column "match_count" does not exist
+   Query:   UPDATE inbound_routing_rules              SET match_count = match_count + 1, last_matched_at = now()              WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/saved-replies/saved-replies.service.ts:42
+   Message: syntax error at or near "="
+   Query:   SELECT * FROM saved_replies        WHERE tenant_id = $1::uuid AND project_id = $2::uuid                       = ANY(channels) OR cardinality(channels) = 0)` : ''}        ORDER BY use_count DESC, title...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/scheduled-messages/scheduled-messages.service.ts:54
+   Message: column "next_send_at" is of type timestamp with time zone but expression is of type text
+   Query:   INSERT INTO scheduled_messages          (project_id, tenant_id, channel, to_address, contact_id, template_id,           payload_json, send_at, timezone, idempotency_key, recurrence_rule,           max...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/scheduled-messages/scheduled-messages.service.ts:123
+   Message: column "next_send_at" is of type timestamp with time zone but expression is of type text
+   Query:   UPDATE scheduled_messages           SET status = CASE                 WHEN recurrence_rule IS NOT NULL AND NOT $4 THEN 'SCHEDULED'                 ELSE 'SENT'               END,               sent_cou...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/scim/scim.service.ts:84
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT u.id, u.email, u.full_name, u.created_at, u.updated_at        FROM users u        WHERE          ORDER BY u.created_at ASC        LIMIT $  OFFSET $ ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/secrets/secrets.service.ts:123
+   Message: column "dek_cipher" does not exist
+   Query:   SELECT id, dek_cipher, dek_iv, dek_kid, dek_auth_tag FROM tenants WHERE dek_cipher IS NOT NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/secrets/secrets.service.ts:139
+   Message: column "dek_cipher" of relation "tenants" does not exist
+   Query:   UPDATE tenants SET dek_cipher = $1, dek_iv = $2, dek_kid = $3, dek_auth_tag = $4 WHERE id = $5...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/secrets/secrets.service.ts:162
+   Message: column "dek_cipher" does not exist
+   Query:   SELECT dek_cipher, dek_iv, dek_kid, dek_auth_tag FROM tenants WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/secrets/secrets.service.ts:182
+   Message: column "dek_cipher" of relation "tenants" does not exist
+   Query:   UPDATE tenants          SET dek_cipher = $1, dek_iv = $2, dek_kid = $3, dek_auth_tag = $4        WHERE id = $5...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/segments/segments.service.ts:119
+   Message: syntax error at end of input
+   Query:   SELECT COUNT(*) AS count FROM contacts          WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL            AND  ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/segments/segments.service.ts:125
+   Message: syntax error at or near "LIMIT"
+   Query:   SELECT id FROM contacts          WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL            AND            LIMIT 25...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/send-time/send-time.service.ts:52
+   Message: column "attributes" does not exist
+   Query:   SELECT id, timezone, attributes FROM contacts        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/send-time/send-time.service.ts:172
+   Message: column "attributes" of relation "contacts" does not exist
+   Query:   UPDATE contacts SET attributes = $2::jsonb, updated_at = now() WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sender-health/sender-health.service.ts:98
+   Message: column "address" does not exist
+   Query:   SELECT id, address, kind FROM sender_identities        WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sender-health/sender-health.service.ts:110
+   Message: column "address" does not exist
+   Query:   SELECT id, address, kind FROM sender_identities        WHERE tenant_id = $1::uuid AND project_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sender-health/sender-health.service.ts:139
+   Message: column e.messageId does not exist
+   Query:   SELECT          COUNT(*) FILTER (WHERE m.direction = 'OUTBOUND') AS sends,          COUNT(*) FILTER (            WHERE EXISTS (              SELECT 1 FROM message_events e              WHERE e."messag...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sender-identities/sender-identities.service.ts:55
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM sender_identities WHERE   ORDER BY created_at DESC...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sender-identities/sender-identities.service.ts:71
+   Message: column "address" of relation "sender_identities" does not exist
+   Query:   INSERT INTO sender_identities          (tenant_id, project_id, kind, display_name, address, provider,           provider_id, capabilities, country_code, is_default, config_json, notes)        VALUES (...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sender-identities/sender-identities.service.ts:150
+   Message: column "is_default" does not exist
+   Query:   UPDATE sender_identities SET is_default = FALSE, updated_at = now()        WHERE tenant_id = $1 AND project_id = $2 AND kind = $3 AND is_default = TRUE...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sender-identities/sender-identities.service.ts:155
+   Message: column "is_default" of relation "sender_identities" does not exist
+   Query:   UPDATE sender_identities SET is_default = TRUE, updated_at = now()        WHERE id = $1 RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sender-identities/sender-identities.service.ts:214
+   Message: column i.address does not exist
+   Query:   SELECT v.*, i.kind, i.address, i.config_json        FROM sender_identity_verifications v        JOIN sender_identities i ON i.id = v.identity_id        WHERE v.result = 'PENDING'          AND (v.next_...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/short-links/short-links.service.ts:176
+   Message: column "link_id" does not exist
+   Query:   SELECT 1 FROM short_link_clicks            WHERE link_id = $1 AND ip_prefix = $2            ORDER BY clicked_at DESC LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/short-links/short-links.service.ts:185
+   Message: column "link_id" of relation "short_link_clicks" does not exist
+   Query:   INSERT INTO short_link_clicks          (link_id, contact_id, country_code, region_code, ip_prefix,           client_type, is_unique)        VALUES ($1,$2,$3,$4,$5,$6,$7)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/short-links/short-links.service.ts:218
+   Message: column c.link_id does not exist
+   Query:   SELECT          date_trunc('day', clicked_at)::date AS day,          COUNT(*)::int AS total_clicks,          COUNT(*) FILTER (WHERE is_unique)::int AS unique_clicks,          COUNT(DISTINCT country_co...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/siem-export/siem.service.ts:139
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT id, tenant_id FROM siem_forwarders        WHERE enabled = TRUE          AND consecutive_failures <          ORDER BY last_success_at NULLS FIRST        LIMIT 50        FOR UPDATE SKIP LOCKED...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/siem-export/siem.service.ts:279
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE siem_forwarders        SET last_failure_at = now(),            last_failure_reason = $2,            consecutive_failures = consecutive_failures + 1,            enabled = (consecutive_failures +...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sla/sla.service.ts:161
+   Message: column "channel" does not exist
+   Query:   SELECT id, channel, contact_id, resolved_at, created_at, metadata_json        FROM conversations        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sla/sla.service.ts:235
+   Message: column c.projectId does not exist
+   Query:   WITH active_policies AS (          SELECT DISTINCT ON (c.id) c.id AS conversation_id, c."tenantId" AS tenant_id,                 c."projectId" AS project_id, c."createdAt", c."firstResponseAt", c."res...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sla/sla.service.ts:264
+   Message: column "project_id" of relation "conversation_sla_breaches" does not exist
+   Query:   INSERT INTO conversation_sla_breaches           (tenant_id, project_id, conversation_id, policy_id, breach_kind, target_minutes, actual_minutes)          SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid,...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sla/sla.service.ts:299
+   Message: column "breach_kind" does not exist
+   Query:   SELECT id, conversation_id, policy_id, breach_kind, target_minutes,               actual_minutes, breached_at, resolved_at, notified        FROM conversation_sla_breaches        WHERE tenant_id = $1::...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/slack/slack-bridge.service.ts:255
+   Message: column "dek_kid" does not exist
+   Query:   SELECT dek_kid FROM tenants WHERE id = $1::uuid AND dek_cipher IS NOT NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sms-rate-cards/sms-rate-cards.service.ts:109
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM sms_rate_cards         WHERE           ORDER BY country_code ASC, provider ASC, effective_from DESC         LIMIT 1000...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sms-rate-cards/sms-rate-cards.service.ts:245
+   Message: unterminated quoted string at or near "'OUTBOUND'
+           '` : ''}"
+   Query:   SELECT DISTINCT               COALESCE(country_code, '') AS country_code,               carrier_mccmnc,               traffic_type          FROM sms_rate_cards         WHERE (effective_until IS NULL O...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/social-dm/social-dm.service.ts:50
+   Message: INSERT has more expressions than target columns
+   Query:   INSERT INTO social_dm_accounts          (project_id, platform, display_name, platform_account_id,           credentials_enc, webhook_secret, scopes, metadata_json, token_expires_at)        VALUES ($1,...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sso/sso.service.ts:112
+   Message: column "name" of relation "sso_configs" does not exist
+   Query:   INSERT INTO sso_configs         (id, tenant_id, name, protocol, idp_metadata_url, idp_metadata_xml,          assertion_consumer_url, attribute_map, issuer_url, client_id,          client_secret_enc, s...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sso/sso.service.ts:172
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE sso_configs SET   WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sso/sso.service.ts:202
+   Message: column "enforced_at" of relation "sso_configs" does not exist
+   Query:   UPDATE sso_configs        SET enforced_at = now(), enforced_by = $3::uuid, updated_at = now()        WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sso/sso.service.ts:219
+   Message: column "enforced_at" of relation "sso_configs" does not exist
+   Query:   UPDATE sso_configs        SET enforced_at = NULL, enforced_by = NULL, updated_at = now()        WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sso/sso.service.ts:226
+   Message: column "enforced_at" does not exist
+   Query:   SELECT COUNT(*)::bigint AS cnt FROM sso_configs        WHERE tenant_id = $1::uuid AND enforced_at IS NOT NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sso/sso.service.ts:246
+   Message: column "domain_hint" does not exist
+   Query:   SELECT * FROM sso_configs        WHERE domain_hint = $1 AND status = 'ACTIVE'        ORDER BY default_config DESC, created_at ASC        LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/sso/sso.service.ts:259
+   Message: column "client_secret_enc" does not exist
+   Query:   SELECT client_secret_enc FROM sso_configs WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/step-up-auth/step-up-auth.service.ts:238
+   Message: syntax error at or near "THEN"
+   Query:   UPDATE step_up_challenges        SET failed_attempts = failed_attempts + 1,            state = CASE WHEN failed_attempts + 1 >=   THEN 'FAILED'                         ELSE state END        WHERE id =...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/stir-shaken/stir-shaken.service.ts:94
+   Message: column "message_id" of relation "stir_shaken_token_log" does not exist
+   Query:   INSERT INTO stir_shaken_token_log          (tenant_id, message_id, call_id, from_number, to_number, attestation, token_hash)        VALUES ($1,$2,$3,$4,$5,$6,$7)...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/stir-shaken/stir-shaken.service.ts:104
+   Message: column "attestation" does not exist
+   Query:   SELECT attestation, COUNT(*) AS count          FROM stir_shaken_token_log         WHERE tenant_id = $1 AND created_at BETWEEN $2 AND $3         GROUP BY attestation ORDER BY attestation...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/streams/streams.service.ts:136
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT me.id, me.kind, me.message_id, me.source, me.details_json, me.occurred_at,                 m.id AS msg_id, m.channel, m.direction, m.status, m.provider,                 m.provider_message_id, m...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/streams/streams.service.ts:189
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT id, action, resource_type, resource_id, actor_id, actor_kind,                 metadata_json, row_hash, occurred_at          FROM audit_events          WHERE            ORDER BY occurred_at DESC...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.controller.ts:67
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM suppression_entries        WHERE          ORDER BY created_at DESC        LIMIT $ ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.controller.ts:83
+   Message: column "removed_at" does not exist
+   Query:   INSERT INTO suppression_entries          (tenant_id, project_id, channel, identifier, reason, metadata_json)        VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb)        ON CONFLICT (tenant_id, pr...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.controller.ts:114
+   Message: column "removed_at" of relation "suppression_entries" does not exist
+   Query:   UPDATE suppression_entries SET removed_at = now(), updated_at = now()        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.csv.ts:88
+   Message: column "removed_at" does not exist
+   Query:   SELECT id FROM suppression_entries          WHERE project_id = $1::uuid AND channel = $2 AND lower(identifier) = lower($3)            AND removed_at IS NULL LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.csv.ts:98
+   Message: column "removed_at" does not exist
+   Query:   INSERT INTO suppression_entries            (tenant_id, project_id, channel, identifier, reason, metadata_json)          VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb)          ON CONFLICT (tenant_...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.csv.ts:154
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT id, channel, identifier, reason, metadata_json          FROM suppression_entries          WHERE            ORDER BY id ASC          LIMIT $ ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.service.ts:54
+   Message: column "note" of relation "suppression_entries" does not exist
+   Query:   INSERT INTO suppression_entries          (tenant_id, project_id, channel, identifier, reason, note, source, expires_at)        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)        ON CONFLICT (tenant_id, project_i...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.service.ts:87
+   Message: column "removed_at" does not exist
+   Query:   UPDATE suppression_entries        SET removed_at = now(), removed_by = $5        WHERE tenant_id  = $1          AND project_id = $2          AND channel    = $3          AND lower(identifier) = lower(...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.service.ts:112
+   Message: column "removed_at" does not exist
+   Query:   SELECT EXISTS (          SELECT 1 FROM suppression_entries          WHERE tenant_id  = $1            AND project_id = $2            AND channel    = $3            AND lower(identifier) = lower($4)    ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.service.ts:138
+   Message: syntax error at or near ")"
+   Query:   SELECT lower(identifier) AS identifier        FROM   suppression_entries        WHERE  tenant_id  = $1          AND  project_id = $2          AND  channel    = $3          AND  lower(identifier) IN ( ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.service.ts:182
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM suppression_entries        WHERE          ORDER BY suppressed_at DESC        LIMIT $ ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.service.ts:192
+   Message: column "removed_at" does not exist
+   Query:   SELECT channel, reason, COUNT(*)::bigint AS total        FROM   suppression_entries        WHERE  tenant_id = $1 AND project_id = $2 AND removed_at IS NULL        GROUP  BY channel, reason        ORDE...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/suppression/suppression.service.ts:271
+   Message: column "removed_at" does not exist
+   Query:   UPDATE suppression_entries        SET removed_at = now(), removed_by = 'expiry-sweep'        WHERE id IN (          SELECT id FROM suppression_entries          WHERE expires_at IS NOT NULL AND expires...
+[Warning] Could not parse SQL argument dynamically at /home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/surveys/surveys.service.ts:157
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/surveys/surveys.service.ts:283
+   Message: column "contactId" does not exist
+   Query:   SELECT channel FROM messages        WHERE "contactId" = $1::uuid AND status IN ('DELIVERED','READ','CLICKED')        ORDER BY "createdAt" DESC LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/tcr-registrations/tcr-registrations.service.ts:190
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE tcr_brands SET   WHERE id = $1::uuid...
+[Warning] Could not parse SQL argument dynamically at /home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/tcr-registrations/tcr-registrations.service.ts:203
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/tcr-registrations/tcr-registrations.service.ts:310
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE tcr_campaigns SET   WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/tcr-registrations/tcr-registrations.service.ts:355
+   Message: syntax error at end of input
+   Query:   SELECT id, 'brand' AS kind FROM tcr_brands         WHERE status IN ('PENDING','VETTED')           AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '6 hours')         UNION ALL        S...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/tcr-registrations/tcr-registrations.service.ts:367
+   Message: syntax error at or near "="
+   Query:   UPDATE   SET last_polled_at = now() WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/team/team.service.ts:140
+   Message: column "last_active_at" of relation "tenant_members" does not exist
+   Query:   UPDATE tenant_members SET last_active_at = now()        WHERE tenant_id = $1 AND user_id = $2...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/templates/template.controller.ts:91
+   Message: column "variables_json" of relation "template_versions" does not exist
+   Query:   INSERT INTO template_versions            (template_id, version, variants_json, variables_json)          VALUES ($1::uuid, 1, $2::jsonb, $3::jsonb)          RETURNING id...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/templates/template.controller.ts:175
+   Message: column "variables_json" of relation "template_versions" does not exist
+   Query:   INSERT INTO template_versions            (template_id, version, variants_json, variables_json)          VALUES ($1::uuid, $2, $3::jsonb, $4::jsonb)          RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/templates/template.controller.ts:237
+   Message: column "variables_json" does not exist
+   Query:   SELECT variants_json, variables_json, version          FROM template_versions WHERE id = $1::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/templates/translation.service.ts:67
+   Message: column tv.locales_json does not exist
+   Query:   SELECT tv.id, tv.variants_json, tv.locales_json        FROM template_versions tv        JOIN message_templates mt ON mt.id = tv.template_id        WHERE tv.id = $1 AND mt.id = $2 AND mt.tenant_id = $3...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/templates/translation.service.ts:108
+   Message: column "locales_json" of relation "template_versions" does not exist
+   Query:   INSERT INTO template_versions            (template_id, version, status, variants_json, locales_json)          VALUES            ($1,             (SELECT COALESCE(MAX(version), 0) + 1 FROM template_ver...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/templates/variables.service.ts:53
+   Message: column tv.variables_json does not exist
+   Query:   SELECT tv.id AS version_id, tv.variables_json, tv.variants_json        FROM message_templates mt        LEFT JOIN template_versions tv ON tv.template_id = mt.id        WHERE mt.id = $1 AND mt.tenant_i...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/templates/variables.service.ts:100
+   Message: column "variables_json" of relation "template_versions" does not exist
+   Query:   UPDATE template_versions SET variables_json = $2::jsonb WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/templates/variables.service.ts:112
+   Message: column tv.variables_json does not exist
+   Query:   SELECT tv.id AS version_id, tv.variables_json, tv.variants_json        FROM message_templates mt        LEFT JOIN template_versions tv ON tv.template_id = mt.id        WHERE mt.id = $1 AND mt.tenant_i...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/tenant/tenant.service.ts:127
+   Message: column "plan" does not exist
+   Query:   UPDATE tenants        SET name                 = COALESCE($2, name),            region               = COALESCE($3, region),            plan                 = COALESCE($4, plan),            stripe_cus...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/trial-conversion/trial-conversion.service.ts:196
+   Message: syntax error at or near ","
+   Query:   UPDATE trial_activities        SET  ,            last_activity_at = now(),            updated_at = now()        WHERE episode_id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/trust-portal/trust-portal.service.ts:109
+   Message: column "hipaa_enabled" does not exist
+   Query:   SELECT id, slug, name, region, data_residency, hipaa_enabled, pci_scope        FROM tenants WHERE slug = $1 AND deleted_at IS NULL LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/trust-portal/trust-portal.service.ts:142
+   Message: column "dek_kid" does not exist
+   Query:   SELECT dek_kid FROM tenants WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/trust-portal/trust-portal.service.ts:146
+   Message: column "status" does not exist
+   Query:   SELECT COUNT(*)::bigint AS count FROM impersonation_sessions          WHERE tenant_id = $1::uuid AND status NOT IN ('REVOKED','EXPIRED')...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/usage-alerts/usage-alerts.service.ts:148
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE usage_alerts SET   WHERE id = $1::uuid AND tenant_id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/usage-alerts/usage-alerts.service.ts:276
+   Message: column "period_start" does not exist
+   Query:   SELECT SUM(quantity)::bigint AS total        FROM usage_records        WHERE tenant_id = $1::uuid          AND metric = $2                     AND period_start >= date_trunc('month', now())...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/usage-alerts/usage-alerts.service.ts:294
+   Message: column pf.plan_id does not exist
+   Query:   SELECT pf.limit_value AS allowance        FROM subscriptions s        JOIN plan_features pf ON pf.plan_id = s.plan_id AND pf.feature_key = $2        WHERE s.tenant_id = $1::uuid AND s.status IN ('ACTI...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/verify/verify.service.ts:287
+   Message: column "dek_cipher" does not exist
+   Query:   SELECT dek_cipher, dek_iv, dek_kid FROM tenants WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/voice-sessions/voice-sessions.service.ts:158
+   Message: column "session_id" of relation "voice_ivr_trace" does not exist
+   Query:   INSERT INTO voice_ivr_trace (session_id, node_id, node_type, input, output)        VALUES ($1,$2,$3,$4::jsonb,$5::jsonb) RETURNING id, entered_at...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/voice-sessions/voice-sessions.service.ts:169
+   Message: column "session_id" does not exist
+   Query:   SELECT * FROM voice_ivr_trace WHERE session_id = $1 ORDER BY entered_at...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/warmup/warmup.service.ts:54
+   Message: column "address" does not exist
+   Query:   SELECT id, address, kind, config_json FROM sender_identities        WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/warmup/warmup.service.ts:182
+   Message: column "config_json" does not exist
+   Query:   SELECT config_json FROM sender_identities WHERE id = $1::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/warmup/warmup.service.ts:230
+   Message: column "config_json" does not exist
+   Query:   SELECT id, config_json FROM sender_identities        WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/warmup/warmup.service.ts:239
+   Message: column "config_json" of relation "sender_identities" does not exist
+   Query:   UPDATE sender_identities SET config_json = $2::jsonb, updated_at = now() WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:18
+   Message: column "project_id" of relation "webhook_deliveries" does not exist
+   Query:   INSERT INTO webhook_deliveries          (webhook_id, project_id, tenant_id, event_type, payload_hash)        VALUES ($1,$2,$3,$4,$5) RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:30
+   Message: column "next_retry_at" does not exist
+   Query:   UPDATE webhook_deliveries           SET status = 'SENDING', updated_at = now()         WHERE id IN (           SELECT id FROM webhook_deliveries            WHERE status IN ('PENDING','FAILED')        ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:49
+   Message: column "attempt_num" does not exist
+   Query:   SELECT attempt_num FROM webhook_deliveries WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:71
+   Message: invalid input value for enum "WebhookDeliveryStatus": "DELIVERED"
+   Query:   UPDATE webhook_deliveries             SET status = 'DELIVERED', delivered_at = now(),                 response_status = $2, duration_ms = $3           WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:79
+   Message: invalid input value for enum "WebhookDeliveryStatus": "EXHAUSTED"
+   Query:   UPDATE webhook_deliveries             SET status = 'EXHAUSTED', error_msg = $2, response_status = $3           WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:89
+   Message: column "attempt_num" of relation "webhook_deliveries" does not exist
+   Query:   UPDATE webhook_deliveries             SET status = 'FAILED', attempt_num = $2, next_retry_at = $3,                 error_msg = $4, response_status = $5           WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:106
+   Message: column "event_type" does not exist
+   Query:   SELECT id, event_type, status, attempt_num, response_status,               duration_ms, next_retry_at, delivered_at, created_at          FROM webhook_deliveries         WHERE webhook_id = $1          ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:131
+   Message: invalid input value for enum "WebhookDeliveryStatus": "DISCARDED"
+   Query:   UPDATE webhook_deliveries SET status = 'DISCARDED' WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:137
+   Message: invalid input value for enum "WebhookDeliveryStatus": "EXHAUSTED"
+   Query:   UPDATE webhook_deliveries           SET status = 'PENDING', next_retry_at = now(), error_msg = NULL         WHERE id = $1 AND status IN ('FAILED','EXHAUSTED','DISCARDED')...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:170
+   Message: column "event_type" does not exist
+   Query:   UPDATE webhook_deliveries           SET status = 'PENDING', next_retry_at = now(), attempt_num = 1         WHERE webhook_id = $1           AND created_at BETWEEN $2 AND $3           AND ($4::text[] = ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-deliveries/webhook-deliveries.service.ts:191
+   Message: invalid input value for enum "WebhookDeliveryStatus": "DELIVERED"
+   Query:   SELECT          COUNT(*) FILTER (WHERE status = 'DELIVERED')  AS delivered,          COUNT(*) FILTER (WHERE status = 'FAILED')     AS failed,          COUNT(*) FILTER (WHERE status = 'EXHAUSTED')  AS ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-replay/webhook-replay.service.ts:200
+   Message: column "payload" does not exist
+   Query:   SELECT id, created_at, topic, payload          FROM webhook_deliveries          WHERE webhook_id = $1::uuid            AND tenant_id = $2::uuid            AND created_at >= $3::timestamptz            ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhook-replay/webhook-replay.service.ts:289
+   Message: column "tenant_id" does not exist
+   Query:   SELECT COUNT(*)::bigint AS count FROM webhook_deliveries          WHERE webhook_id = $1::uuid AND tenant_id = $2::uuid            AND created_at >= $3::timestamptz AND created_at <= $4::timestamptz   ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhooks/dlq.controller.ts:60
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT d.*, w.name AS webhook_name, w.url AS webhook_url        FROM webhook_deliveries d        JOIN webhooks w ON w.id = d.webhook_id        WHERE          ORDER BY d.created_at DESC        LIMIT $2...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhooks/dlq.controller.ts:155
+   Message: syntax error at end of input
+   Query:   UPDATE webhook_deliveries d        SET status = 'PENDING', attempts = 0, next_attempt_at = now(),            last_status_code = NULL, last_response_ms = NULL, last_response_body = NULL,            upd...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhooks/dlq.controller.ts:179
+   Message: column d.webhookId does not exist
+   Query:   SELECT w.id AS webhook_id, w.name AS webhook_name,               SUM(CASE WHEN d.status = 'PENDING' THEN 1 ELSE 0 END) AS pending,               SUM(CASE WHEN d.status = 'FAILED' THEN 1 ELSE 0 END) AS...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/webhooks/webhook-rotation.service.ts:105
+   Message: column "signingSecret" of relation "webhooks" does not exist
+   Query:   UPDATE webhooks SET "signingSecret" = $1 WHERE id = $2::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/whatsapp-templates/whatsapp-templates.service.ts:77
+   Message: syntax error at or near "ORDER"
+   Query:   SELECT * FROM whatsapp_templates WHERE           ORDER BY name ASC, language ASC...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/whatsapp-templates/whatsapp-templates.service.ts:197
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE whatsapp_templates SET   WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/whatsapp-templates/whatsapp-templates.service.ts:214
+   Message: syntax error at or near "WHERE"
+   Query:   UPDATE whatsapp_template_versions SET   WHERE id = $1::uuid...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/whatsapp-templates/whatsapp-templates.service.ts:257
+   Message: syntax error at end of input
+   Query:   SELECT id FROM whatsapp_templates         WHERE status IN ('SUBMITTED','PENDING','IN_APPEAL','APPROVED')           AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '5 minutes')        ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.controller.ts:259
+   Message: column "trigger_source" of relation "workflow_runs" does not exist
+   Query:   INSERT INTO workflow_runs          (tenant_id, project_id, workflow_id, workflow_version_id, temporal_workflow_id,           status, trigger_source, trigger_json, input_json)        VALUES ($1::uuid, ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:35
+   Message: column w.deleted_at does not exist
+   Query:   SELECT w.*, wv.version AS active_version_number        FROM workflows w        LEFT JOIN workflow_versions wv ON wv.id = w.active_version_id        WHERE w.project_id = $1 AND w.tenant_id = $2 AND w.d...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:47
+   Message: column "deleted_at" does not exist
+   Query:   SELECT * FROM workflows        WHERE id = $1 AND project_id = $2 AND tenant_id = $3 AND deleted_at IS NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:74
+   Message: column "dsl" of relation "workflow_versions" does not exist
+   Query:   INSERT INTO workflow_versions (workflow_id, version, dsl, triggers)        VALUES ($1, 1, $2::jsonb, $3::jsonb)        RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:99
+   Message: column "dsl" of relation "workflow_versions" does not exist
+   Query:   INSERT INTO workflow_versions (workflow_id, version, dsl, triggers)          VALUES ($1, $2, $3::jsonb, $4::jsonb)          RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:109
+   Message: column "deleted_at" does not exist
+   Query:   UPDATE workflows        SET name        = COALESCE($3, name),            description = COALESCE($4, description),            updated_at  = now()        WHERE id = $1 AND tenant_id = $2 AND deleted_at ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:142
+   Message: column "published_by" of relation "workflow_versions" does not exist
+   Query:   UPDATE workflow_versions SET published_by = $2, published_at = now() WHERE id = $1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:147
+   Message: column "deleted_at" does not exist
+   Query:   UPDATE workflows        SET status = 'PUBLISHED', active_version_id = $3, updated_at = now()        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL        RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:161
+   Message: column "deleted_at" does not exist
+   Query:   UPDATE workflows        SET status = 'ARCHIVED', active_version_id = NULL, updated_at = now()        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL        RETURNING *...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:175
+   Message: column "deleted_at" does not exist
+   Query:   UPDATE workflows        SET deleted_at = now(), updated_at = now(),            status = 'ARCHIVED', active_version_id = NULL        WHERE id = $1 AND project_id = $2 AND tenant_id = $3 AND deleted_at ...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/workflow.service.ts:210
+   Message: column "deleted_at" does not exist
+   Query:   SELECT active_version_id FROM workflows WHERE id = $1 AND deleted_at IS NULL...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/agents/evals/eval.service.ts:436
+   Message: column "tools_json" does not exist
+   Query:   SELECT system_prompt, tools_json, model FROM ai_agents WHERE id = $1::uuid LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/auth/sso/saml.controller.ts:99
+   Message: invalid input value for enum "MemberRole": "MEMBER"
+   Query:   INSERT INTO tenant_members (tenant_id, user_id, role)        VALUES ($1::uuid, $2::uuid, 'MEMBER')        ON CONFLICT (tenant_id, user_id) DO NOTHING...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/auth/sso/saml.controller.ts:144
+   Message: column "entry_point" does not exist
+   Query:   SELECT entry_point, issuer, cert, slo_url        FROM saml_idp_configs        WHERE tenant_id = $1::uuid AND enabled = true LIMIT 1...
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/auth/sso/saml.controller.ts:157
+   Message: column "sp_cert" does not exist
+   Query:   SELECT sp_cert FROM saml_sp_configs WHERE tenant_id = $1::uuid LIMIT 1...
+[Warning] Could not parse SQL argument dynamically at /home/anshukushwaha/95095/Backup/Desktop/learn/com0/services/control-plane/src/workflows/runs/runs.service.ts:70
+
+----------------------------------------
+❌ ERROR in services/control-plane/src/workflows/runs/runs.service.ts:176
+   Message: column "trigger_payload" of relation "workflow_runs" does not exist
+   Query:   INSERT INTO workflow_runs           (id, tenant_id, project_id, workflow_id, trigger_kind, trigger_payload,            status, parent_run_id)          SELECT $1::uuid, tenant_id, project_id, workflow_...
+
+========================================
+[Audit] Complete. Scanned 2028 queries. Failed: 381

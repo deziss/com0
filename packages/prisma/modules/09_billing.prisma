@@ -5,7 +5,7 @@
 enum BillingProvider {
   STRIPE
   RAZORPAY
-  MANUAL                // invoice-only / NET-30 enterprise
+  MANUAL
 }
 
 enum PlanTier {
@@ -23,28 +23,23 @@ enum BillingInterval {
 }
 
 model Plan {
-  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug                String           @unique
-  name                String
-  tier                PlanTier
-  description         String?
-  // Pricing in micro-USD per interval (1_000_000 = $1).
-  priceMicrosUsd      BigInt
-  interval            BillingInterval  @default(MONTHLY)
-  // Provider product/price ids.
-  stripeProductId     String?
-  stripePriceId       String?
-  razorpayPlanId      String?
-  // Feature gating + included quotas (jsonb so it's flexible).
-  featuresJson        Json
-  includedQuotasJson  Json                                                          // { sms: 5000, email: 50000, voiceMin: 100, ... }
-  // Overage pricing (per-unit, in micro-USD).
-  overagePricingJson  Json?
-  active              Boolean          @default(true)
-  createdAt           DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime         @updatedAt @db.Timestamptz(6)
-
-  subscriptions       Subscription[]
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug               String          @unique
+  name               String
+  tier               PlanTier
+  description        String?
+  priceMicrosUsd     BigInt          @map("price_micros_usd")
+  interval           BillingInterval @default(MONTHLY)
+  stripeProductId    String?         @map("stripe_product_id")
+  stripePriceId      String?         @map("stripe_price_id")
+  razorpayPlanId     String?         @map("razorpay_plan_id")
+  featuresJson       Json            @map("features_json")
+  includedQuotasJson Json            @map("included_quotas_json")
+  overagePricingJson Json?           @map("overage_pricing_json")
+  active             Boolean         @default(true)
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  subscriptions      Subscription[]
 
   @@index([active])
   @@map("plans")
@@ -59,33 +54,28 @@ enum SubscriptionStatus {
 }
 
 model Subscription {
-  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId          String              @db.Uuid
-  planId            String              @db.Uuid
-  status            SubscriptionStatus
-  provider          BillingProvider
-  // Provider refs.
-  stripeSubscriptionId String?
-  stripeCustomerId  String?
-  razorpaySubscriptionId String?
-  razorpayCustomerId String?
-  // Period.
-  currentPeriodStart DateTime           @db.Timestamptz(6)
-  currentPeriodEnd  DateTime            @db.Timestamptz(6)
-  trialEndsAt       DateTime?           @db.Timestamptz(6)
-  cancelAt          DateTime?           @db.Timestamptz(6)
-  cancelledAt       DateTime?           @db.Timestamptz(6)
-  // Overrides per-tenant for enterprise (custom quotas, MoR, currency, tax).
-  overridesJson     Json?
-  currency          String              @default("USD")
-  // Active addons (dedicated IPs, BYOK seat, premium support, etc.).
-  addonsJson        Json?
-  createdAt         DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime            @updatedAt @db.Timestamptz(6)
-
-  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan              Plan                @relation(fields: [planId], references: [id])
-  invoices          Invoice[]
+  id                     String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId               String             @map("tenant_id") @db.Uuid
+  planId                 String             @map("plan_id") @db.Uuid
+  status                 SubscriptionStatus
+  provider               BillingProvider
+  stripeSubscriptionId   String?            @map("stripe_subscription_id")
+  stripeCustomerId       String?            @map("stripe_customer_id")
+  razorpaySubscriptionId String?            @map("razorpay_subscription_id")
+  razorpayCustomerId     String?            @map("razorpay_customer_id")
+  currentPeriodStart     DateTime           @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd       DateTime           @map("current_period_end") @db.Timestamptz(6)
+  trialEndsAt            DateTime?          @map("trial_ends_at") @db.Timestamptz(6)
+  cancelAt               DateTime?          @map("cancel_at") @db.Timestamptz(6)
+  cancelledAt            DateTime?          @map("cancelled_at") @db.Timestamptz(6)
+  overridesJson          Json?              @map("overrides_json")
+  currency               String             @default("USD")
+  addonsJson             Json?              @map("addons_json")
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  invoices               Invoice[]
+  plan                   Plan               @relation(fields: [planId], references: [id])
+  tenant                 Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, status])
   @@map("subscriptions")
@@ -114,34 +104,44 @@ enum UsageMetric {
 }
 
 model UsageRecord {
-  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String       @db.Uuid
-  projectId     String       @db.Uuid
-  metric        UsageMetric
-  // Quantity in the metric's natural unit (count, minutes, tokens, bytes).
-  quantity      BigInt
-  // Optional channel + provider breakdown for cost analytics.
-  channel       ChannelKind?
-  providerKind  ProviderKind?
-  // Provider-quoted cost in micro-USD (what we paid the upstream).
-  providerCostMicrosUsd BigInt?
-  // What we charge the customer in micro-USD.
-  chargedMicrosUsd       BigInt?
-  currency      String       @default("USD")
-  // Source message reference for traceability (when applicable).
-  messageId     String?      @db.Uuid
-  // Provider-supplied identifier so we don't double-count.
-  externalId    String?
-  occurredAt    DateTime     @db.Timestamptz(6)
-  // Aggregation window this record was rolled up into (set by aggregator).
-  aggregatedAt  DateTime?    @db.Timestamptz(6)
-  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
-
-  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id                    String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId              String        @map("tenant_id") @db.Uuid
+  projectId             String        @map("project_id") @db.Uuid
+  metric                UsageMetric
+  quantity              BigInt
+  unit                  String?
+  channel               ChannelKind?
+  subscriptionId        String?       @map("subscription_id") @db.Uuid
+  providerKind          ProviderKind? @map("provider_kind")
+  providerCostMicrosUsd BigInt?       @map("provider_cost_micros_usd")
+  chargedMicrosUsd      BigInt?       @map("charged_micros_usd")
+  currency              String        @default("USD")
+  messageId             String?       @map("message_id") @db.Uuid
+  externalId            String?       @map("external_id")
+  occurredAt            DateTime      @map("occurred_at") @db.Timestamptz(6)
+  aggregatedAt          DateTime?     @map("aggregated_at") @db.Timestamptz(6)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  project               Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, externalId])
   @@index([tenantId, metric, occurredAt])
   @@index([projectId, occurredAt])
+  @@index([tenantId, occurredAt(sort: Desc)])
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)])
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx1")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx1")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx2")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx2")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx3")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx3")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx4")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx4")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx5")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx5")
+  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)])
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx6")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx6")
+  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx1")
   @@map("usage_records")
 }
 
@@ -154,34 +154,339 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId          String         @db.Uuid
-  subscriptionId    String?        @db.Uuid
-  number            String         @unique                                       // human-friendly invoice number
-  status            InvoiceStatus  @default(DRAFT)
-  // Provider refs.
-  stripeInvoiceId   String?
-  razorpayInvoiceId String?
-  // Period covered.
-  periodStart       DateTime       @db.Timestamptz(6)
-  periodEnd         DateTime       @db.Timestamptz(6)
-  issuedAt          DateTime?      @db.Timestamptz(6)
-  dueAt             DateTime?      @db.Timestamptz(6)
-  paidAt            DateTime?      @db.Timestamptz(6)
-  // Money in micro-USD (taxes computed separately).
-  subtotalMicrosUsd BigInt
-  taxMicrosUsd      BigInt
-  totalMicrosUsd    BigInt
-  currency          String         @default("USD")
-  // Line items + tax breakdown.
-  linesJson         Json
-  taxesJson         Json?
-  pdfUrl            String?
-  createdAt         DateTime       @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime       @updatedAt @db.Timestamptz(6)
-
-  subscription      Subscription?  @relation(fields: [subscriptionId], references: [id])
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  subscriptionId    String?       @map("subscription_id") @db.Uuid
+  number            String        @unique
+  status            InvoiceStatus @default(DRAFT)
+  stripeInvoiceId   String?       @map("stripe_invoice_id")
+  razorpayInvoiceId String?       @map("razorpay_invoice_id")
+  periodStart       DateTime      @map("period_start") @db.Timestamptz(6)
+  periodEnd         DateTime      @map("period_end") @db.Timestamptz(6)
+  issuedAt          DateTime?     @map("issued_at") @db.Timestamptz(6)
+  dueAt             DateTime?     @map("due_at") @db.Timestamptz(6)
+  paidAt            DateTime?     @map("paid_at") @db.Timestamptz(6)
+  subtotalMicrosUsd BigInt        @map("subtotal_micros_usd")
+  taxMicrosUsd      BigInt        @map("tax_micros_usd")
+  totalMicrosUsd    BigInt        @map("total_micros_usd")
+  currency          String        @default("USD")
+  linesJson         Json          @map("lines_json")
+  taxesJson         Json?         @map("taxes_json")
+  pdfUrl            String?       @map("pdf_url")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  subscription      Subscription? @relation(fields: [subscriptionId], references: [id])
 
   @@index([tenantId, status])
   @@map("invoices")
+}
+
+
+model usage_aggregates {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String    @db.Uuid
+  project_id             String?   @db.Uuid
+  subscription_id        String?   @db.Uuid
+  metric                 String    @db.VarChar(80)
+  period_start           DateTime  @db.Timestamptz(6)
+  period_end             DateTime  @db.Timestamptz(6)
+  quantity               BigInt    @default(0)
+  charged_micros_usd     BigInt    @default(0)
+  stripe_usage_record_id String?   @db.VarChar(255)
+  flushed_at             DateTime? @db.Timestamptz(6)
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, metric, period_start, period_end])
+  @@index([tenant_id, subscription_id, period_start])
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx1")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx2")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx3")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx4")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx5")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx6")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx7")
+}
+
+model usage_alerts {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String    @db.Uuid
+  project_id       String?   @db.Uuid
+  name             String
+  metric           String
+  alert_type       String
+  threshold        Decimal   @db.Decimal
+  threshold_mode   String    @default("ABSOLUTE")
+  notify_targets   Json      @default("[]")
+  enabled          Boolean   @default(true)
+  reset_mode       String    @default("BILLING_PERIOD")
+  triggered_at     DateTime? @db.Timestamptz(6)
+  triggered_value  Decimal?  @db.Decimal
+  cooldown_minutes Int       @default(60)
+  created_by       String?   @db.Uuid
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  projects         Project?  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants          Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, metric, enabled], map: "usage_alerts_tenant_metric_idx")
+  @@index([tenant_id, enabled, triggered_at], map: "usage_alerts_untriggered_idx")
+}
+
+model billing_credits {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String?   @db.VarChar(255)
+  project_id        String?   @db.VarChar(255)
+  amount_micros_usd BigInt?
+  created_at        DateTime? @db.Timestamptz(6)
+  updated_at        DateTime? @db.Timestamptz(6)
+}
+
+model billing_refunds {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  invoice_id String?   @db.Uuid
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+model cost_anomalies {
+  tenant_id              String   @db.Uuid
+  project_id             String   @db.Uuid
+  channel                String
+  hour                   DateTime @db.Timestamptz(6)
+  observed_micros        BigInt
+  baseline_median_micros BigInt
+  baseline_mad_micros    BigInt
+  z_score                Decimal  @db.Decimal(8, 3)
+  severity               String
+  detail                 String
+  notified               Boolean  @default(false)
+  detected_at            DateTime @default(now()) @db.Timestamptz(6)
+  projects               Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([tenant_id, project_id, channel, hour])
+  @@index([tenant_id, hour(sort: Desc)], map: "cost_anomalies_recent_idx")
+}
+
+
+model dunning_state {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  invoice_id      String    @db.VarChar(120)
+  provider        String    @db.VarChar(20)
+  amount_micros   BigInt
+  currency        String    @db.VarChar(8)
+  reason          String?
+  stage           String    @default("pending") @db.VarChar(20)
+  attempt         Int       @default(0)
+  next_attempt_at DateTime  @db.Timestamptz(6)
+  last_attempt_at DateTime? @db.Timestamptz(6)
+  recovered_at    DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, invoice_id])
+  @@index([tenant_id, stage], map: "ix_dunning_tenant")
+}
+
+
+model pricing_quote_lines {
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quote_id         String         @db.Uuid
+  channel          String
+  descriptor       String
+  quantity         BigInt
+  unit_price_cents Float
+  rate_card_id     String?        @db.Uuid
+  sort_order       Int            @default(0)
+  pricing_quotes   pricing_quotes @relation(fields: [quote_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([quote_id, sort_order], map: "pricing_quote_lines_quote_idx")
+}
+
+
+model pricing_quotes {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String?               @db.Uuid
+  quote_for           String
+  name                String
+  plan_id             String?               @db.Uuid
+  currency            String                @default("USD")
+  fx_rate             Float                 @default(1.0)
+  discount_bps        Int                   @default(0)
+  monthly_total_cents BigInt                @default(0)
+  annual_total_cents  BigInt                @default(0)
+  status              String                @default("DRAFT")
+  expires_at          DateTime?             @db.Timestamptz(6)
+  notes               String?
+  created_by          String?               @db.Uuid
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  pricing_quote_lines pricing_quote_lines[]
+  tenants             Tenant?               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([status, expires_at], map: "pricing_quotes_status_idx")
+}
+
+
+model promo_codes {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code              String
+  code_normalized   String              @unique
+  description       String?
+  kind              String
+  value             Int
+  metadata          Json                @default("{}")
+  valid_from        DateTime            @default(now()) @db.Timestamptz(6)
+  valid_until       DateTime?           @db.Timestamptz(6)
+  max_redemptions   Int?
+  max_per_tenant    Int                 @default(1)
+  redemptions_count Int                 @default(0)
+  state             String              @default("ACTIVE")
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  created_by        String?             @db.Uuid
+  promo_redemptions promo_redemptions[]
+}
+
+
+
+model promo_redemptions {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  promo_code_id String      @db.Uuid
+  tenant_id     String      @db.Uuid
+  redeemed_by   String?     @db.Uuid
+  cents_applied BigInt?
+  metadata      Json?
+  redeemed_at   DateTime    @default(now()) @db.Timestamptz(6)
+  promo_codes   promo_codes @relation(fields: [promo_code_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants       Tenant      @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([promo_code_id, redeemed_at], map: "promo_redemptions_code_idx")
+  @@index([tenant_id, redeemed_at(sort: Desc)], map: "promo_redemptions_tenant_idx")
+}
+
+
+
+model reseller_margin_ledger {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  relationship_id        String                 @db.Uuid
+  period_start           DateTime               @db.Timestamptz(6)
+  period_end             DateTime               @db.Timestamptz(6)
+  platform_cost_cents    BigInt
+  agency_margin_cents    BigInt
+  state                  String                 @default("PENDING")
+  invoice_ref            String?
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  reseller_relationships reseller_relationships @relation(fields: [relationship_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([relationship_id, period_start, period_end])
+}
+
+
+
+model reseller_relationships {
+  id                                                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parent_tenant_id                                         String                   @db.Uuid
+  child_tenant_id                                          String                   @unique @db.Uuid
+  margin_bps                                               Int                      @default(0)
+  billing_mode                                             String                   @default("PASS_THROUGH")
+  whitelabel_brand                                         Json?
+  permissions                                              Json                     @default("{\"read\": true, \"write\": false, \"billing\": false}")
+  state                                                    String                   @default("ACTIVE")
+  created_at                                               DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                                               DateTime                 @default(now()) @db.Timestamptz(6)
+  terminated_at                                            DateTime?                @db.Timestamptz(6)
+  created_by                                               String?                  @db.Uuid
+  reseller_margin_ledger                                   reseller_margin_ledger[]
+  tenants_reseller_relationships_child_tenant_idTotenants  Tenant                   @relation("reseller_relationships_child_tenant_idTotenants", fields: [child_tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants_reseller_relationships_parent_tenant_idTotenants Tenant                   @relation("reseller_relationships_parent_tenant_idTotenants", fields: [parent_tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([parent_tenant_id, state], map: "reseller_relationships_parent_idx")
+}
+
+
+
+model trial_activities {
+  episode_id           String         @id @db.Uuid
+  messages_sent        Int            @default(0)
+  api_calls            Int            @default(0)
+  agents_configured    Int            @default(0)
+  webhooks_wired       Int            @default(0)
+  team_invited         Boolean        @default(false)
+  payment_method_added Boolean        @default(false)
+  health_score         Int            @default(0) @db.SmallInt
+  last_activity_at     DateTime?      @db.Timestamptz(6)
+  updated_at           DateTime       @default(now()) @db.Timestamptz(6)
+  trial_episodes       trial_episodes @relation(fields: [episode_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+
+
+model trial_episodes {
+  id                         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                  String            @db.Uuid
+  plan_tier                  String
+  started_at                 DateTime          @default(now()) @db.Timestamptz(6)
+  expires_at                 DateTime          @db.Timestamptz(6)
+  state                      String            @default("ACTIVE")
+  started_by                 String?           @db.Uuid
+  conversion_subscription_id String?           @db.Uuid
+  conversion_revenue_cents   BigInt?
+  converted_at               DateTime?         @db.Timestamptz(6)
+  ended_at                   DateTime?         @db.Timestamptz(6)
+  trial_activities           trial_activities?
+  tenants                    Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  trial_offers               trial_offers[]
+
+  @@index([tenant_id, started_at(sort: Desc)], map: "trial_episodes_tenant_idx")
+}
+
+
+
+model trial_offers {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  episode_id     String         @db.Uuid
+  kind           String
+  value          Int
+  reason         String?
+  state          String         @default("PENDING")
+  expires_at     DateTime?      @db.Timestamptz(6)
+  offered_at     DateTime       @default(now()) @db.Timestamptz(6)
+  decided_at     DateTime?      @db.Timestamptz(6)
+  offered_by     String?        @db.Uuid
+  trial_episodes trial_episodes @relation(fields: [episode_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([episode_id, offered_at(sort: Desc)], map: "trial_offers_episode_idx")
+}
+
+
+
+model fx_rates {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+
+model invoice_lines {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+}
+
+
+
+model plan_features {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
 }

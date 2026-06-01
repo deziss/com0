@@ -10,36 +10,69 @@ enum AuditActorKind {
 }
 
 model AuditEvent {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String          @db.Uuid
-  projectId       String?         @db.Uuid
-  // Who.
-  actorKind       AuditActorKind
-  actorId         String?         @db.Uuid                                            // user id, api key id, or agent id
-  actorEmail      String?
-  actorIp         String?         @db.Inet
-  actorUa         String?
-  // What.
-  action          String                                                              // e.g. "project.create", "message.send"
-  resourceType    String                                                              // e.g. "Project", "Message", "ApiKey"
-  resourceId      String?
-  // Outcome.
-  outcome         String          @default("SUCCESS")                                  // SUCCESS | FAILURE | DENIED
-  reason          String?
-  // Request metadata.
-  requestId       String?
-  // Diff or arbitrary structured detail.
-  diffJson        Json?
-  metadataJson    Json?
-  // Hash chain — each row links to the previous via prevHash for tamper-evidence.
-  prevHash        String?
-  rowHash         String                                                              // sha256(prevHash || canonical(this))
-  occurredAt      DateTime        @default(now()) @db.Timestamptz(6)
-
-  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String         @map("tenant_id") @db.Uuid
+  projectId          String?        @map("project_id") @db.Uuid
+  actorKind          AuditActorKind @map("actor_kind")
+  actorId            String?        @map("actor_id") @db.Uuid
+  actorEmail         String?        @map("actor_email")
+  actorIp            String?        @map("actor_ip") @db.Inet
+  actorUa            String?        @map("actor_ua")
+  action             String
+  resourceType       String         @map("resource_type")
+  resourceId         String?        @map("resource_id")
+  outcome            String         @default("SUCCESS")
+  reason             String?
+  requestId          String?        @map("request_id")
+  diffJson           Json?          @map("diff_json")
+  metadataJson       Json?          @map("metadata_json")
+  prevHash           String?        @map("prev_hash")
+  rowHash            String         @map("row_hash")
+  occurredAt         DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  legacyTenantId     String?        @map("tenantId") @db.Uuid
+  legacyProjectId    String?        @map("projectId") @db.Uuid
+  legacyActorKind    String?        @map("actorKind")
+  legacyActorId      String?        @map("actorId") @db.Uuid
+  legacyActorEmail   String?        @map("actorEmail")
+  legacyActorIp      String?        @map("actorIp") @db.Inet
+  legacyActorUa      String?        @map("actorUa")
+  legacyResourceType String?        @map("resourceType")
+  legacyResourceId   String?        @map("resourceId")
+  legacyRequestId    String?        @map("requestId")
+  legacyDiffJson     Json?          @map("diffJson")
+  legacyMetadataJson Json?          @map("metadataJson")
+  legacyPrevHash     String?        @map("prevHash")
+  legacyRowHash      String?        @map("rowHash")
+  legacyCreatedAt    DateTime?      @map("createdAt") @db.Timestamptz(6)
+  tenant             Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, occurredAt(sort: Desc)])
   @@index([resourceType, resourceId])
   @@index([action])
+  @@index([tenantId, action, occurredAt(sort: Desc)])
+  @@index([tenantId, occurredAt(sort: Desc)], map: "audit_events_tenant_id_occurred_at_idx1")
+  @@index([tenantId, action, occurredAt(sort: Desc)], map: "audit_events_tenant_id_action_occurred_at_idx1")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "audit_events_tenant_id_occurred_at_idx2")
+  @@index([tenantId, action, occurredAt(sort: Desc)], map: "audit_events_tenant_id_action_occurred_at_idx2")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "audit_events_tenant_id_occurred_at_idx3")
+  @@index([tenantId, action, occurredAt(sort: Desc)], map: "audit_events_tenant_id_action_occurred_at_idx3")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "audit_events_tenant_id_occurred_at_idx4")
+  @@index([tenantId, action, occurredAt(sort: Desc)], map: "audit_events_tenant_action_occurred_idx")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "audit_events_tenant_occurred_idx")
   @@map("audit_events")
+}
+
+
+model audit_chain_verifications {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String    @db.Uuid
+  status             String    @default("RUNNING")
+  rows_checked       Int       @default(0)
+  first_break_row_id String?   @db.Uuid
+  first_break_reason String?
+  started_at         DateTime  @default(now()) @db.Timestamptz(6)
+  finished_at        DateTime? @db.Timestamptz(6)
+  tenants            Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, started_at(sort: Desc)], map: "audit_chain_verifications_tenant_idx")
 }

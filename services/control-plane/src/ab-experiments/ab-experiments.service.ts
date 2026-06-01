@@ -57,7 +57,7 @@ export class AbExperimentsService {
   listExperiments(tenantId: string, projectId: string, status?: ExperimentStatus) {
     if (status) {
       return this.prisma.$queryRawUnsafe<Row[]>(
-        `SELECT e.*, v.winner_name
+        `SELECT e.*, v.name AS winner_name
          FROM ab_experiments e
          LEFT JOIN ab_variants v ON v.id = e.winner_variant_id
          WHERE e.tenant_id = $1 AND e.project_id = $2 AND e.status = $3

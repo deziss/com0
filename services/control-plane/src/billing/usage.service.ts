@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
+import { UsageAlertsService } from '../usage-alerts/usage-alerts.service.js';
 
 interface UsageRow {
   id: string;
@@ -34,7 +35,10 @@ interface AggRow {
 
 @Injectable()
 export class UsageRecordService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly alerts: UsageAlertsService,
+  ) {}
 
   async record(
     tenantId: string,
@@ -70,6 +74,10 @@ export class UsageRecordService {
       opts.messageId ?? null,
       opts.idempotencyKey ?? null,
     );
+    // Best-effort threshold evaluation. Alerts firing on this record
+    // must not block the usage write itself; a missed eval just means
+    // the next record (or scheduled tick) catches the threshold.
+    this.alerts.evaluate().catch(() => undefined);
     return row ?? null;
   }
 

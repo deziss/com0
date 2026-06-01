@@ -53,19 +53,21 @@ export class WorkflowRunsService {
     opts: { workflowId?: string; status?: string; limit?: number } = {},
   ): Promise<WorkflowRun[]> {
     const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
+    let query = `SELECT * FROM workflow_runs WHERE tenant_id = $1::uuid AND project_id = $2::uuid`;
+    const params: any[] = [tenantId, projectId, limit];
+    
+    if (opts.workflowId) {
+      params.push(opts.workflowId);
+      query += ` AND workflow_id = $${params.length}::uuid`;
+    }
+    if (opts.status) {
+      params.push(opts.status);
+      query += ` AND status = $${params.length}`;
+    }
+    query += ` ORDER BY started_at DESC LIMIT $3`;
+
     type Row = RawRun;
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT * FROM workflow_runs
-       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
-         ${opts.workflowId ? `AND workflow_id = $4::uuid` : ''}
-         ${opts.status ? `AND status = $${opts.workflowId ? '5' : '4'}` : ''}
-       ORDER BY started_at DESC LIMIT $3`,
-      tenantId,
-      projectId,
-      limit,
-      ...(opts.workflowId ? [opts.workflowId] : []),
-      ...(opts.status ? [opts.status] : []),
-    );
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(query, ...params);
     return rows.map(toRun);
   }
 
@@ -173,10 +175,10 @@ export class WorkflowRunsService {
     await this.prisma.$transaction([
       this.prisma.$executeRawUnsafe(
         `INSERT INTO workflow_runs
-          (id, tenant_id, project_id, workflow_id, trigger_kind, trigger_payload,
+          (id, tenant_id, project_id, workflow_id, trigger_kind, trigger_json,
            status, parent_run_id)
          SELECT $1::uuid, tenant_id, project_id, workflow_id,
-                'replay', trigger_payload, 'RUNNING', id
+                'replay', trigger_json, 'RUNNING', id
          FROM workflow_runs WHERE id = $2::uuid`,
         newId,
         input.runId,

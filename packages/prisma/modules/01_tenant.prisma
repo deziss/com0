@@ -24,32 +24,128 @@ enum ComplianceTier {
 }
 
 model Tenant {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug            String          @unique
-  name            String
-  status          TenantStatus    @default(PENDING)
-  region          String          @default("us-east-1")     // home region
-  dataResidency   DataResidency   @default(US)
-  complianceTiers ComplianceTier[] @default([STANDARD])
-  brandingJson    Json?                                       // logo, colors, custom domain
-  metadataJson    Json?                                       // free-form annotations
-  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
-  deletedAt       DateTime?       @db.Timestamptz(6)
-
-  members         TenantMember[]
-  projects        Project[]
-  apiKeys         ApiKey[]
-  subscriptions   Subscription[]
-  auditEvents     AuditEvent[]
-  webhooks        Webhook[]
-  contacts        Contact[]
-  conversations   Conversation[]
-  messages        Message[]
-  templates       MessageTemplate[]
-  agents          AIAgent[]
-  knowledgeBases  KnowledgeBase[]
-  ssoConfigs      SsoConfig[]
+  id                                                                      String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                                                                    String                       @unique
+  name                                                                    String
+  status                                                                  TenantStatus                 @default(PENDING)
+  region                                                                  String                       @default("us-east-1")
+  dataResidency                                                           DataResidency                @default(US) @map("data_residency")
+  complianceTiers                                                         ComplianceTier[]             @default([STANDARD]) @map("compliance_tiers")
+  brandingJson                                                            Json?                        @map("branding_json")
+  metadataJson                                                            Json?                        @map("metadata_json")
+  createdAt                                                               DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                                               DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                                                               DateTime?                    @map("deleted_at") @db.Timestamptz(6)
+  ab_result_runs                                                          ab_result_runs[]
+  agent_budget_usage                                                      agent_budget_usage[]
+  agent_budgets                                                           agent_budgets[]
+  agent_cost_daily                                                        agent_cost_daily[]
+  agent_eval_suites                                                       agent_eval_suites[]
+  agent_skill_installs                                                    agent_skill_installs[]
+  agent_tool_calls                                                        agent_tool_calls[]
+  agents                                                                  AIAgent[]
+  api_key_rotations                                                       api_key_rotations[]
+  apiKeys                                                                 ApiKey[]
+  api_recording_config                                                    api_recording_config?
+  api_recordings                                                          api_recordings[]
+  audit_chain_verifications                                               audit_chain_verifications[]
+  auditEvents                                                             AuditEvent[]
+  bot_challenges                                                          bot_challenges[]
+  bot_verification_config                                                 bot_verification_config?
+  brand_safety_decisions                                                  brand_safety_decisions[]
+  brand_safety_policies                                                   brand_safety_policies[]
+  brand_safety_rules                                                      brand_safety_rules[]
+  browser_extension_installs                                              browser_extension_installs[]
+  bulk_jobs                                                               bulk_jobs[]
+  chaos_exercises                                                         chaos_exercises[]
+  churn_risk_scores                                                       churn_risk_scores[]
+  consent_events                                                          consent_events[]
+  contact_engagement_scores                                               contact_engagement_scores[]
+  contact_preferences                                                     contact_preferences[]
+  contact_tags                                                            contact_tags[]
+  contacts                                                                Contact[]
+  conversation_reassignments                                              conversation_reassignments[]
+  conversation_snoozes                                                    conversation_snoozes[]
+  conversation_transfers                                                  conversation_transfers[]
+  conversations                                                           Conversation[]
+  conversion_funnels                                                      conversion_funnels[]
+  cost_anomalies                                                          cost_anomalies[]
+  csat_responses                                                          csat_responses[]
+  csv_mappings                                                            csv_mappings[]
+  custom_field_schemas                                                    custom_field_schemas[]
+  deflection_events                                                       deflection_events[]
+  deploy_hooks                                                            deploy_hooks[]
+  dlp_hits                                                                dlp_hits[]
+  dlp_rules                                                               dlp_rules[]
+  dlq_messages                                                            dlq_messages[]
+  dlr_expectations                                                        dlr_expectations[]
+  dsr_requests                                                            dsr_requests[]
+  email_heatmap_daily                                                     email_heatmap_daily[]
+  email_heatmap_link_totals                                               email_heatmap_link_totals[]
+  feature_flag_overrides                                                  feature_flag_overrides[]
+  geo_fence_decisions                                                     geo_fence_decisions[]
+  geo_fences                                                              geo_fences[]
+  holiday_calendar_entries                                                holiday_calendar_entries[]
+  impersonation_sessions                                                  impersonation_sessions[]
+  journey_events                                                          journey_events[]
+  kb_ingestion_jobs                                                       kb_ingestion_jobs[]
+  knowledgeBases                                                          KnowledgeBase[]
+  lookup_cache                                                            lookup_cache[]
+  media_library_folders                                                   media_library_folders[]
+  media_library_items                                                     media_library_items[]
+  media_transcode_jobs                                                    media_transcode_jobs[]
+  message_attachments                                                     message_attachments[]
+  templates                                                               MessageTemplate[]
+  messages                                                                Message[]
+  oauth_apps                                                              oauth_apps[]
+  oauth_grants                                                            oauth_grants[]
+  onboarding_enrollments                                                  onboarding_enrollments?
+  onboarding_sends                                                        onboarding_sends[]
+  out_of_office_configs                                                   out_of_office_configs[]
+  persisted_queries                                                       persisted_queries[]
+  preference_center_configs                                               preference_center_configs[]
+  presence_heartbeats                                                     presence_heartbeats[]
+  pricing_quotes                                                          pricing_quotes[]
+  projects                                                                Project[]
+  promo_redemptions                                                       promo_redemptions[]
+  prompt_library_entries                                                  prompt_library_entries[]
+  provider_credentials                                                    provider_credentials[]
+  proxy_sessions                                                          proxy_sessions[]
+  rate_limit_overrides                                                    rate_limit_overrides[]
+  reseller_relationships_reseller_relationships_child_tenant_idTotenants  reseller_relationships?      @relation("reseller_relationships_child_tenant_idTotenants")
+  reseller_relationships_reseller_relationships_parent_tenant_idTotenants reseller_relationships[]     @relation("reseller_relationships_parent_tenant_idTotenants")
+  residency_migrations                                                    residency_migrations[]
+  resource_snapshots                                                      resource_snapshots[]
+  saved_replies                                                           saved_replies[]
+  scheduled_imports                                                       scheduled_imports[]
+  scheduled_reports                                                       scheduled_reports[]
+  siem_forwarders                                                         siem_forwarders[]
+  sla_policies                                                            sla_policies[]
+  slack_destinations                                                      slack_destinations[]
+  smart_segments                                                          smart_segments[]
+  ssoConfigs                                                              SsoConfig[]
+  step_up_challenges                                                      step_up_challenges[]
+  step_up_flows                                                           step_up_flows[]
+  subscriptions                                                           Subscription[]
+  survey_definitions                                                      survey_definitions[]
+  survey_responses                                                        survey_responses[]
+  template_translations                                                   template_translations[]
+  tenant_clones_tenant_clones_destination_tenant_idTotenants              tenant_clones[]              @relation("tenant_clones_destination_tenant_idTotenants")
+  tenant_clones_tenant_clones_source_tenant_idTotenants                   tenant_clones[]              @relation("tenant_clones_source_tenant_idTotenants")
+  tenant_exports                                                          tenant_exports[]
+  tenant_locale_settings                                                  tenant_locale_settings?
+  members                                                                 TenantMember[]
+  trial_episodes                                                          trial_episodes[]
+  two_factor_enrollments                                                  two_factor_enrollments[]
+  usage_alerts                                                            usage_alerts[]
+  verifications                                                           verifications[]
+  verify_totp_enrollments                                                 verify_totp_enrollments[]
+  voice_recordings                                                        voice_recordings[]
+  voice_transcription_jobs                                                voice_transcription_jobs[]
+  warmup_ramps                                                            warmup_ramps[]
+  webhook_replay_jobs                                                     webhook_replay_jobs[]
+  webhooks                                                                Webhook[]
+  webrtc_rooms                                                            webrtc_rooms[]
 
   @@index([status])
   @@index([region])
@@ -57,30 +153,43 @@ model Tenant {
 }
 
 enum MemberRole {
-  SUPERADMIN      // full control
-  ADMIN           // manage tenant + members + billing
-  DEVELOPER       // read/write API + projects
-  OPERATOR        // send messages + manage templates
-  VIEWER          // read-only
-  BILLING         // billing-only access
+  SUPERADMIN
+  ADMIN
+  DEVELOPER
+  OPERATOR
+  VIEWER
+  BILLING
 }
 
 model TenantMember {
-  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String     @db.Uuid
-  userId      String     @db.Uuid
-  role        MemberRole @default(VIEWER)
-  invitedBy   String?    @db.Uuid
-  acceptedAt  DateTime?  @db.Timestamptz(6)
-  createdAt   DateTime   @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime   @updatedAt @db.Timestamptz(6)
-
-  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String     @map("tenant_id") @db.Uuid
+  userId     String     @map("user_id") @db.Uuid
+  role       MemberRole @default(VIEWER)
+  invitedBy  String?    @map("invited_by") @db.Uuid
+  acceptedAt DateTime?  @map("accepted_at") @db.Timestamptz(6)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, userId])
   @@index([tenantId])
   @@index([userId])
+  @@index([tenantId, role])
+  @@index([userId], map: "tenant_members_user_id_idx1")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx1")
+  @@index([userId], map: "tenant_members_user_id_idx2")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx2")
+  @@index([userId], map: "tenant_members_user_id_idx3")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx3")
+  @@index([userId], map: "tenant_members_user_id_idx4")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx4")
+  @@index([userId], map: "tenant_members_user_id_idx5")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx5")
+  @@index([userId], map: "tenant_members_user_id_idx6")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx6")
+  @@index([userId], map: "tenant_members_user_id_idx7")
   @@map("tenant_members")
 }
 
@@ -96,18 +205,104 @@ enum SsoKind {
 }
 
 model SsoConfig {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId     String   @db.Uuid
-  kind         SsoKind
-  enabled      Boolean  @default(false)
-  configJson   Json                          // strategy-specific (issuer, certs, attribute map)
-  domainHints  String[]                      // auto-route email domains to this provider
-  createdAt    DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
-
-  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  kind        SsoKind
+  enabled     Boolean  @default(false)
+  configJson  Json     @map("config_json")
+  domainHints String[] @map("domain_hints")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, kind])
   @@index([tenantId])
+  @@index([tenantId], map: "sso_configs_tenant_idx")
   @@map("sso_configs")
 }
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+
+model tenant_clones {
+  id                                                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_tenant_id                                     String    @db.Uuid
+  destination_tenant_id                                String    @db.Uuid
+  requested_by                                         String    @db.Uuid
+  scope                                                String    @default("FULL")
+  redaction                                            String    @default("STRICT")
+  status                                               String    @default("QUEUED")
+  summary_json                                         Json?
+  error_message                                        String?
+  queued_at                                            DateTime  @default(now()) @db.Timestamptz(6)
+  started_at                                           DateTime? @db.Timestamptz(6)
+  completed_at                                         DateTime? @db.Timestamptz(6)
+  revoked_at                                           DateTime? @db.Timestamptz(6)
+  revoked_by                                           String?   @db.Uuid
+  tenants_tenant_clones_destination_tenant_idTotenants Tenant    @relation("tenant_clones_destination_tenant_idTotenants", fields: [destination_tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants_tenant_clones_source_tenant_idTotenants      Tenant    @relation("tenant_clones_source_tenant_idTotenants", fields: [source_tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([source_tenant_id, queued_at(sort: Desc)], map: "tenant_clones_source_idx")
+}
+
+model tenant_exports {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String    @db.Uuid
+  requested_by  String    @db.Uuid
+  project_scope String?   @db.Uuid
+  scope         String    @default("FULL")
+  status        String    @default("QUEUED")
+  manifest_json Json?
+  s3_bucket     String?
+  s3_key        String?
+  bytes_total   BigInt?
+  sha256        String?
+  expires_at    DateTime? @db.Timestamptz(6)
+  error_message String?
+  queued_at     DateTime  @default(now()) @db.Timestamptz(6)
+  started_at    DateTime? @db.Timestamptz(6)
+  completed_at  DateTime? @db.Timestamptz(6)
+  tenants       Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, queued_at(sort: Desc)], map: "tenant_exports_tenant_idx")
+}
+
+model tenant_llm_credentials {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String    @db.Uuid
+  provider         String    @db.VarChar(40)
+  label            String    @db.VarChar(120)
+  encrypted_secret Bytes
+  key_fingerprint  String    @db.Char(16)
+  key_last4        String    @db.Char(4)
+  endpoint         String?
+  enabled          Boolean   @default(true)
+  created_by       String?   @db.Uuid
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  rotated_at       DateTime? @db.Timestamptz(6)
+  last_used_at     DateTime? @db.Timestamptz(6)
+  deleted_at       DateTime? @db.Timestamptz(6)
+}
+
+model tenant_locale_settings {
+  tenant_id                  String   @id @db.Uuid
+  fallback_locale            String   @default("en")
+  supported_locales          String[] @default(["en"])
+  machine_translate_provider String?
+  updated_at                 DateTime @default(now()) @db.Timestamptz(6)
+  tenants                    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
