@@ -153,15 +153,19 @@ export class AgentSkillsService {
     tenantId: string;
     includeGlobal?: boolean;
   }): Promise<AgentSkill[]> {
-    const params: unknown[] = [input.tenantId];
-    let visClause = `tenant_id = $1::uuid`;
-    if (input.includeGlobal) {
-      visClause = `(tenant_id = $1::uuid OR visibility = 'GLOBAL')`;
-    }
-    const rows = await this.prisma.$queryRawUnsafe<RawSkill[]>(
-      `SELECT * FROM agent_skills WHERE ${visClause} ORDER BY name`,
-      ...params,
-    );
+    const rows = input.includeGlobal
+      ? await this.prisma.$queryRawUnsafe<RawSkill[]>(
+          `SELECT * FROM agent_skills
+           WHERE (tenant_id = $1::uuid OR visibility = 'GLOBAL')
+           ORDER BY name`,
+          input.tenantId,
+        )
+      : await this.prisma.$queryRawUnsafe<RawSkill[]>(
+          `SELECT * FROM agent_skills
+           WHERE tenant_id = $1::uuid
+           ORDER BY name`,
+          input.tenantId,
+        );
     return rows.map(toSkill);
   }
 
@@ -173,16 +177,18 @@ export class AgentSkillsService {
   }
 
   async getSkill(input: { id: string; tenantId?: string }): Promise<AgentSkill | null> {
-    const params: unknown[] = [input.id];
-    let scope = '';
-    if (input.tenantId) {
-      params.push(input.tenantId);
-      scope = `AND (tenant_id = $2::uuid OR visibility = 'GLOBAL')`;
-    }
-    const [row] = await this.prisma.$queryRawUnsafe<RawSkill[]>(
-      `SELECT * FROM agent_skills WHERE id = $1::uuid ${scope}`,
-      ...params,
-    );
+    const [row] = input.tenantId
+      ? await this.prisma.$queryRawUnsafe<RawSkill[]>(
+          `SELECT * FROM agent_skills
+           WHERE id = $1::uuid AND (tenant_id = $2::uuid OR visibility = 'GLOBAL')`,
+          input.id,
+          input.tenantId,
+        )
+      : await this.prisma.$queryRawUnsafe<RawSkill[]>(
+          `SELECT * FROM agent_skills
+           WHERE id = $1::uuid`,
+          input.id,
+        );
     return row ? toSkill(row) : null;
   }
 

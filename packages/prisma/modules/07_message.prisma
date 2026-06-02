@@ -53,10 +53,14 @@ model Message {
   bodyDigest          String?               @map("body_digest")
   bodyLength          Int?                  @map("body_length")
   bodyEncryptedRef    String?               @map("body_encrypted_ref")
+  provider            String?
+  campaignId          String?               @map("campaign_id") @db.Uuid
+  bodyPreview         String?               @map("body_preview")
+  metadataJson        Json?                 @map("metadata_json")
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt           DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   message_attachments message_attachments[]
-  events              MessageEvent[]
+  messageEvents       MessageEvent[]        @relation("MessageToMessageEvent")
   conversation        Conversation?         @relation(fields: [conversationId], references: [id])
   project             Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tenant              Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -89,6 +93,15 @@ model Message {
   @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx6")
   @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx6")
   @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx6")
+  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx7")
+  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx7")
+  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx7")
+  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx8")
+  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx8")
+  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx8")
+  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx9")
+  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx9")
+  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx9")
   @@map("messages")
 }
 
@@ -98,13 +111,22 @@ enum MessageEventKind {
   CREATED
   ENQUEUED
   DISPATCH_STARTED
+  DISPATCHING
+  ACCEPTED
+  QUEUED
   PROVIDER_ACCEPTED
   PROVIDER_REJECTED
+  SENT
+  DELIVERED
   DELIVERY_RECEIPT
   READ
+  OPENED
   CLICKED
+  REPLY_RECEIVED
   BOUNCED
+  UNSUBSCRIBED
   COMPLAINT
+  COMPLAINED
   FAILED
   RETRY_SCHEDULED
   CANCELLED
@@ -112,15 +134,22 @@ enum MessageEventKind {
 }
 
 model MessageEvent {
-  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  messageId   String           @map("message_id") @db.Uuid
-  kind        MessageEventKind
-  occurredAt  DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(6)
-  source      String
-  detailsJson Json?            @map("details_json")
-  message     Message          @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  id              String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  messageId       String   @map("message_id") @db.Uuid
+  tenantId        String?  @map("tenant_id") @db.Uuid
+  projectId       String?  @map("project_id") @db.Uuid
+  kind            String   @db.VarChar(40)
+  source          String?  @db.VarChar(60)
+  providerEventId String?  @map("provider_event_id") @db.VarChar(255)
+  occurredAt      DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  detailsJson     Json?    @map("details_json")
+  message         Message  @relation("MessageToMessageEvent", fields: [messageId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([messageId, occurredAt])
+  @@id([id, occurredAt])
+  @@index([messageId, occurredAt(sort: Desc)])
+  @@index([tenantId, projectId, occurredAt(sort: Desc)])
+  @@index([tenantId, projectId, kind, occurredAt(sort: Desc)])
+  @@index([tenantId, projectId, messageId, occurredAt(sort: Desc)])
   @@map("message_events")
 }
 
@@ -219,10 +248,15 @@ model inbound_routing_rules {
   auto_reply_template_id       String?                        @db.Uuid
   ai_agent_id                  String?                        @db.Uuid
   fallthrough_on_error         Boolean                        @default(true)
+  match_json                   Json                           @default("{}")
+  action_json                  Json                           @default("{}")
+  match_count                  BigInt                         @default(0)
+  last_matched_at              DateTime?                      @db.Timestamptz(6)
   created_at                   DateTime                       @default(now()) @db.Timestamptz(6)
   updated_at                   DateTime                       @default(now()) @db.Timestamptz(6)
   inbound_routing_test_results inbound_routing_test_results[]
 
+  @@index([project_id, channel, priority], map: "inbound_routing_rules_project_channel_priority_idx")
   @@index([project_id, priority, enabled], map: "inbound_routing_rules_project_priority_idx")
 }
 
@@ -324,9 +358,20 @@ model message_retry_policies {
 }
 
 model outbox_messages {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  project_id      String?   @db.Uuid
+  channel         String?   @db.VarChar(20)
+  payload_json    Json      @default("{}")
+  source_type     String    @db.VarChar(80)
+  source_id       String    @db.Uuid
+  idempotency_key String?   @unique @db.VarChar(255)
+  status          String    @default("PENDING") @db.VarChar(20)
+  error_message   String?
+  attempts        Int       @default(0)
+  published_at    DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, created_at(sort: Desc)], map: "outbox_tenant_idx")
 }

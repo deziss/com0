@@ -60,7 +60,7 @@ export class AbExperimentsService {
         `SELECT e.*, v.name AS winner_name
          FROM ab_experiments e
          LEFT JOIN ab_variants v ON v.id = e.winner_variant_id
-         WHERE e.tenant_id = $1 AND e.project_id = $2 AND e.status = $3
+         WHERE e.tenant_id = $1::uuid AND e.project_id = $2::uuid AND e.status::text = $3
          ORDER BY e.created_at DESC`,
         tenantId, projectId, status,
       );
@@ -69,7 +69,7 @@ export class AbExperimentsService {
       `SELECT e.*, v.name AS winner_name
        FROM ab_experiments e
        LEFT JOIN ab_variants v ON v.id = e.winner_variant_id
-       WHERE e.tenant_id = $1 AND e.project_id = $2
+       WHERE e.tenant_id = $1::uuid AND e.project_id = $2::uuid
        ORDER BY e.created_at DESC`,
       tenantId, projectId,
     );
@@ -80,7 +80,7 @@ export class AbExperimentsService {
       `SELECT e.*, v.name AS winner_name
        FROM ab_experiments e
        LEFT JOIN ab_variants v ON v.id = e.winner_variant_id
-       WHERE e.id = $1 AND e.tenant_id = $2`,
+       WHERE e.id = $1::uuid AND e.tenant_id = $2::uuid`,
       id, tenantId,
     );
     if (!rows.length) throw new NotFoundException('Experiment not found');
@@ -92,7 +92,7 @@ export class AbExperimentsService {
       `INSERT INTO ab_experiments
          (tenant_id, project_id, name, description, channel,
           primary_metric, win_threshold, min_sample, traffic_pct)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9)
        RETURNING *`,
       input.tenantId,
       input.projectId,
@@ -124,7 +124,7 @@ export class AbExperimentsService {
       `UPDATE ab_experiments
        SET status = 'RUNNING', started_at = COALESCE(started_at, now()),
            updated_at = now()
-       WHERE id = $1 AND tenant_id = $2 RETURNING *`,
+       WHERE id = $1::uuid AND tenant_id = $2::uuid RETURNING *`,
       id, tenantId,
     );
     return rows[0];
@@ -134,7 +134,7 @@ export class AbExperimentsService {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `UPDATE ab_experiments
        SET status = 'PAUSED', updated_at = now()
-       WHERE id = $1 AND tenant_id = $2 AND status = 'RUNNING'
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND status::text = 'RUNNING'
        RETURNING *`,
       id, tenantId,
     );
@@ -162,8 +162,8 @@ export class AbExperimentsService {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `UPDATE ab_experiments
        SET status = 'CONCLUDED', concluded_at = now(),
-           winner_variant_id = $3, updated_at = now()
-       WHERE id = $1 AND tenant_id = $2 RETURNING *`,
+           winner_variant_id = $3::uuid, updated_at = now()
+       WHERE id = $1::uuid AND tenant_id = $2::uuid RETURNING *`,
       id, tenantId, winnerId ?? null,
     );
     return rows[0];
@@ -173,7 +173,7 @@ export class AbExperimentsService {
 
   listVariants(experimentId: string) {
     return this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT * FROM ab_variants WHERE experiment_id = $1 ORDER BY created_at`,
+      `SELECT * FROM ab_variants WHERE experiment_id = $1::uuid ORDER BY created_at`,
       experimentId,
     );
   }
@@ -182,7 +182,7 @@ export class AbExperimentsService {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `INSERT INTO ab_variants
          (experiment_id, name, template_id, traffic_share, is_control)
-       VALUES ($1,$2,$3,$4,$5)
+       VALUES ($1::uuid,$2,$3::uuid,$4,$5)
        RETURNING *`,
       input.experimentId,
       input.name,
@@ -205,7 +205,7 @@ export class AbExperimentsService {
          conversions   = conversions   + $6,
          unsubscribes  = unsubscribes  + $7,
          revenue_cents = revenue_cents + $8
-       WHERE id = $1`,
+       WHERE id = $1::uuid`,
       input.variantId,
       input.sends ?? 0,
       input.deliveries ?? 0,
@@ -223,7 +223,7 @@ export class AbExperimentsService {
   async enroll(experimentId: string, contactId: string): Promise<{ variantId: string }> {
     const existing = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT variant_id FROM ab_enrollments
-       WHERE experiment_id = $1 AND contact_id = $2`,
+       WHERE experiment_id = $1::uuid AND contact_id = $2::uuid`,
       experimentId, contactId,
     );
     if (existing.length) return { variantId: existing[0]['variant_id'] as string };
@@ -243,7 +243,7 @@ export class AbExperimentsService {
 
     await this.prisma.$executeRawUnsafe(
       `INSERT INTO ab_enrollments (experiment_id, variant_id, contact_id)
-       VALUES ($1,$2,$3)
+       VALUES ($1::uuid,$2::uuid,$3::uuid)
        ON CONFLICT (experiment_id, contact_id) DO NOTHING`,
       experimentId, chosen['id'], contactId,
     );
@@ -257,7 +257,7 @@ export class AbExperimentsService {
     const expRows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT e.* FROM ab_experiments e
        JOIN ab_variants v ON v.experiment_id = e.id
-       WHERE v.id = $1`,
+       WHERE v.id = $1::uuid`,
       anyVariantId,
     );
     if (!expRows.length) return;
@@ -310,7 +310,7 @@ export class AbExperimentsService {
       }
 
       await this.prisma.$executeRawUnsafe(
-        `UPDATE ab_variants SET win_probability = $1 WHERE id = $2`,
+        `UPDATE ab_variants SET win_probability = $1 WHERE id = $2::uuid`,
         Math.min(1, Math.max(0, winProb)),
         v['id'],
       );

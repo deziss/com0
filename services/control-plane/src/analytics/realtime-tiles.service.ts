@@ -116,40 +116,40 @@ export class RealtimeTilesService implements OnModuleInit, OnModuleDestroy {
        SELECT 'messages.sent_1m' AS metric,
               COUNT(*)::bigint AS value
          FROM messages
-         WHERE "tenantId" = $1::uuid
-           AND ("projectId" = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
+         WHERE tenant_id = $1::uuid
+           AND (project_id = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
            AND direction = 'OUTBOUND'
-           AND "createdAt" >= now() - interval '1 minute'
+           AND created_at >= now() - interval '1 minute'
        UNION ALL
        SELECT 'messages.delivered_1m',
               COUNT(*)::bigint
          FROM messages
-         WHERE "tenantId" = $1::uuid
-           AND ("projectId" = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
+         WHERE tenant_id = $1::uuid
+           AND (project_id = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
            AND status = 'DELIVERED'
-           AND "deliveredAt" >= now() - interval '1 minute'
+           AND delivered_at >= now() - interval '1 minute'
        UNION ALL
        SELECT 'messages.failed_1m',
               COUNT(*)::bigint
          FROM messages
-         WHERE "tenantId" = $1::uuid
-           AND ("projectId" = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
+         WHERE tenant_id = $1::uuid
+           AND (project_id = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
            AND status = 'FAILED'
-           AND "failedAt" >= now() - interval '1 minute'
+           AND failed_at >= now() - interval '1 minute'
        UNION ALL
        SELECT 'conversations.open',
               COUNT(*)::bigint
          FROM conversations
-         WHERE "tenantId" = $1::uuid
-           AND ("projectId" = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
+         WHERE tenant_id = $1::uuid
+           AND (project_id = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
            AND state = 'OPEN'
        UNION ALL
        SELECT 'webhooks.dlq',
               COUNT(*)::bigint
          FROM webhook_deliveries d
-         JOIN webhooks w ON w.id = d."webhookId"
-         WHERE w."tenantId" = $1::uuid
-           AND ("projectId" = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
+         JOIN webhooks w ON w.id = d.webhook_id
+         WHERE w.tenant_id = $1::uuid
+           AND (w.project_id = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
            AND d.status = 'DEAD_LETTER'
        UNION ALL
        SELECT 'sla.breaches_open',
@@ -189,18 +189,18 @@ export class RealtimeTilesService implements OnModuleInit, OnModuleDestroy {
     // don't have N NOTIFYs racing.
     type Row = { tenant_id: string; project_id: string | null; metric: TileKey; value: bigint };
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT "tenantId" AS tenant_id, "projectId" AS project_id,
+      `SELECT tenant_id, project_id,
               'conversations.open'::text AS metric,
               COUNT(*)::bigint AS value
        FROM conversations WHERE state = 'OPEN'
-       GROUP BY "tenantId", "projectId"
+       GROUP BY tenant_id, project_id
        UNION ALL
-       SELECT w."tenantId", w."projectId",
+       SELECT w.tenant_id, w.project_id,
               'webhooks.dlq', COUNT(*)::bigint
        FROM webhook_deliveries d
-       JOIN webhooks w ON w.id = d."webhookId"
+       JOIN webhooks w ON w.id = d.webhook_id
        WHERE d.status = 'DEAD_LETTER'
-       GROUP BY w."tenantId", w."projectId"
+       GROUP BY w.tenant_id, w.project_id
        UNION ALL
        SELECT tenant_id, project_id,
               'sla.breaches_open', COUNT(*)::bigint
@@ -210,11 +210,11 @@ export class RealtimeTilesService implements OnModuleInit, OnModuleDestroy {
     const observedAt = new Date().toISOString();
     for (const r of rows) {
       this.publish({
-        tenantId: r.tenant_id,
-        projectId: r.project_id,
-        key: r.metric,
-        delta: Number(r.value),
-        observedAt,
+          tenantId: r.tenant_id,
+          projectId: r.project_id,
+          key: r.metric,
+          delta: Number(r.value),
+          observedAt,
       });
     }
   }

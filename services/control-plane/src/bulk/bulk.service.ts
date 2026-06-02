@@ -159,21 +159,19 @@ export class BulkService {
     const BATCH = 500;
     for (let i = 0; i < validatedRows.length; i += BATCH) {
       const slice = validatedRows.slice(i, i + BATCH);
-      const values = slice
-        .map((_, idx) => {
-          const seq = i + idx;
-          const base = idx * 4;
-          return `($1::uuid, ${seq}, $${base + 2}, $${base + 3}::jsonb, 'VALIDATED', $${base + 4})`;
-        })
-        .join(', ');
-      const params: unknown[] = [id];
-      slice.forEach((r, idx) => {
-        params.push(r.recipient, JSON.stringify(r.variables ?? {}), schedule[i + idx].toISOString());
-        void idx;
-      });
-      await this.prisma.$executeRawUnsafe(
-        `INSERT INTO bulk_job_rows (job_id, row_seq, recipient, variables_json, status, scheduled_for) VALUES ${values}`,
-        ...params,
+      await this.prisma.$transaction(
+        slice.map((r, idx) =>
+          this.prisma.$executeRawUnsafe(
+            `INSERT INTO bulk_job_rows
+              (job_id, row_seq, recipient, variables_json, status, scheduled_for)
+             VALUES ($1::uuid, $2, $3, $4::jsonb, 'VALIDATED', $5)`,
+            id,
+            i + idx,
+            r.recipient,
+            JSON.stringify(r.variables ?? {}),
+            schedule[i + idx].toISOString(),
+          )
+        )
       );
     }
     return this.get(input.tenantId, id);
@@ -302,13 +300,13 @@ export class BulkService {
     const rows = await this.prisma.$queryRawUnsafe<RawJob[]>(
       `SELECT * FROM bulk_jobs
        WHERE tenant_id = $1::uuid AND project_id = $2::uuid
-         ${opts.status ? `AND status = $4` : ''}
+         AND ($4::text IS NULL OR status = $4)
        ORDER BY created_at DESC
        LIMIT $3`,
       tenantId,
       projectId,
       limit,
-      ...(opts.status ? [opts.status] : []),
+      opts.status ?? null,
     );
     return rows.map(toJob);
   }

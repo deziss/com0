@@ -189,10 +189,10 @@ export class InboundClassifierService {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT COUNT(*)::bigint AS count
        FROM messages
-       WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
          AND direction = 'INBOUND'
-         AND "fromIdentifier" = $3
-         AND "createdAt" > now() - ($4 || ' milliseconds')::interval`,
+         AND from_identifier = $3
+         AND created_at > now() - ($4 || ' milliseconds')::interval`,
       input.tenantId,
       input.projectId,
       input.fromIdentifier,
@@ -210,15 +210,15 @@ export class InboundClassifierService {
     const [spamRows, complaintRows] = await Promise.all([
       this.prisma.$queryRawUnsafe<SpamRow[]>(
         `SELECT COUNT(*)::bigint AS count FROM audit_events
-         WHERE "tenantId" = $1::uuid AND action = 'inbound.classified_spam'
-           AND ("metadataJson" ->> 'fromIdentifier') = $2
-           AND "createdAt" > now() - interval '30 days'`,
+         WHERE tenant_id = $1::uuid AND action = 'inbound.classified_spam'
+           AND (metadata_json ->> 'fromIdentifier') = $2
+           AND occurred_at > now() - interval '30 days'`,
         input.tenantId,
         input.fromIdentifier,
       ).catch(() => [{ count: 0n }] as SpamRow[]),
       this.prisma.$queryRawUnsafe<ComplaintRow[]>(
         `SELECT COUNT(*)::bigint AS count FROM suppression_entries
-         WHERE "tenantId" = $1::uuid AND identifier = $2 AND reason = 'COMPLAINT'`,
+         WHERE tenant_id = $1::uuid AND identifier = $2 AND reason = 'COMPLAINT'`,
         input.tenantId,
         input.fromIdentifier,
       ).catch(() => [{ count: 0n }] as ComplaintRow[]),

@@ -51,7 +51,7 @@ export class SocialDmService {
       `INSERT INTO social_dm_accounts
          (project_id, platform, display_name, platform_account_id,
           credentials_enc, webhook_secret, scopes, metadata_json, token_expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text[],$9::jsonb,$10)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::text[],$8::jsonb,$9)
        RETURNING id, project_id, platform, display_name, status, created_at`,
       projectId, input.platform, input.displayName, input.platformAccountId,
       input.credentialsEnc ?? null, input.webhookSecret ?? null,

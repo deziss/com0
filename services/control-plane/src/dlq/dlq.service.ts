@@ -90,7 +90,7 @@ export class DlqService {
        FROM dlq_messages
        WHERE tenant_id = $1::uuid ${clauses.join(' ')}
        ORDER BY enqueued_at DESC
-       LIMIT $${params.length}`,
+       ${'LIMIT $' + params.length}`,
       ...params,
     );
     return rows.map(toMessage);

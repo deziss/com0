@@ -142,27 +142,27 @@ export class SenderHealthService {
          COUNT(*) FILTER (
            WHERE EXISTS (
              SELECT 1 FROM message_events e
-             WHERE e."messageId" = m.id AND e.kind IN ('BOUNCED')
+             WHERE e.message_id = m.id AND e.kind IN ('BOUNCED')
            )
          ) AS bounces,
          COUNT(*) FILTER (
            WHERE EXISTS (
              SELECT 1 FROM message_events e
-             WHERE e."messageId" = m.id AND e.kind = 'COMPLAINT'
+             WHERE e.message_id = m.id AND e.kind = 'COMPLAINT'
            )
          ) AS complaints,
          COUNT(*) FILTER (WHERE m.status = 'FAILED') AS failures,
          COUNT(*) FILTER (
            WHERE EXISTS (
              SELECT 1 FROM suppression_entries s
-             WHERE s.identifier = m."toIdentifier"
+             WHERE s.identifier = m.to_identifier
                AND s.reason = 'OPT_OUT'
-               AND s."createdAt" >= $2::timestamptz
+               AND s.created_at >= $2::timestamptz
            )
          ) AS opt_outs
        FROM messages m
-       WHERE m."senderIdentityId" = $1::uuid
-         AND m."createdAt" >= $2::timestamptz`,
+       WHERE m.sender_identity_id = $1::uuid
+         AND m.created_at >= $2::timestamptz`,
       senderId,
       since,
     );

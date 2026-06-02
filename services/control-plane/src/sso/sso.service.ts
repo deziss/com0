@@ -148,32 +148,42 @@ export class SsoService {
     domainHint?: string;
   }): Promise<SsoConfig> {
     const current = await this.get(input.tenantId, input.id);
-    const sets: string[] = ['updated_at = now()'];
-    const params: unknown[] = [input.id, input.tenantId];
-    const push = (col: string, val: unknown) => {
-      params.push(val);
-      sets.push(`${col} = $${params.length}`);
-    };
-    if (input.name !== undefined) push('name', input.name);
-    if (input.status !== undefined) push('status', input.status);
-    if (input.idpMetadataUrl !== undefined) push('idp_metadata_url', input.idpMetadataUrl);
-    if (input.idpMetadataXml !== undefined) push('idp_metadata_xml', input.idpMetadataXml);
-    if (input.attributeMap !== undefined) push('attribute_map', JSON.stringify(input.attributeMap));
-    if (input.issuerUrl !== undefined) push('issuer_url', input.issuerUrl);
-    if (input.clientId !== undefined) push('client_id', input.clientId);
-    if (input.clientSecret !== undefined) {
-      push('client_secret_enc', encryptSecret(input.clientSecret, input.tenantId));
-    }
-    if (input.scopes !== undefined) push('scopes', input.scopes);
-    if (input.jitProvisioning !== undefined) push('jit_provisioning', input.jitProvisioning);
-    if (input.jitDefaultRole !== undefined) push('jit_default_role', input.jitDefaultRole);
-    if (input.domainHint !== undefined) push('domain_hint', input.domainHint);
-    if (sets.length > 1) {
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE sso_configs SET ${sets.join(',')} WHERE id = $1::uuid AND tenant_id = $2::uuid`,
-        ...params,
-      );
-    }
+    
+    // Convert undefined to null for COALESCE. If a value is provided, it replaces the column.
+    // Note: This prevents explicitly setting fields to NULL via the update API,
+    // which matches the previous dynamic builder behavior (since input fields don't allow null).
+    const secretEnc = input.clientSecret !== undefined ? encryptSecret(input.clientSecret, input.tenantId) : null;
+    
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE sso_configs SET
+         updated_at = now(),
+         name = COALESCE($3, name),
+         status = COALESCE($4, status),
+         idp_metadata_url = COALESCE($5, idp_metadata_url),
+         idp_metadata_xml = COALESCE($6, idp_metadata_xml),
+         attribute_map = COALESCE($7::jsonb, attribute_map),
+         issuer_url = COALESCE($8, issuer_url),
+         client_id = COALESCE($9, client_id),
+         client_secret_enc = COALESCE($10, client_secret_enc),
+         scopes = COALESCE($11::text[], scopes),
+         jit_provisioning = COALESCE($12::boolean, jit_provisioning),
+         jit_default_role = COALESCE($13, jit_default_role),
+         domain_hint = COALESCE($14, domain_hint)
+       WHERE id = $1::uuid AND tenant_id = $2::uuid`,
+       input.id, input.tenantId,
+       input.name ?? null,
+       input.status ?? null,
+       input.idpMetadataUrl ?? null,
+       input.idpMetadataXml ?? null,
+       input.attributeMap ? JSON.stringify(input.attributeMap) : null,
+       input.issuerUrl ?? null,
+       input.clientId ?? null,
+       secretEnc ?? null,
+       input.scopes ?? null,
+       input.jitProvisioning ?? null,
+       input.jitDefaultRole ?? null,
+       input.domainHint ?? null,
+    );
     void current; // suppress unused warning — current was fetched to confirm existence
     return this.get(input.tenantId, input.id);
   }

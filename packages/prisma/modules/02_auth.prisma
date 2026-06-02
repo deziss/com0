@@ -17,7 +17,7 @@ model User {
   locale                String                  @default("en")
   timezone              String                  @default("UTC")
   createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt             DateTime?               @map("deleted_at") @db.Timestamptz(6)
   failedLoginAttempts   Int                     @default(0) @map("failed_login_attempts") @db.SmallInt
   lockedUntil           DateTime?               @map("locked_until") @db.Timestamptz(6)
@@ -52,6 +52,11 @@ model RefreshToken {
   @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx4")
   @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx5")
   @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx6")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx7")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx8")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx9")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx10")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx11")
   @@map("refresh_tokens")
 }
 
@@ -73,7 +78,7 @@ model SocialAccount {
   email      String?        @db.Citext
   rawProfile Json?          @map("raw_profile")
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt  DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerId])
@@ -105,7 +110,7 @@ model ApiKey {
   revokedAt               DateTime?                 @map("revoked_at") @db.Timestamptz(6)
   createdById             String?                   @map("created_by_id") @db.Uuid
   createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy               User?                     @relation("ApiKeyCreator", fields: [createdById], references: [id])
   project                 Project?                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tenant                  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -156,6 +161,11 @@ model custom_role_permissions {
   @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx5")
   @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx6")
   @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx7")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx8")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx9")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx10")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx11")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx12")
 }
 
 
@@ -258,6 +268,11 @@ model password_reset_tokens {
   @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx5")
   @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx6")
   @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx7")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx8")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx9")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx10")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx11")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx12")
 }
 
 
@@ -401,29 +416,24 @@ model verify_totp_enrollments {
 
 
 model saml_idp_configs {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id   String?   @db.Uuid
-  project_id  String?   @db.Uuid
-  entry_point String?
-  issuer      String?
-  cert        String?
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  entry_point String
+  issuer      String
+  cert        String
   slo_url     String?
-  enabled     Boolean   @default(true)
-  created_at  DateTime? @db.Timestamptz(6)
-  updated_at  DateTime? @db.Timestamptz(6)
-  
-  @@index([tenant_id])
+  enabled     Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
 }
 
 
 
 model saml_sp_configs {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id   String?   @db.Uuid
-  project_id  String?   @db.Uuid
-  sp_cert     String?
-  created_at  DateTime? @db.Timestamptz(6)
-  updated_at  DateTime? @db.Timestamptz(6)
-  
-  @@index([tenant_id])
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String   @unique(map: "saml_sp_configs_tenant_id_idx") @db.Uuid
+  sp_cert        String
+  sp_private_key String
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
 }

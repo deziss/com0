@@ -10,6 +10,7 @@ export type SenderStatus = 'PENDING' | 'VERIFYING' | 'VERIFIED' | 'ACTIVE' | 'SU
 export interface CreateSenderInput {
   tenantId: string;
   projectId: string;
+  channel: string;
   kind: SenderKind;
   address: string;
   displayName: string;
@@ -23,6 +24,7 @@ interface SenderRow {
   id: string;
   tenant_id: string;
   project_id: string;
+  channel: string;
   kind: string;
   display_name: string;
   address: string;
@@ -56,12 +58,13 @@ export class SenderIdentityService {
 
     const [row] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
       `INSERT INTO sender_identities
-         (tenant_id, project_id, kind, display_name, address,
+         (tenant_id, project_id, channel, kind, display_name, address,
           provider, country_code, capabilities, status, config_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text[],$9,$10::jsonb)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10,$11::jsonb)
        RETURNING *`,
       input.tenantId,
       input.projectId,
+      input.channel,
       input.kind,
       input.displayName,
       input.address,

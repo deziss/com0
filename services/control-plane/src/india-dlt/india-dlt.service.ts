@@ -134,31 +134,32 @@ export class IndiaDltService {
     peId?: string;
     rejectionReason?: string;
   } = {}): Promise<void> {
-    const updates = [`status = '${status}'`, `last_polled_at = now()`, `updated_at = now()`];
-    const params: unknown[] = [];
-    if (extras.peId !== undefined) {
-      params.push(extras.peId);
-      updates.push(`pe_id = $${params.length + 1}`);
-    }
-    if (extras.rejectionReason !== undefined) {
-      params.push(extras.rejectionReason);
-      updates.push(`rejection_reason = $${params.length + 1}`);
-    }
-    if (status === 'VERIFIED') updates.push(`verified_at = COALESCE(verified_at, now())`);
     await this.prisma.$executeRawUnsafe(
-      `UPDATE india_dlt_entities SET ${updates.join(',')} WHERE id = $1::uuid`,
-      id, ...params,
+      `UPDATE india_dlt_entities SET
+         status = $2,
+         last_polled_at = now(),
+         updated_at = now(),
+         pe_id = CASE WHEN $3::boolean THEN $4 ELSE pe_id END,
+         rejection_reason = CASE WHEN $5::boolean THEN $6 ELSE rejection_reason END,
+         verified_at = CASE WHEN $2 = 'VERIFIED' THEN COALESCE(verified_at, now()) ELSE verified_at END
+       WHERE id = $1::uuid`,
+       id,
+       status,
+       extras.peId !== undefined, extras.peId ?? null,
+       extras.rejectionReason !== undefined, extras.rejectionReason ?? null,
     );
   }
 
   // ---------- Headers ----------------------------------------------------
 
   async listHeaders(tenantId: string, entityId?: string): Promise<DltHeader[]> {
-    const sql = entityId
-      ? `SELECT * FROM india_dlt_headers WHERE tenant_id = $1::uuid AND entity_id = $2::uuid ORDER BY created_at DESC`
-      : `SELECT * FROM india_dlt_headers WHERE tenant_id = $1::uuid ORDER BY created_at DESC`;
-    const params: unknown[] = entityId ? [tenantId, entityId] : [tenantId];
-    const rows = await this.prisma.$queryRawUnsafe<RawHeader[]>(sql, ...params);
+    const rows = await this.prisma.$queryRawUnsafe<RawHeader[]>(
+      `SELECT * FROM india_dlt_headers 
+       WHERE tenant_id = $1::uuid 
+         AND ($2::uuid IS NULL OR entity_id = $2::uuid) 
+       ORDER BY created_at DESC`,
+      tenantId, entityId ?? null,
+    );
     return rows.map(toHeader);
   }
 
@@ -210,35 +211,33 @@ export class IndiaDltService {
     operatorStatus?: Record<string, string>;
     rejectionReason?: string;
   } = {}): Promise<void> {
-    const updates = [`status = '${status}'`, `last_polled_at = now()`];
-    const params: unknown[] = [];
-    if (extras.dltHeaderId !== undefined) {
-      params.push(extras.dltHeaderId);
-      updates.push(`dlt_header_id = $${params.length + 1}`);
-    }
-    if (extras.operatorStatus !== undefined) {
-      params.push(JSON.stringify(extras.operatorStatus));
-      updates.push(`operator_status = $${params.length + 1}::jsonb`);
-    }
-    if (extras.rejectionReason !== undefined) {
-      params.push(extras.rejectionReason);
-      updates.push(`rejection_reason = $${params.length + 1}`);
-    }
-    if (status === 'APPROVED') updates.push(`approved_at = COALESCE(approved_at, now())`);
     await this.prisma.$executeRawUnsafe(
-      `UPDATE india_dlt_headers SET ${updates.join(',')} WHERE id = $1::uuid`,
-      id, ...params,
+      `UPDATE india_dlt_headers SET
+         status = $2,
+         last_polled_at = now(),
+         dlt_header_id = CASE WHEN $3::boolean THEN $4 ELSE dlt_header_id END,
+         operator_status = CASE WHEN $5::boolean THEN $6::jsonb ELSE operator_status END,
+         rejection_reason = CASE WHEN $7::boolean THEN $8 ELSE rejection_reason END,
+         approved_at = CASE WHEN $2 = 'APPROVED' THEN COALESCE(approved_at, now()) ELSE approved_at END
+       WHERE id = $1::uuid`,
+       id,
+       status,
+       extras.dltHeaderId !== undefined, extras.dltHeaderId ?? null,
+       extras.operatorStatus !== undefined, extras.operatorStatus ? JSON.stringify(extras.operatorStatus) : null,
+       extras.rejectionReason !== undefined, extras.rejectionReason ?? null,
     );
   }
 
   // ---------- Templates --------------------------------------------------
 
   async listTemplates(tenantId: string, headerId?: string): Promise<DltTemplate[]> {
-    const sql = headerId
-      ? `SELECT * FROM india_dlt_templates WHERE tenant_id = $1::uuid AND header_id = $2::uuid ORDER BY created_at DESC`
-      : `SELECT * FROM india_dlt_templates WHERE tenant_id = $1::uuid ORDER BY created_at DESC`;
-    const params: unknown[] = headerId ? [tenantId, headerId] : [tenantId];
-    const rows = await this.prisma.$queryRawUnsafe<RawTemplate[]>(sql, ...params);
+    const rows = await this.prisma.$queryRawUnsafe<RawTemplate[]>(
+      `SELECT * FROM india_dlt_templates
+       WHERE tenant_id = $1::uuid 
+         AND ($2::uuid IS NULL OR header_id = $2::uuid)
+       ORDER BY created_at DESC`,
+      tenantId, headerId ?? null,
+    );
     return rows.map(toTemplate);
   }
 
@@ -290,24 +289,20 @@ export class IndiaDltService {
     operatorStatus?: Record<string, string>;
     rejectionReason?: string;
   } = {}): Promise<void> {
-    const updates = [`status = '${status}'`, `last_polled_at = now()`];
-    const params: unknown[] = [];
-    if (extras.dltTemplateId !== undefined) {
-      params.push(extras.dltTemplateId);
-      updates.push(`dlt_template_id = $${params.length + 1}`);
-    }
-    if (extras.operatorStatus !== undefined) {
-      params.push(JSON.stringify(extras.operatorStatus));
-      updates.push(`operator_status = $${params.length + 1}::jsonb`);
-    }
-    if (extras.rejectionReason !== undefined) {
-      params.push(extras.rejectionReason);
-      updates.push(`rejection_reason = $${params.length + 1}`);
-    }
-    if (status === 'APPROVED') updates.push(`approved_at = COALESCE(approved_at, now())`);
     await this.prisma.$executeRawUnsafe(
-      `UPDATE india_dlt_templates SET ${updates.join(',')} WHERE id = $1::uuid`,
-      id, ...params,
+      `UPDATE india_dlt_templates SET
+         status = $2,
+         last_polled_at = now(),
+         dlt_template_id = CASE WHEN $3::boolean THEN $4 ELSE dlt_template_id END,
+         operator_status = CASE WHEN $5::boolean THEN $6::jsonb ELSE operator_status END,
+         rejection_reason = CASE WHEN $7::boolean THEN $8 ELSE rejection_reason END,
+         approved_at = CASE WHEN $2 = 'APPROVED' THEN COALESCE(approved_at, now()) ELSE approved_at END
+       WHERE id = $1::uuid`,
+       id,
+       status,
+       extras.dltTemplateId !== undefined, extras.dltTemplateId ?? null,
+       extras.operatorStatus !== undefined, extras.operatorStatus ? JSON.stringify(extras.operatorStatus) : null,
+       extras.rejectionReason !== undefined, extras.rejectionReason ?? null,
     );
   }
 
@@ -341,27 +336,28 @@ export class IndiaDltService {
 
   async pollOnce(limit = 200): Promise<{ polled: number }> {
     const rows = await this.prisma.$queryRawUnsafe<{ id: string; kind: string }[]>(
-      `(SELECT id, 'entity' AS kind FROM india_dlt_entities
+      `SELECT id, 'entity' AS kind FROM india_dlt_entities
           WHERE status IN ('PENDING','VERIFIED')
-            AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '30 minutes'))
+            AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '30 minutes')
         UNION ALL
-       (SELECT id, 'header' FROM india_dlt_headers
+       SELECT id, 'header' FROM india_dlt_headers
           WHERE status IN ('PENDING','APPROVED')
-            AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '30 minutes'))
+            AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '30 minutes')
         UNION ALL
-       (SELECT id, 'template' FROM india_dlt_templates
+       SELECT id, 'template' FROM india_dlt_templates
           WHERE status IN ('PENDING','APPROVED')
-            AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '30 minutes'))
-        LIMIT ${Math.max(1, Math.min(500, limit))}`,
+            AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '30 minutes')
+        LIMIT $1`,
+        Math.max(1, Math.min(500, limit)),
     );
     for (const r of rows) {
-      const table = r.kind === 'entity' ? 'india_dlt_entities'
-        : r.kind === 'header' ? 'india_dlt_headers'
-        : 'india_dlt_templates';
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE ${table} SET last_polled_at = now() WHERE id = $1::uuid`,
-        r.id,
-      );
+      if (r.kind === 'entity') {
+        await this.prisma.$executeRawUnsafe(`UPDATE india_dlt_entities SET last_polled_at = now() WHERE id = $1::uuid`, r.id);
+      } else if (r.kind === 'header') {
+        await this.prisma.$executeRawUnsafe(`UPDATE india_dlt_headers SET last_polled_at = now() WHERE id = $1::uuid`, r.id);
+      } else {
+        await this.prisma.$executeRawUnsafe(`UPDATE india_dlt_templates SET last_polled_at = now() WHERE id = $1::uuid`, r.id);
+      }
     }
     return { polled: rows.length };
   }

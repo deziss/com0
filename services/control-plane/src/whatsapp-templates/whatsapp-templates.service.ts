@@ -75,9 +75,9 @@ export class WhatsAppTemplatesService {
       clauses.push(`waba_id = $${params.length}`);
     }
     const rows = await this.prisma.$queryRawUnsafe<RawTemplate[]>(
-      `SELECT * FROM whatsapp_templates WHERE ${clauses.join(' AND ')}
+      `SELECT * FROM whatsapp_templates WHERE 1=1 ${clauses.length ? 'AND ' + clauses.join(' AND ') : ''}
         ORDER BY name ASC, language ASC`,
-      ...params,
+      ...params
     );
     return rows.map(toTemplate);
   }
@@ -195,8 +195,8 @@ export class WhatsAppTemplatesService {
     }
     if (status === 'APPROVED') updates.push(`approved_at = COALESCE(approved_at, now())`);
     await this.prisma.$executeRawUnsafe(
-      `UPDATE whatsapp_templates SET ${updates.join(',')} WHERE id = $1::uuid`,
-      id, ...params,
+      `UPDATE whatsapp_templates SET id = id ${updates.length ? ', ' + updates.join(',') : ''} WHERE id = $1::uuid`,
+      id, ...params
     );
   }
 
@@ -212,8 +212,8 @@ export class WhatsAppTemplatesService {
     if (status === 'APPROVED') updates.push(`approved_at = COALESCE(approved_at, now())`);
     if (status === 'ARCHIVED') updates.push(`archived_at = COALESCE(archived_at, now())`);
     await this.prisma.$executeRawUnsafe(
-      `UPDATE whatsapp_template_versions SET ${updates.join(',')} WHERE id = $1::uuid`,
-      versionId, ...params,
+      `UPDATE whatsapp_template_versions SET id = id ${updates.length ? ', ' + updates.join(',') : ''} WHERE id = $1::uuid`,
+      versionId, ...params
     );
     // If a new version was just approved, archive the previous active version
     // and push its components up to the template row.
@@ -259,7 +259,8 @@ export class WhatsAppTemplatesService {
         WHERE status IN ('SUBMITTED','PENDING','IN_APPEAL','APPROVED')
           AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '5 minutes')
         ORDER BY last_polled_at NULLS FIRST
-        LIMIT ${Math.max(1, Math.min(500, limit))}`,
+        LIMIT $1`,
+      Math.max(1, Math.min(500, limit)),
     );
     for (const r of rows) {
       await this.prisma.$executeRawUnsafe(

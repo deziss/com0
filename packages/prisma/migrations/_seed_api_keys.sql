@@ -4,7 +4,7 @@
 -- (first 8 chars of the raw key, e.g. "com0_sk_") lets the UI display
 -- which key was used on a request without storing the secret.
 
-CREATE TABLE api_keys (
+CREATE TABLE IF NOT EXISTS api_keys (
   id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id       UUID          NOT NULL,
   project_id      UUID,                     -- NULL = tenant-wide key
@@ -25,17 +25,17 @@ CREATE TABLE api_keys (
   updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now()
 );
 
-CREATE INDEX ON api_keys (tenant_id) WHERE NOT revoked;
-CREATE INDEX ON api_keys (tenant_id, project_id) WHERE NOT revoked;
+CREATE INDEX IF NOT EXISTS api_keys_tenant_active_idx ON api_keys (tenant_id) WHERE NOT revoked;
+CREATE INDEX IF NOT EXISTS api_keys_tenant_project_active_idx ON api_keys (tenant_id, project_id) WHERE NOT revoked;
 -- Hash lookup on every request (hot path — single index scan)
-CREATE INDEX ON api_keys (key_hash) WHERE NOT revoked;
+CREATE INDEX IF NOT EXISTS api_keys_hash_active_idx ON api_keys (key_hash) WHERE NOT revoked;
 -- Expired key sweep
-CREATE INDEX ON api_keys (expires_at) WHERE expires_at IS NOT NULL AND NOT revoked;
+CREATE INDEX IF NOT EXISTS api_keys_expiry_active_idx ON api_keys (expires_at) WHERE expires_at IS NOT NULL AND NOT revoked;
 
 -- ------------------------------------------------------------------ --
 -- Rotation log: who rotated, old prefix preserved for audit.
 
-CREATE TABLE api_key_rotations (
+CREATE TABLE IF NOT EXISTS api_key_rotations (
   id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   old_key_id      UUID        NOT NULL,
   new_key_id      UUID        NOT NULL,
@@ -45,5 +45,5 @@ CREATE TABLE api_key_rotations (
   rotated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX ON api_key_rotations (tenant_id, rotated_at DESC);
-CREATE INDEX ON api_key_rotations (old_key_id);
+CREATE INDEX IF NOT EXISTS api_key_rotations_tenant_rotated_idx ON api_key_rotations (tenant_id, rotated_at DESC);
+CREATE INDEX IF NOT EXISTS api_key_rotations_old_key_idx ON api_key_rotations (old_key_id);

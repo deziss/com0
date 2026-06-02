@@ -15,6 +15,11 @@ model segment_members {
   @@index([contact_id], map: "segment_members_contact_id_idx5")
   @@index([contact_id], map: "segment_members_contact_id_idx6")
   @@index([contact_id], map: "segment_members_contact_id_idx7")
+  @@index([contact_id], map: "segment_members_contact_id_idx8")
+  @@index([contact_id], map: "segment_members_contact_id_idx9")
+  @@index([contact_id], map: "segment_members_contact_id_idx10")
+  @@index([contact_id], map: "segment_members_contact_id_idx11")
+  @@index([contact_id], map: "segment_members_contact_id_idx12")
 }
 
 model segment_membership_cache {
@@ -39,4 +44,16 @@ model segment_membership_cache {
   @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx6")
   @@index([contact_id], map: "segment_membership_cache_contact_id_idx7")
   @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx7")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx8")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx8")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx9")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx9")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx10")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx10")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx11")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx11")
+  @@index([contact_id], map: "segment_membership_cache_contact_id_idx12")
+  @@index([segment_id, cached_at(sort: Desc)], map: "segment_membership_cache_segment_id_cached_at_idx12")
 }
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

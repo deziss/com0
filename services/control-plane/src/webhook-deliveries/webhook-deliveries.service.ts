@@ -17,9 +17,9 @@ export class WebhookDeliveriesService {
     const payloadHash = crypto.createHash('sha256').update(input.payloadBody).digest('hex');
     const [row] = await this.prisma.$queryRawUnsafe<any[]>(
       `INSERT INTO webhook_deliveries
-         (webhook_id, project_id, tenant_id, event_type, payload_hash)
-       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      webhookId, projectId, tenantId, input.eventType, payloadHash,
+         (webhook_id, topic, payload_json)
+       VALUES ($1::uuid,$2,$3::jsonb) RETURNING *`,
+      webhookId, input.eventType, input.payloadBody,
     );
     return row;
   }
@@ -29,11 +29,11 @@ export class WebhookDeliveriesService {
   async claimPending(limit = 50) {
     return this.prisma.$queryRawUnsafe<any[]>(
       `UPDATE webhook_deliveries
-          SET status = 'SENDING', updated_at = now()
+          SET status = 'IN_FLIGHT', updated_at = now()
         WHERE id IN (
           SELECT id FROM webhook_deliveries
            WHERE status IN ('PENDING','FAILED')
-             AND (next_retry_at IS NULL OR next_retry_at <= now())
+             AND (next_attempt_at IS NULL OR next_attempt_at <= now())
            ORDER BY created_at
            LIMIT $1 FOR UPDATE SKIP LOCKED
         ) RETURNING *`,
@@ -47,12 +47,12 @@ export class WebhookDeliveriesService {
     responseBody?: string; durationMs?: number; errorMsg?: string;
   }) {
     const [delivery] = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT attempt_num FROM webhook_deliveries WHERE id = $1`, deliveryId,
+      `SELECT attempts FROM webhook_deliveries WHERE id = $1`, deliveryId,
     );
     if (!delivery) throw new NotFoundException('Delivery not found');
 
     const succeeded = input.responseStatus && input.responseStatus >= 200 && input.responseStatus < 300;
-    const nextAttempt = delivery.attempt_num + 1;
+    const nextAttempt = delivery.attempts + 1;
     const exhausted = nextAttempt > MAX_ATTEMPTS;
 
     await this.prisma.$executeRawUnsafe(
@@ -60,7 +60,7 @@ export class WebhookDeliveriesService {
          (delivery_id, attempt_num, endpoint_url, request_headers,
           response_status, response_headers, response_body, duration_ms, error_msg)
        VALUES ($1,$2,$3,$4::jsonb,$5,$6::jsonb,$7,$8,$9)`,
-      deliveryId, delivery.attempt_num, input.endpointUrl,
+      deliveryId, delivery.attempts, input.endpointUrl,
       JSON.stringify(input.requestHeaders ?? {}),
       input.responseStatus ?? null,
       JSON.stringify(input.responseHeaders ?? {}),
@@ -70,26 +70,26 @@ export class WebhookDeliveriesService {
     if (succeeded) {
       await this.prisma.$executeRawUnsafe(
         `UPDATE webhook_deliveries
-            SET status = 'DELIVERED', delivered_at = now(),
-                response_status = $2, duration_ms = $3
+            SET status = 'SUCCESS', succeeded_at = now(),
+                last_status_code = $2, last_response_ms = $3
           WHERE id = $1`,
         deliveryId, input.responseStatus, input.durationMs ?? null,
       );
     } else if (exhausted) {
       await this.prisma.$executeRawUnsafe(
         `UPDATE webhook_deliveries
-            SET status = 'EXHAUSTED', error_msg = $2, response_status = $3
+            SET status = 'DEAD_LETTER', last_response_body = $2, last_status_code = $3
           WHERE id = $1`,
         deliveryId, input.errorMsg ?? 'Max attempts reached', input.responseStatus ?? null,
       );
     } else {
-      const delayMs = Math.min(BACKOFF_BASE_MS * Math.pow(2, delivery.attempt_num - 1), 3_600_000);
+      const delayMs = Math.min(BACKOFF_BASE_MS * Math.pow(2, delivery.attempts - 1), 3_600_000);
       const jitterMs = Math.floor(Math.random() * 1_000);
       const nextRetryAt = new Date(Date.now() + delayMs + jitterMs);
       await this.prisma.$executeRawUnsafe(
         `UPDATE webhook_deliveries
-            SET status = 'FAILED', attempt_num = $2, next_retry_at = $3,
-                error_msg = $4, response_status = $5
+            SET status = 'FAILED', attempts = $2, next_attempt_at = $3,
+                last_response_body = $4, last_status_code = $5
           WHERE id = $1`,
         deliveryId, nextAttempt, nextRetryAt,
         input.errorMsg ?? null, input.responseStatus ?? null,
@@ -104,8 +104,8 @@ export class WebhookDeliveriesService {
     status?: string; limit?: number; offset?: number;
   } = {}) {
     return this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT id, event_type, status, attempt_num, response_status,
-              duration_ms, next_retry_at, delivered_at, created_at
+      `SELECT id, topic as event_type, status, attempts as attempt_num, last_status_code as response_status,
+              last_response_ms as duration_ms, next_attempt_at as next_retry_at, succeeded_at as delivered_at, created_at
          FROM webhook_deliveries
         WHERE webhook_id = $1
           AND ($2::text IS NULL OR status = $2)
@@ -129,15 +129,15 @@ export class WebhookDeliveriesService {
 
   async discard(id: string) {
     await this.prisma.$executeRawUnsafe(
-      `UPDATE webhook_deliveries SET status = 'DISCARDED' WHERE id = $1`, id,
+      `UPDATE webhook_deliveries SET status = 'DEAD_LETTER' WHERE id = $1`, id,
     );
   }
 
   async requeueFailed(id: string) {
     await this.prisma.$executeRawUnsafe(
       `UPDATE webhook_deliveries
-          SET status = 'PENDING', next_retry_at = now(), error_msg = NULL
-        WHERE id = $1 AND status IN ('FAILED','EXHAUSTED','DISCARDED')`,
+          SET status = 'PENDING', next_attempt_at = now(), last_response_body = NULL
+        WHERE id = $1 AND status IN ('FAILED','DEAD_LETTER')`,
       id,
     );
   }
@@ -150,7 +150,7 @@ export class WebhookDeliveriesService {
     const [row] = await this.prisma.$queryRawUnsafe<any[]>(
       `INSERT INTO webhook_replay_requests
          (webhook_id, project_id, requested_by, from_time, to_time, event_types)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6) RETURNING *`,
       webhookId, projectId, requestedBy, input.fromTime, input.toTime,
       input.eventTypes ?? [],
     );
@@ -169,11 +169,11 @@ export class WebhookDeliveriesService {
     // Re-queue matching deliveries
     const result = await this.prisma.$executeRawUnsafe(
       `UPDATE webhook_deliveries
-          SET status = 'PENDING', next_retry_at = now(), attempt_num = 1
+          SET status = 'PENDING', next_attempt_at = now(), attempts = 0
         WHERE webhook_id = $1
           AND created_at BETWEEN $2 AND $3
-          AND ($4::text[] = '{}' OR event_type = ANY($4::text[]))
-          AND status IN ('DELIVERED','EXHAUSTED','FAILED')`,
+          AND ($4::text[] = '{}' OR topic = ANY($4::text[]))
+          AND status IN ('SUCCESS','DEAD_LETTER','FAILED')`,
       req.webhook_id, req.from_time, req.to_time, req.event_types,
     );
     await this.prisma.$executeRawUnsafe(
@@ -190,12 +190,12 @@ export class WebhookDeliveriesService {
   async deliveryStats(webhookId: string, from: Date, to: Date) {
     const [row] = await this.prisma.$queryRawUnsafe<any[]>(
       `SELECT
-         COUNT(*) FILTER (WHERE status = 'DELIVERED')  AS delivered,
+         COUNT(*) FILTER (WHERE status = 'SUCCESS')    AS delivered,
          COUNT(*) FILTER (WHERE status = 'FAILED')     AS failed,
-         COUNT(*) FILTER (WHERE status = 'EXHAUSTED')  AS exhausted,
-         COUNT(*)                                       AS total,
-         AVG(duration_ms) FILTER (WHERE status = 'DELIVERED') AS avg_duration_ms,
-         ROUND(COUNT(*) FILTER (WHERE status = 'DELIVERED')::numeric / NULLIF(COUNT(*),0) * 100, 2)
+         COUNT(*) FILTER (WHERE status = 'DEAD_LETTER')AS exhausted,
+         COUNT(*)                                      AS total,
+         AVG(last_response_ms) FILTER (WHERE status = 'SUCCESS') AS avg_duration_ms,
+         ROUND(COUNT(*) FILTER (WHERE status = 'SUCCESS')::numeric / NULLIF(COUNT(*),0) * 100, 2)
            AS success_rate_pct
          FROM webhook_deliveries
         WHERE webhook_id = $1 AND created_at BETWEEN $2 AND $3`,

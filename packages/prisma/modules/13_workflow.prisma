@@ -19,7 +19,8 @@ model Workflow {
   activeVersionId                                                  String?           @map("active_version_id") @db.Uuid
   triggersJson                                                     Json?             @map("triggers_json")
   createdAt                                                        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                                                        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt                                                        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                                                        DateTime?         @map("deleted_at") @db.Timestamptz(6)
   dslJson                                                          Json              @default("{}") @map("dsl_json")
   runs                                                             WorkflowRun[]
   versions                                                         WorkflowVersion[]
@@ -50,6 +51,11 @@ model WorkflowVersion {
   @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx4")
   @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx5")
   @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx6")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx7")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx8")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx9")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx10")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx11")
   @@map("workflow_versions")
 }
 
@@ -82,9 +88,9 @@ model WorkflowRun {
   finishedAt         DateTime?            @map("finished_at") @db.Timestamptz(6)
   durationMs         Int?                 @map("duration_ms")
   workflow_run_steps workflow_run_steps[]
-  workflow           Workflow             @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   parentRun          WorkflowRun?         @relation("WorkflowRunToWorkflowRun", fields: [parentRunId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   childRuns          WorkflowRun[]        @relation("WorkflowRunToWorkflowRun")
+  workflow           Workflow             @relation(fields: [workflowId], references: [id], onDelete: Cascade)
 
   @@index([projectId, startedAt(sort: Desc)])
   @@index([projectId, status, startedAt(sort: Desc)], map: "workflow_runs_project_status_idx")

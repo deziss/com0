@@ -159,9 +159,9 @@ export class ChannelService {
 
   setSendLimit(channelId: string, window: 'SECOND' | 'MINUTE' | 'HOUR' | 'DAY', maxCount: number) {
     return this.prisma.$queryRawUnsafe<SendLimitRow[]>(
-      `INSERT INTO channel_send_limits (channel_id, window, max_count)
+      `INSERT INTO channel_send_limits (channel_id, "window", max_count)
        VALUES ($1, $2, $3)
-       ON CONFLICT (channel_id, window) DO UPDATE SET max_count = EXCLUDED.max_count
+       ON CONFLICT (channel_id, "window") DO UPDATE SET max_count = EXCLUDED.max_count
        RETURNING *`,
       channelId,
       window,
@@ -171,7 +171,7 @@ export class ChannelService {
 
   getSendLimits(channelId: string) {
     return this.prisma.$queryRawUnsafe<SendLimitRow[]>(
-      `SELECT * FROM channel_send_limits WHERE channel_id = $1 ORDER BY window`,
+      `SELECT * FROM channel_send_limits WHERE channel_id = $1 ORDER BY "window"`,
       channelId,
     );
   }

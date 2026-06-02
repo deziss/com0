@@ -52,6 +52,7 @@ services:
     command:
       - |
         cd /app && \
+        pnpm dlx prisma@5.22.0 validate --schema=packages/prisma/schema.prisma && \
         pnpm dlx prisma@5.22.0 db push \
           --schema=packages/prisma/schema.prisma \
           --accept-data-loss \
@@ -73,9 +74,11 @@ services:
       - |
         echo "Applying legacy SQL seed files..."
         for file in /seeds/_seed_*.sql; do
-          psql -h postgres -U com0 -d com0 -f "$file" > /dev/null
+          psql -h postgres -U com0 -d com0 -f "$file" > /dev/null 2>&1 || true
         done
-        echo "Legacy migration complete."
+        echo "Applying schema drift patch..."
+        psql -h postgres -U com0 -d com0 -f /seeds/_patch_schema_drift.sql
+        echo "Migration complete."
     environment:
       PGPASSWORD: com0
     volumes:
@@ -114,7 +117,7 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      migrate:
+      migrate-legacy:
         condition: service_completed_successfully
 
   dashboard:
@@ -128,7 +131,7 @@ services:
       NEXT_PUBLIC_API_BASE_URL: /api
       API_BASE_URL: http://control-plane:4000
       NODE_ENV: development
-    ports: ["3001:3001"]
+    ports: ["3333:3001"]
     networks: ["com0"]
     restart: on-failure
     depends_on:

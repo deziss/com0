@@ -145,7 +145,7 @@ export class TrustPortalService {
       ),
       this.prisma.$queryRawUnsafe<ImpersonationRow[]>(
         `SELECT COUNT(*)::bigint AS count FROM impersonation_sessions
-         WHERE tenant_id = $1::uuid AND status NOT IN ('REVOKED','EXPIRED')`,
+         WHERE tenant_id = $1::uuid AND revoked_at IS NULL AND expires_at > now()`,
         tenant.id,
       ).catch(() => [{ count: 0n }] as ImpersonationRow[]),
       this.prisma.$queryRawUnsafe<DrillRow[]>(

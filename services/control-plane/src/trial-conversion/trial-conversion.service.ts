@@ -195,9 +195,9 @@ export class TrialConversionService {
     }
     await this.prisma.$executeRawUnsafe(
       `UPDATE trial_activities
-       SET ${updateSql},
-           last_activity_at = now(),
+       SET last_activity_at = now(),
            updated_at = now()
+           ${updateSql ? `, ` + updateSql : ''}
        WHERE episode_id = $1::uuid`,
       episode.id,
     );

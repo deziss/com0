@@ -186,7 +186,7 @@ export class WebhookReplayService {
     }
     const j = job[0];
 
-    type Delivery = { id: string; created_at: Date; topic: string; payload: Record<string, unknown> };
+    type Delivery = { id: string; created_at: Date; topic: string; payload_json: Record<string, unknown> };
     const params: unknown[] = [j.webhook_id, j.tenant_id, j.range_start, j.range_end, BATCH_SIZE];
     let cursorClause = '';
     if (j.cursor_at && j.cursor_id) {
@@ -195,20 +195,21 @@ export class WebhookReplayService {
     }
     const topicFilter = j.topic_filter ? `AND topic = $${params.length + 1}` : '';
     if (j.topic_filter) params.push(j.topic_filter);
-    const failuresFilter = j.failures_only ? `AND response_status >= 400` : '';
+    const failuresFilter = j.failures_only ? `AND last_status_code >= 400` : '';
 
     const deliveries = await this.prisma
       .$queryRawUnsafe<Delivery[]>(
-        `SELECT id, created_at, topic, payload
+        `SELECT webhook_deliveries.id, webhook_deliveries.created_at, topic, payload_json
          FROM webhook_deliveries
+         INNER JOIN webhooks ON webhooks.id = webhook_deliveries.webhook_id
          WHERE webhook_id = $1::uuid
-           AND tenant_id = $2::uuid
-           AND created_at >= $3::timestamptz
-           AND created_at <= $4::timestamptz
+           AND webhooks.tenant_id = $2::uuid
+           AND webhook_deliveries.created_at >= $3::timestamptz
+           AND webhook_deliveries.created_at <= $4::timestamptz
            ${cursorClause}
            ${topicFilter}
            ${failuresFilter}
-         ORDER BY created_at ASC, id ASC
+         ORDER BY webhook_deliveries.created_at ASC, webhook_deliveries.id ASC
          LIMIT $5`,
         ...params,
       )
@@ -284,13 +285,14 @@ export class WebhookReplayService {
     const params: unknown[] = [input.webhookId, input.tenantId, input.rangeStart, input.rangeEnd];
     const topicFilter = input.topicFilter ? `AND topic = $${params.length + 1}` : '';
     if (input.topicFilter) params.push(input.topicFilter);
-    const failuresFilter = input.failuresOnly ? `AND response_status >= 400` : '';
+    const failuresFilter = input.failuresOnly ? `AND last_status_code >= 400` : '';
     type Row = { count: bigint };
     const rows = await this.prisma
       .$queryRawUnsafe<Row[]>(
-        `SELECT COUNT(*)::bigint AS count FROM webhook_deliveries
-         WHERE webhook_id = $1::uuid AND tenant_id = $2::uuid
-           AND created_at >= $3::timestamptz AND created_at <= $4::timestamptz
+        `SELECT COUNT(webhook_deliveries.id)::bigint AS count FROM webhook_deliveries
+         INNER JOIN webhooks ON webhooks.id = webhook_deliveries.webhook_id
+         WHERE webhook_id = $1::uuid AND webhooks.tenant_id = $2::uuid
+           AND webhook_deliveries.created_at >= $3::timestamptz AND webhook_deliveries.created_at <= $4::timestamptz
            ${topicFilter}
            ${failuresFilter}`,
         ...params,

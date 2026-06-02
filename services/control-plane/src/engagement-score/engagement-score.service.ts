@@ -89,27 +89,42 @@ export class EngagementScoreService {
     event: EngagementEvent;
   }): Promise<EngagementScore> {
     const adj = ADJUSTMENTS[input.event];
-    const counterField = counterColumnFor(input.event);
-
-    await this.prisma.$executeRawUnsafe(
-      `INSERT INTO contact_engagement_scores
-         (tenant_id, contact_id, score, last_engagement_at, last_send_at, ${counterField})
+    const query = `INSERT INTO contact_engagement_scores
+         (tenant_id, contact_id, score, last_engagement_at, last_send_at,
+          sends, delivered, bounces, opens, clicks, replies, opt_outs, spam_reports)
        VALUES ($1::uuid, $2::uuid,
                GREATEST(0, LEAST(100, 50 + $3)),
-               ${input.event === 'SEND' ? 'NULL' : 'now()'},
-               ${input.event === 'SEND' ? 'now()' : 'NULL'},
-               1)
+               CASE WHEN $4::boolean THEN now() ELSE NULL END,
+               CASE WHEN $5::boolean THEN now() ELSE NULL END,
+               CASE WHEN $6::text = 'SEND' THEN 1 ELSE 0 END,
+               CASE WHEN $6::text = 'DELIVERED' THEN 1 ELSE 0 END,
+               CASE WHEN $6::text = 'BOUNCE' THEN 1 ELSE 0 END,
+               CASE WHEN $6::text = 'OPEN' THEN 1 ELSE 0 END,
+               CASE WHEN $6::text = 'CLICK' THEN 1 ELSE 0 END,
+               CASE WHEN $6::text = 'REPLY' THEN 1 ELSE 0 END,
+               CASE WHEN $6::text = 'OPT_OUT' THEN 1 ELSE 0 END,
+               CASE WHEN $6::text = 'SPAM_REPORT' THEN 1 ELSE 0 END)
        ON CONFLICT (tenant_id, contact_id) DO UPDATE SET
          score = GREATEST(0, LEAST(100, contact_engagement_scores.score + $3)),
-         ${counterField} = contact_engagement_scores.${counterField} + 1,
-         last_engagement_at = CASE WHEN $4 THEN now() ELSE contact_engagement_scores.last_engagement_at END,
-         last_send_at = CASE WHEN $5 THEN now() ELSE contact_engagement_scores.last_send_at END,
-         updated_at = now()`,
+         sends = contact_engagement_scores.sends + CASE WHEN $6::text = 'SEND' THEN 1 ELSE 0 END,
+         delivered = contact_engagement_scores.delivered + CASE WHEN $6::text = 'DELIVERED' THEN 1 ELSE 0 END,
+         bounces = contact_engagement_scores.bounces + CASE WHEN $6::text = 'BOUNCE' THEN 1 ELSE 0 END,
+         opens = contact_engagement_scores.opens + CASE WHEN $6::text = 'OPEN' THEN 1 ELSE 0 END,
+         clicks = contact_engagement_scores.clicks + CASE WHEN $6::text = 'CLICK' THEN 1 ELSE 0 END,
+         replies = contact_engagement_scores.replies + CASE WHEN $6::text = 'REPLY' THEN 1 ELSE 0 END,
+         opt_outs = contact_engagement_scores.opt_outs + CASE WHEN $6::text = 'OPT_OUT' THEN 1 ELSE 0 END,
+         spam_reports = contact_engagement_scores.spam_reports + CASE WHEN $6::text = 'SPAM_REPORT' THEN 1 ELSE 0 END,
+         last_engagement_at = CASE WHEN $4::boolean THEN now() ELSE contact_engagement_scores.last_engagement_at END,
+         last_send_at = CASE WHEN $5::boolean THEN now() ELSE contact_engagement_scores.last_send_at END,
+         updated_at = now()`;
+    await this.prisma.$executeRawUnsafe(
+      query,
       input.tenantId,
       input.contactId,
       adj,
       input.event !== 'SEND',
       input.event === 'SEND',
+      input.event,
     );
 
     await this.refreshBucket(input.tenantId, input.contactId);
@@ -155,12 +170,17 @@ export class EngagementScoreService {
          AND score > 0`,
     );
     if (adjusted > 0) {
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE contact_engagement_scores
-         SET bucket = ${BUCKET_CASE_SQL}
+      const query = `UPDATE contact_engagement_scores
+         SET bucket = CASE
+           WHEN score >= 80 THEN 'CHAMPION'
+           WHEN score >= 60 THEN 'ACTIVE'
+           WHEN score >= 40 THEN 'NEUTRAL'
+           WHEN score >= 10 THEN 'DRIFTING'
+           ELSE 'DEAD'
+         END
          WHERE last_engagement_at IS NOT NULL
-           AND last_engagement_at < now() - INTERVAL '30 days'`,
-      );
+           AND last_engagement_at < now() - INTERVAL '30 days'`;
+      await this.prisma.$executeRawUnsafe(query);
     }
     return { adjustedRows: adjusted };
   }
@@ -238,10 +258,17 @@ export class EngagementScoreService {
   // ---------- Internals ---------------------------------------------------
 
   private async refreshBucket(tenantId: string, contactId: string): Promise<void> {
+    const query = `UPDATE contact_engagement_scores
+       SET bucket = CASE
+         WHEN score >= 80 THEN 'CHAMPION'
+         WHEN score >= 60 THEN 'ACTIVE'
+         WHEN score >= 40 THEN 'NEUTRAL'
+         WHEN score >= 10 THEN 'DRIFTING'
+         ELSE 'DEAD'
+       END
+       WHERE tenant_id = $1::uuid AND contact_id = $2::uuid`;
     await this.prisma.$executeRawUnsafe(
-      `UPDATE contact_engagement_scores
-       SET bucket = ${BUCKET_CASE_SQL}
-       WHERE tenant_id = $1::uuid AND contact_id = $2::uuid`,
+      query,
       tenantId,
       contactId,
     );

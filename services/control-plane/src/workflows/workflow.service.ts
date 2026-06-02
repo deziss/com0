@@ -20,10 +20,9 @@ interface VersionRow {
   id: string;
   workflow_id: string;
   version: number;
-  dsl: unknown;
-  triggers: unknown;
-  published_by: string | null;
-  published_at: Date | null;
+  dsl_json: unknown;
+  compiled_json: unknown | null;
+  created_by_id: string | null;
   created_at: Date;
 }
 
@@ -62,22 +61,22 @@ export class WorkflowService {
     dto: { slug: string; name: string; description?: string; dsl: unknown; triggers?: unknown },
   ) {
     const [wf] = await this.prisma.$queryRawUnsafe<WorkflowRow[]>(
-      `INSERT INTO workflows (tenant_id, project_id, slug, name, description)
-       VALUES ($1,$2,$3,$4,$5)
+      `INSERT INTO workflows (tenant_id, project_id, slug, name, description, triggers_json)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb)
        RETURNING *`,
       tenantId,
       projectId,
       dto.slug,
       dto.name,
       dto.description ?? null,
+      dto.triggers ? JSON.stringify(dto.triggers) : null,
     );
     const [ver] = await this.prisma.$queryRawUnsafe<VersionRow[]>(
-      `INSERT INTO workflow_versions (workflow_id, version, dsl, triggers)
-       VALUES ($1, 1, $2::jsonb, $3::jsonb)
+      `INSERT INTO workflow_versions (workflow_id, version, dsl_json)
+       VALUES ($1, 1, $2::jsonb)
        RETURNING *`,
       wf.id,
       JSON.stringify(dto.dsl),
-      dto.triggers ? JSON.stringify(dto.triggers) : null,
     );
     return { workflow: wf, version: ver };
   }
@@ -97,26 +96,27 @@ export class WorkflowService {
         id,
       );
       [newVersion] = await this.prisma.$queryRawUnsafe<VersionRow[]>(
-        `INSERT INTO workflow_versions (workflow_id, version, dsl, triggers)
-         VALUES ($1, $2, $3::jsonb, $4::jsonb)
+        `INSERT INTO workflow_versions (workflow_id, version, dsl_json)
+         VALUES ($1, $2, $3::jsonb)
          RETURNING *`,
         id,
         (max_ver ?? 0) + 1,
         JSON.stringify(dto.dsl),
-        dto.triggers ? JSON.stringify(dto.triggers) : null,
       );
     }
     const [updated] = await this.prisma.$queryRawUnsafe<WorkflowRow[]>(
       `UPDATE workflows
-       SET name        = COALESCE($3, name),
-           description = COALESCE($4, description),
-           updated_at  = now()
+       SET name          = COALESCE($3, name),
+           description   = COALESCE($4, description),
+           triggers_json = COALESCE($5::jsonb, triggers_json),
+           updated_at    = now()
        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
        RETURNING *`,
       id,
       tenantId,
       dto.name ?? null,
       dto.description ?? null,
+      dto.triggers ? JSON.stringify(dto.triggers) : null,
     );
     return { workflow: updated, newVersion };
   }
@@ -140,7 +140,7 @@ export class WorkflowService {
       targetVersionId = latest.id;
     }
     await this.prisma.$executeRawUnsafe(
-      `UPDATE workflow_versions SET published_by = $2, published_at = now() WHERE id = $1`,
+      `UPDATE workflow_versions SET created_by_id = $2 WHERE id = $1`,
       targetVersionId,
       publishedByUserId,
     );

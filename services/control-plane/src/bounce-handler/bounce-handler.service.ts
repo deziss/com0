@@ -223,7 +223,7 @@ export class BounceHandlerService {
       const rows = await this.prisma.$queryRawUnsafe<
         { contactId: string | null }[]
       >(
-        `SELECT "contactId" FROM messages WHERE id = $1::uuid`,
+        `SELECT contact_id AS "contactId" FROM messages WHERE id = $1::uuid`,
         input.messageId,
       );
       contactId = rows[0]?.contactId ?? null;
@@ -280,7 +280,7 @@ export class BounceHandlerService {
       const rows = await this.prisma.$queryRawUnsafe<
         { contactId: string | null; channel: string | null }[]
       >(
-        `SELECT "contactId", channel FROM messages WHERE id = $1::uuid`,
+        `SELECT contact_id AS "contactId", channel FROM messages WHERE id = $1::uuid`,
         input.messageId,
       );
       contactId = rows[0]?.contactId ?? null;

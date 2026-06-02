@@ -47,14 +47,13 @@ export class SenderIdentitiesService {
   // ---------- Identity CRUD ------------------------------------------------
 
   listIdentities(tenantId: string, projectId: string, opts: { kind?: string; status?: IdentityStatus } = {}) {
-    const wheres = [`tenant_id = $1`, `project_id = $2`];
-    const params: unknown[] = [tenantId, projectId];
-    let i = 3;
-    if (opts.kind) { wheres.push(`kind = $${i++}`); params.push(opts.kind); }
-    if (opts.status) { wheres.push(`status = $${i++}`); params.push(opts.status); }
     return this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT * FROM sender_identities WHERE ${wheres.join(' AND ')} ORDER BY created_at DESC`,
-      ...params,
+      `SELECT * FROM sender_identities
+       WHERE tenant_id = $1 AND project_id = $2
+         AND ($3::text IS NULL OR kind = $3)
+         AND ($4::text IS NULL OR status = $4)
+       ORDER BY created_at DESC`,
+      tenantId, projectId, opts.kind ?? null, opts.status ?? null,
     );
   }
 

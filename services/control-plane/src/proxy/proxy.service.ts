@@ -153,7 +153,7 @@ export class ProxyService {
       occurred_at: Date;
     };
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT id, direction, kind, bytes, occurred_at
+      `SELECT id, direction, event_kind as kind, null::integer as bytes, occurred_at
        FROM proxy_session_events WHERE session_id = $1::uuid
        ORDER BY occurred_at DESC LIMIT $2`,
       id,
@@ -211,12 +211,11 @@ export class ProxyService {
     bytes?: number,
   ): Promise<void> {
     await this.prisma.$executeRawUnsafe(
-      `INSERT INTO proxy_session_events (session_id, direction, kind, bytes)
-       VALUES ($1::uuid, $2, $3, $4)`,
+      `INSERT INTO proxy_session_events (session_id, direction, event_kind, outcome)
+       VALUES ($1::uuid, $2, $3, 'COMPLETED')`,
       sessionId,
       direction,
       kind,
-      bytes ?? null,
     );
   }
 
@@ -230,7 +229,7 @@ export class ProxyService {
     const senders = await this.prisma.$queryRawUnsafe<{ address: string }[]>(
       `SELECT address FROM sender_identities
        WHERE tenant_id = $1::uuid AND project_id = $2::uuid
-         AND kind LIKE 'SMS%' AND status = 'ACTIVE'
+         AND kind::text LIKE 'PHONE_%' AND status = 'ACTIVE'
          AND 'proxy' = ANY(capabilities)`,
       tenantId, projectId,
     );
@@ -238,7 +237,7 @@ export class ProxyService {
       // Fallback for dev: pick any SMS sender; flag the assignment in metadata.
       const fallback = await this.prisma.$queryRawUnsafe<{ address: string }[]>(
         `SELECT address FROM sender_identities
-         WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND kind LIKE 'SMS%'
+         WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND kind::text LIKE 'PHONE_%'
          LIMIT 1`,
         tenantId, projectId,
       );

@@ -168,39 +168,35 @@ export class TcrRegistrationsService {
       rejectionReason?: string;
     } = {},
   ): Promise<void> {
-    const updates = [`status = '${status}'`, `last_polled_at = now()`, `updated_at = now()`];
-    const params: unknown[] = [];
-    if (extras.tcrBrandId) {
-      params.push(extras.tcrBrandId);
-      updates.push(`tcr_brand_id = $${params.length + 1}`);
-    }
-    if (extras.vettingScore !== undefined) {
-      params.push(extras.vettingScore);
-      updates.push(`vetting_score = $${params.length + 1}`);
-    }
-    if (extras.vettingClass) {
-      params.push(extras.vettingClass);
-      updates.push(`vetting_class = $${params.length + 1}`);
-    }
-    if (extras.rejectionReason !== undefined) {
-      params.push(extras.rejectionReason);
-      updates.push(`rejection_reason = $${params.length + 1}`);
-    }
-    if (status === 'VETTED') updates.push(`vetted_at = COALESCE(vetted_at, now())`);
     await this.prisma.$executeRawUnsafe(
-      `UPDATE tcr_brands SET ${updates.join(',')} WHERE id = $1::uuid`,
-      id, ...params,
+      `UPDATE tcr_brands SET
+         status = $2,
+         last_polled_at = now(),
+         updated_at = now(),
+         tcr_brand_id = CASE WHEN $3::boolean THEN $4 ELSE tcr_brand_id END,
+         vetting_score = CASE WHEN $5::boolean THEN $6::int ELSE vetting_score END,
+         vetting_class = CASE WHEN $7::boolean THEN $8 ELSE vetting_class END,
+         rejection_reason = CASE WHEN $9::boolean THEN $10 ELSE rejection_reason END,
+         vetted_at = CASE WHEN $2 = 'VETTED' THEN COALESCE(vetted_at, now()) ELSE vetted_at END
+       WHERE id = $1::uuid`,
+       id, status,
+       'tcrBrandId' in extras, extras.tcrBrandId ?? null,
+       'vettingScore' in extras, extras.vettingScore ?? null,
+       'vettingClass' in extras, extras.vettingClass ?? null,
+       'rejectionReason' in extras, extras.rejectionReason ?? null
     );
   }
 
   // ---------- Campaigns ---------------------------------------------------
 
   async listCampaigns(tenantId: string, brandId?: string): Promise<TcrCampaign[]> {
-    const sql = brandId
-      ? `SELECT * FROM tcr_campaigns WHERE tenant_id = $1::uuid AND brand_id = $2::uuid ORDER BY created_at DESC`
-      : `SELECT * FROM tcr_campaigns WHERE tenant_id = $1::uuid ORDER BY created_at DESC`;
-    const params: unknown[] = brandId ? [tenantId, brandId] : [tenantId];
-    const rows = await this.prisma.$queryRawUnsafe<RawCampaign[]>(sql, ...params);
+    const rows = await this.prisma.$queryRawUnsafe<RawCampaign[]>(
+      `SELECT * FROM tcr_campaigns 
+       WHERE tenant_id = $1::uuid 
+         AND ($2::uuid IS NULL OR brand_id = $2::uuid) 
+       ORDER BY created_at DESC`,
+       tenantId, brandId ?? null
+    );
     return rows.map(toCampaign);
   }
 
@@ -307,8 +303,9 @@ export class TcrRegistrationsService {
       updates.push(`expires_at = $${params.length + 1}`);
     }
     if (status === 'ACTIVE') updates.push(`activated_at = COALESCE(activated_at, now())`);
+    const query = `UPDATE tcr_campaigns SET ${updates.join(',')} WHERE id = $1::uuid`;
     await this.prisma.$executeRawUnsafe(
-      `UPDATE tcr_campaigns SET ${updates.join(',')} WHERE id = $1::uuid`,
+      query,
       id, ...params,
     );
   }
@@ -352,6 +349,7 @@ export class TcrRegistrationsService {
   // the TCR API; here we just stamp last_polled_at so the test can prove
   // the row was visited.
   async pollOnce(limit = 50): Promise<{ polled: number }> {
+    const limitVal = Math.max(1, Math.min(500, limit));
     const rows = await this.prisma.$queryRawUnsafe<{ id: string; kind: string }[]>(
       `SELECT id, 'brand' AS kind FROM tcr_brands
         WHERE status IN ('PENDING','VETTED')
@@ -360,14 +358,21 @@ export class TcrRegistrationsService {
        SELECT id, 'campaign' FROM tcr_campaigns
         WHERE status IN ('PENDING','ACTIVE')
           AND (last_polled_at IS NULL OR last_polled_at < now() - INTERVAL '6 hours')
-        LIMIT ${Math.max(1, Math.min(500, limit))}`,
+        LIMIT $1::int`,
+      limitVal,
     );
     for (const r of rows) {
-      const table = r.kind === 'brand' ? 'tcr_brands' : 'tcr_campaigns';
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE ${table} SET last_polled_at = now() WHERE id = $1::uuid`,
-        r.id,
-      );
+      if (r.kind === 'brand') {
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE tcr_brands SET last_polled_at = now() WHERE id = $1::uuid`,
+          r.id,
+        );
+      } else {
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE tcr_campaigns SET last_polled_at = now() WHERE id = $1::uuid`,
+          r.id,
+        );
+      }
     }
     return { polled: rows.length };
   }

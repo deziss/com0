@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS sender_identities (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL,
     project_id      UUID NOT NULL,
+    channel         TEXT NOT NULL,
     -- 'SMS_LONG_CODE' | 'SMS_SHORT_CODE' | 'SMS_TOLL_FREE' | 'SMS_SENDER_ID'
     -- | 'EMAIL_ADDRESS' | 'WHATSAPP_NUMBER' | 'RCS_AGENT'
     -- | 'PUSH_FCM' | 'PUSH_APNS' | 'SOCIAL_INSTAGRAM' | 'SOCIAL_TELEGRAM'
@@ -37,7 +38,7 @@ CREATE TABLE IF NOT EXISTS sender_identities (
     --           → 'REJECTED' (verification failed)
     status          TEXT NOT NULL DEFAULT 'PENDING'
         CHECK (status IN
-            ('PENDING','VERIFYING','ACTIVE','SUSPENDED','RETIRED','REJECTED')),
+            ('PENDING','VERIFYING','VERIFIED','ACTIVE','SUSPENDED','FAILED','RETIRED','REJECTED')),
     -- Optional capabilities list ('SMS','MMS','VOICE','WHATSAPP', etc.)
     capabilities    TEXT[] NOT NULL DEFAULT '{}',
     -- Country where the identity is registered (ISO-3166-1 alpha-2).
@@ -46,6 +47,7 @@ CREATE TABLE IF NOT EXISTS sender_identities (
     is_default      BOOLEAN NOT NULL DEFAULT FALSE,
     -- Channel-specific config (JSONB for flexibility per kind).
     config_json     JSONB NOT NULL DEFAULT '{}',
+    lifecycle_json  JSONB NOT NULL DEFAULT '{}',
     -- Warm-up state for email IPs / shared pools.
     warmup_enabled  BOOLEAN NOT NULL DEFAULT FALSE,
     warmup_day      INTEGER NOT NULL DEFAULT 0,

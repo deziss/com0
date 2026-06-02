@@ -42,14 +42,14 @@ export class SavedRepliesService {
     const rows = await this.prisma.$queryRawUnsafe<RawReply[]>(
       `SELECT * FROM saved_replies
        WHERE tenant_id = $1::uuid AND project_id = $2::uuid
-         ${opts.search ? `AND (title ILIKE $3 OR shortcut ILIKE $3 OR body ILIKE $3)` : ''}
-         ${opts.channel ? `AND ($${opts.search ? '4' : '3'} = ANY(channels) OR cardinality(channels) = 0)` : ''}
+         AND ($3::text IS NULL OR title ILIKE $3 OR shortcut ILIKE $3 OR body ILIKE $3)
+         AND ($4::text IS NULL OR $4 = ANY(channels) OR cardinality(channels) = 0)
        ORDER BY use_count DESC, title ASC
        LIMIT 200`,
       tenantId,
       projectId,
-      ...(opts.search ? [`%${opts.search}%`] : []),
-      ...(opts.channel ? [opts.channel] : []),
+      opts.search ? `%${opts.search}%` : null,
+      opts.channel ?? null,
     );
     return rows.map(toReply);
   }
@@ -69,13 +69,13 @@ export class SavedRepliesService {
       `SELECT * FROM saved_replies
        WHERE tenant_id = $1::uuid AND project_id = $2::uuid
          AND shortcut ILIKE $3
-         ${channel ? `AND ($4 = ANY(channels) OR cardinality(channels) = 0)` : ''}
+         AND ($4::text IS NULL OR $4 = ANY(channels) OR cardinality(channels) = 0)
        ORDER BY use_count DESC, length(shortcut) ASC
        LIMIT 8`,
       tenantId,
       projectId,
       `${prefix}%`,
-      ...(channel ? [channel] : []),
+      channel ?? null,
     );
     return rows.map(toReply);
   }

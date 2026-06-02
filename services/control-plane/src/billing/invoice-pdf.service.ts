@@ -67,8 +67,9 @@ export class InvoicePdfService {
   /** Render one invoice id end-to-end. Idempotent — returns the existing
    *  url when ``pdf_url`` is already set. */
   async renderOne(invoiceId: string): Promise<string> {
+    const query = `SELECT pdf_url AS url FROM invoices WHERE id = $1::uuid`;
     const existing = await this.prisma.$queryRawUnsafe<{ url: string | null }[]>(
-      `SELECT pdf_url AS url FROM invoices WHERE id = $1::uuid`,
+      query,
       invoiceId,
     );
     if (existing[0]?.url) return existing[0].url;
@@ -78,8 +79,9 @@ export class InvoicePdfService {
     const pdfBytes = await this.htmlToPdf(html);
     const url = await this.upload(row, pdfBytes);
 
+    const updateQuery = `UPDATE invoices SET pdf_url = $2, updated_at = now() WHERE id = $1::uuid`;
     await this.prisma.$executeRawUnsafe(
-      `UPDATE invoices SET pdf_url = $2, updated_at = now() WHERE id = $1::uuid`,
+      updateQuery,
       invoiceId, url,
     );
     return url;
@@ -87,13 +89,14 @@ export class InvoicePdfService {
 
   /** Cron sweep — render the next batch of invoices missing a PDF. */
   async sweep(limit = 25): Promise<{ rendered: number; failed: number }> {
-    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `SELECT id FROM invoices
+    const query = `SELECT id FROM invoices
        WHERE status IN ('open','paid')
          AND pdf_url IS NULL
          AND created_at < now() - interval '1 minute'
        ORDER BY created_at ASC
-       LIMIT $1`,
+       LIMIT $1`;
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      query,
       limit,
     );
     let rendered = 0;
@@ -113,13 +116,14 @@ export class InvoicePdfService {
   // ---------------- internals --------------------------------------------
 
   private async loadInvoice(invoiceId: string): Promise<InvoiceRow> {
-    const [row] = await this.prisma.$queryRawUnsafe<InvoiceRow[]>(
-      `SELECT i.*, COALESCE(
+    const query = `SELECT i.*, COALESCE(
          (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.line_no)
           FROM   invoice_lines l WHERE l.invoice_id = i.id), '[]'::jsonb
        ) AS lines
        FROM invoices i
-       WHERE i.id = $1::uuid LIMIT 1`,
+       WHERE i.id = $1::uuid LIMIT 1`;
+    const [row] = await this.prisma.$queryRawUnsafe<InvoiceRow[]>(
+      query,
       invoiceId,
     );
     if (!row) throw new Error(`invoice ${invoiceId} not found`);

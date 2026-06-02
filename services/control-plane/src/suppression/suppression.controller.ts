@@ -54,7 +54,7 @@ export class SuppressionController {
   ) {
     const limit = Math.min(Math.max(Number(limitRaw ?? 100), 1), 500);
     const params: unknown[] = [tenantId, projectId];
-    const where: string[] = ['tenant_id = $1::uuid', 'project_id = $2::uuid', 'removed_at IS NULL'];
+    const where: string[] = ['tenant_id = $1::uuid', 'project_id = $2::uuid'];
     if (channel && (CHANNELS as readonly string[]).includes(channel)) {
       params.push(channel);
       where.push(`channel = $${params.length}`);
@@ -66,9 +66,10 @@ export class SuppressionController {
     params.push(limit);
     return this.prisma.$queryRawUnsafe(
       `SELECT * FROM suppression_entries
-       WHERE ${where.join(' AND ')}
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+       ${where.length > 2 ? ' AND ' + where.slice(2).join(' AND ') : ''}
        ORDER BY created_at DESC
-       LIMIT $${params.length}`,
+       ${'LIMIT $' + params.length}`,
       ...params,
     );
   }
@@ -84,12 +85,11 @@ export class SuppressionController {
       `INSERT INTO suppression_entries
          (tenant_id, project_id, channel, identifier, reason, metadata_json)
        VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb)
-       ON CONFLICT (tenant_id, project_id, channel, lower(identifier))
-         WHERE removed_at IS NULL
+       ON CONFLICT (project_id, channel, identifier)
        DO UPDATE SET
          reason = EXCLUDED.reason,
          metadata_json = EXCLUDED.metadata_json,
-         updated_at = now()
+         created_at = now()
        RETURNING *`,
       tenantId,
       projectId,
@@ -112,7 +112,7 @@ export class SuppressionController {
     @Param('id') id: string,
   ) {
     await this.prisma.$executeRawUnsafe(
-      `UPDATE suppression_entries SET removed_at = now(), updated_at = now()
+      `DELETE FROM suppression_entries
        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid`,
       id, tenantId, projectId,
     );

@@ -56,8 +56,8 @@ export class ScheduledMessagesService {
          (project_id, tenant_id, channel, to_address, contact_id, template_id,
           payload_json, send_at, timezone, idempotency_key, recurrence_rule,
           max_occurrences, next_send_at, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,
-               CASE WHEN $11 IS NOT NULL THEN $8 ELSE NULL END, $13)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::timestamptz,$9,$10,$11,$12,
+               CASE WHEN $11 IS NOT NULL THEN $8::timestamptz ELSE NULL END, $13)
        ON CONFLICT (project_id, idempotency_key) WHERE idempotency_key IS NOT NULL
        DO UPDATE SET updated_at = now()
        RETURNING *`,
@@ -123,13 +123,13 @@ export class ScheduledMessagesService {
     await this.prisma.$executeRawUnsafe(
       `UPDATE scheduled_messages
           SET status = CASE
-                WHEN recurrence_rule IS NOT NULL AND NOT $4 THEN 'SCHEDULED'
+                WHEN recurrence_rule IS NOT NULL AND NOT $4::boolean THEN 'SCHEDULED'
                 ELSE 'SENT'
               END,
               sent_count = sent_count + 1,
               message_id = COALESCE($3, message_id),
-              next_send_at = CASE WHEN NOT $4 THEN $5 ELSE NULL END,
-              send_at = CASE WHEN NOT $4 AND $5 IS NOT NULL THEN $5 ELSE send_at END,
+              next_send_at = CASE WHEN NOT $4::boolean THEN $5::timestamptz ELSE NULL END,
+              send_at = CASE WHEN NOT $4::boolean AND $5::timestamptz IS NOT NULL THEN $5::timestamptz ELSE send_at END,
               updated_at = now()
         WHERE id = $1`,
       id, id, messageId, exhausted, nextSendAt ?? null,

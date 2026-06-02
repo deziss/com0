@@ -18,7 +18,7 @@ model Project {
   brandingJson                  Json?                           @map("branding_json")
   metadataJson                  Json?                           @map("metadata_json")
   createdAt                     DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                     DateTime                        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt                     DateTime                        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt                     DateTime?                       @map("deleted_at") @db.Timestamptz(6)
   agent_budget_usage            agent_budget_usage[]
   agent_budgets                 agent_budgets[]
@@ -32,6 +32,7 @@ model Project {
   bot_challenges                bot_challenges[]
   budgets                       Budget[]
   bulk_jobs                     bulk_jobs[]
+  channel_quota_allocations     channel_quota_allocations[]
   legacyChannels                channels[]
   chaos_exercises               chaos_exercises[]
   consent_events                consent_events[]
@@ -74,7 +75,6 @@ model Project {
   scheduled_imports             scheduled_imports[]
   scheduled_reports             scheduled_reports[]
   segments                      Segment[]
-  senderIdentities              SenderIdentity[]
   sla_policies                  sla_policies[]
   smart_segments                smart_segments[]
   step_up_flows                 step_up_flows[]
@@ -115,7 +115,7 @@ model RateLimit {
   limitPerDay    Int            @default(0) @map("limit_per_day")
   burstSize      Int            @default(0) @map("burst_size")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   project        Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
@@ -150,7 +150,7 @@ model Budget {
   alertEmails  String[]     @default([]) @map("alert_emails")
   alertWebhook String?      @map("alert_webhook")
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
@@ -184,10 +184,19 @@ model project_settings {
 
 model project_suppressions {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  tenant_id  String    @db.Uuid
+  project_id String    @db.Uuid
+  channel    String    @db.VarChar(20)
+  identifier String    @db.VarChar(320)
+  reason     String    @default("UNSUBSCRIBE") @db.VarChar(40)
+  source     String?   @db.VarChar(40)
+  created_by String?   @db.Uuid
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at DateTime? @db.Timestamptz(6)
+
+  @@unique([project_id, channel, identifier])
+  @@index([identifier, channel], map: "ps_identifier_idx")
+  @@index([tenant_id, channel], map: "ps_tenant_channel_idx")
 }
 
 

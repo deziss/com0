@@ -69,14 +69,12 @@ export class UsageAlertsService {
   // ---------- CRUD --------------------------------------------------------
 
   async list(tenantId: string, projectId?: string): Promise<UsageAlert[]> {
-    const params: unknown[] = [tenantId];
-    const projectClause = projectId
-      ? `AND (project_id = $${params.push(projectId)}::uuid OR project_id IS NULL)`
-      : '';
     const rows = await this.prisma.$queryRawUnsafe<RawAlert[]>(
-      `SELECT * FROM usage_alerts WHERE tenant_id = $1::uuid ${projectClause}
+      `SELECT * FROM usage_alerts 
+       WHERE tenant_id = $1::uuid 
+         AND ($2::uuid IS NULL OR project_id = $2::uuid OR project_id IS NULL)
        ORDER BY created_at DESC`,
-      ...params,
+      tenantId, projectId ?? null,
     );
     return rows.map(toAlert);
   }
@@ -133,23 +131,30 @@ export class UsageAlertsService {
     enabled?: boolean;
     cooldownMinutes?: number;
   }): Promise<UsageAlert> {
-    const sets: string[] = [];
-    const params: unknown[] = [input.id, input.tenantId];
-    const push = (col: string, val: unknown) => {
-      params.push(val);
-      sets.push(`${col} = $${params.length}`);
-    };
-    if (input.name !== undefined) push('name', input.name);
-    if (input.threshold !== undefined) push('threshold', input.threshold);
-    if (input.notifyTargets !== undefined) push('notify_targets', JSON.stringify(input.notifyTargets));
-    if (input.enabled !== undefined) push('enabled', input.enabled);
-    if (input.cooldownMinutes !== undefined) push('cooldown_minutes', input.cooldownMinutes);
-    if (sets.length > 0) {
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE usage_alerts SET ${sets.join(',')} WHERE id = $1::uuid AND tenant_id = $2::uuid`,
-        ...params,
+    if (Object.keys(input).length <= 2) {
+      // nothing to update
+      const [row] = await this.prisma.$queryRawUnsafe<RawAlert[]>(
+        `SELECT * FROM usage_alerts WHERE id = $1::uuid`,
+        input.id,
       );
+      return toAlert(row);
     }
+    
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE usage_alerts SET
+         name = CASE WHEN $3::boolean THEN $4 ELSE name END,
+         threshold = CASE WHEN $5::boolean THEN $6::numeric ELSE threshold END,
+         notify_targets = CASE WHEN $7::boolean THEN $8::jsonb ELSE notify_targets END,
+         enabled = CASE WHEN $9::boolean THEN $10::boolean ELSE enabled END,
+         cooldown_minutes = CASE WHEN $11::boolean THEN $12::int ELSE cooldown_minutes END
+       WHERE id = $1::uuid AND tenant_id = $2::uuid`,
+      input.id, input.tenantId,
+      input.name !== undefined, input.name ?? null,
+      input.threshold !== undefined, input.threshold ?? null,
+      input.notifyTargets !== undefined, input.notifyTargets ? JSON.stringify(input.notifyTargets) : null,
+      input.enabled !== undefined, input.enabled ?? null,
+      input.cooldownMinutes !== undefined, input.cooldownMinutes ?? null
+    );
     const [row] = await this.prisma.$queryRawUnsafe<RawAlert[]>(
       `SELECT * FROM usage_alerts WHERE id = $1::uuid`,
       input.id,
@@ -268,19 +273,15 @@ export class UsageAlertsService {
     projectId: string | null,
     metric: string,
   ): Promise<number | null> {
-    const params: unknown[] = [tenantId, metric];
-    const projectClause = projectId
-      ? `AND project_id = $${params.push(projectId)}::uuid`
-      : '';
     type Row = { total: bigint | null };
     const [row] = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT SUM(quantity)::bigint AS total
        FROM usage_records
        WHERE tenant_id = $1::uuid
          AND metric = $2
-         ${projectClause}
-         AND period_start >= date_trunc('month', now())`,
-      ...params,
+         AND ($3::uuid IS NULL OR project_id = $3::uuid)
+         AND occurred_at >= date_trunc('month', now())`,
+      tenantId, metric, projectId ?? null,
     ).catch(() => [{ total: null }]);
     return row?.total !== null ? Number(row.total) : null;
   }
@@ -292,9 +293,9 @@ export class UsageAlertsService {
   ): Promise<number | null> {
     type Row = { allowance: bigint | null };
     const [row] = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT pf.limit_value AS allowance
+      `SELECT (p.features_json->>$2)::bigint AS allowance
        FROM subscriptions s
-       JOIN plan_features pf ON pf.plan_id = s.plan_id AND pf.feature_key = $2
+       JOIN plans p ON p.id = s.plan_id
        WHERE s.tenant_id = $1::uuid AND s.status IN ('ACTIVE','TRIALING')
        LIMIT 1`,
       tenantId, `${metric}_monthly`,

@@ -5,6 +5,13 @@ CREATE TABLE IF NOT EXISTS email_sender_domains (
   tenant_id       UUID NOT NULL,
   domain          TEXT NOT NULL,
   status          TEXT NOT NULL DEFAULT 'PENDING',
+  spf_expected    TEXT,
+  dmarc_expected  TEXT,
+  spf_status      TEXT NOT NULL DEFAULT 'PENDING',
+  dkim_status     TEXT NOT NULL DEFAULT 'PENDING',
+  dmarc_status    TEXT NOT NULL DEFAULT 'PENDING',
+  spf_observed    TEXT,
+  dmarc_observed  TEXT,
   last_checked_at TIMESTAMPTZ,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -38,13 +45,15 @@ CREATE TABLE IF NOT EXISTS email_dkim_keys (
   selector        TEXT NOT NULL,
   public_key      TEXT NOT NULL,
   private_key_enc BYTEA NOT NULL,           -- encrypted private key
-  key_size        INTEGER NOT NULL DEFAULT 2048,
+  bit_length      INTEGER NOT NULL DEFAULT 2048,
   algorithm       TEXT NOT NULL DEFAULT 'rsa',
-  status          TEXT NOT NULL DEFAULT 'ACTIVE',
+  status          TEXT NOT NULL DEFAULT 'PENDING',
+  activated_at    TIMESTAMPTZ,
   rotated_at      TIMESTAMPTZ,
   expires_at      TIMESTAMPTZ,
+  retired_at      TIMESTAMPTZ,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT dkim_status_ck CHECK (status IN ('ACTIVE','ROTATING','REVOKED')),
+  CONSTRAINT dkim_status_ck CHECK (status IN ('PENDING','ACTIVE','ROTATING','REVOKED','RETIRED')),
   UNIQUE (domain_id, selector)
 );
 CREATE INDEX IF NOT EXISTS email_dkim_keys_domain_idx ON email_dkim_keys(domain_id);

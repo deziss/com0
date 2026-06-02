@@ -52,7 +52,7 @@ export class DeliverabilityAdvisorController {
     type WebhookRow = { id: string; consecutive_fails: number; circuit_open_until: Date | null; topics: string[] };
     const [senders, channels, webhooks, suppCountRows] = await Promise.all([
       this.prisma.$queryRawUnsafe<SenderRow[]>(
-        `SELECT id, kind, status, address, config_json FROM sender_identities
+        `SELECT id, kind, status, address, lifecycle_json AS config_json FROM sender_identities
          WHERE tenant_id = $1::uuid AND project_id = $2::uuid`,
         tenantId, projectId,
       ),
@@ -68,7 +68,7 @@ export class DeliverabilityAdvisorController {
       ),
       this.prisma.$queryRawUnsafe<{ n: bigint }[]>(
         `SELECT COUNT(*)::bigint AS n FROM suppression_entries
-         WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND removed_at IS NULL`,
+         WHERE tenant_id = $1::uuid AND project_id = $2::uuid`,
         tenantId, projectId,
       ),
     ]);

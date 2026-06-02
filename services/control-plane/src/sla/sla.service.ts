@@ -159,7 +159,7 @@ export class SlaService {
       metadata_json: unknown;
     };
     const [conv] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
-      `SELECT id, channel, contact_id, resolved_at, created_at, metadata_json
+      `SELECT id, primary_channel as channel, contact_id, resolved_at, created_at, metadata_json
        FROM conversations
        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
       conversationId, tenantId, projectId,
@@ -234,39 +234,39 @@ export class SlaService {
     // row exists yet for (conversationId, FIRST_RESPONSE).
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `WITH active_policies AS (
-         SELECT DISTINCT ON (c.id) c.id AS conversation_id, c."tenantId" AS tenant_id,
-                c."projectId" AS project_id, c."createdAt", c."firstResponseAt", c."resolvedAt",
+         SELECT DISTINCT ON (c.id) c.id AS conversation_id, c.tenant_id,
+                c.project_id, c.created_at, c.first_response_at, c.resolved_at,
                 p.id AS policy_id, p.first_response_minutes, p.resolution_minutes
          FROM conversations c
-         JOIN sla_policies p ON p.project_id = c."projectId" AND p.enabled = TRUE
-         WHERE c."resolvedAt" IS NULL
+         JOIN sla_policies p ON p.project_id = c.project_id AND p.enabled = TRUE
+         WHERE c.resolved_at IS NULL
          ORDER BY c.id, p.priority ASC
        )
        SELECT tenant_id, project_id, conversation_id, policy_id,
               'FIRST_RESPONSE'::text AS kind,
               first_response_minutes AS target_minutes,
-              EXTRACT(EPOCH FROM (now() - "createdAt")) / 60 AS actual_minutes
+              EXTRACT(EPOCH FROM (now() - created_at)) / 60 AS actual_minutes
        FROM active_policies
        WHERE first_response_minutes IS NOT NULL
-         AND "firstResponseAt" IS NULL
-         AND EXTRACT(EPOCH FROM (now() - "createdAt")) / 60 > first_response_minutes
+         AND first_response_at IS NULL
+         AND EXTRACT(EPOCH FROM (now() - created_at)) / 60 > first_response_minutes
        UNION ALL
        SELECT tenant_id, project_id, conversation_id, policy_id,
               'RESOLUTION'::text AS kind,
               resolution_minutes AS target_minutes,
-              EXTRACT(EPOCH FROM (now() - "createdAt")) / 60 AS actual_minutes
+              EXTRACT(EPOCH FROM (now() - created_at)) / 60 AS actual_minutes
        FROM active_policies
        WHERE resolution_minutes IS NOT NULL
-         AND EXTRACT(EPOCH FROM (now() - "createdAt")) / 60 > resolution_minutes`,
+         AND EXTRACT(EPOCH FROM (now() - created_at)) / 60 > resolution_minutes`,
     );
     let inserted = 0;
     for (const r of rows) {
       const result = await this.prisma.$executeRawUnsafe(
-        `INSERT INTO conversation_sla_breaches
+        `INSERT INTO sla_breaches
           (tenant_id, project_id, conversation_id, policy_id, breach_kind, target_minutes, actual_minutes)
          SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7
          WHERE NOT EXISTS (
-           SELECT 1 FROM conversation_sla_breaches
+           SELECT 1 FROM sla_breaches
            WHERE conversation_id = $3::uuid AND policy_id = $4::uuid AND breach_kind = $5
          )`,
         r.tenant_id,
@@ -299,7 +299,7 @@ export class SlaService {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT id, conversation_id, policy_id, breach_kind, target_minutes,
               actual_minutes, breached_at, resolved_at, notified
-       FROM conversation_sla_breaches
+       FROM sla_breaches
        WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND resolved_at IS NULL
        ORDER BY breached_at DESC LIMIT $3`,
       tenantId,

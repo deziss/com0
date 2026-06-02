@@ -13,6 +13,7 @@
 --                         reads.
 
 CREATE TABLE IF NOT EXISTS presence_state (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     actor_id        UUID NOT NULL,
     -- 'USER' (operator in the dashboard) | 'CONTACT' (recipient using
@@ -27,13 +28,18 @@ CREATE TABLE IF NOT EXISTS presence_state (
     metadata        JSONB NOT NULL DEFAULT '{}',
     last_heartbeat_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at      TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (tenant_id, actor_id, COALESCE(scope_conversation_id, '00000000-0000-0000-0000-000000000000'::uuid))
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS presence_state_actor_scope_ux
+    ON presence_state (tenant_id, actor_id, COALESCE(scope_conversation_id, '00000000-0000-0000-0000-000000000000'::uuid));
 
 CREATE INDEX IF NOT EXISTS presence_state_recent_idx
     ON presence_state (tenant_id, last_heartbeat_at DESC);
 CREATE INDEX IF NOT EXISTS presence_state_expiry_idx
     ON presence_state (expires_at);
+CREATE INDEX IF NOT EXISTS presence_state_actor_idx ON presence_state (tenant_id, actor_id);
 
 CREATE TABLE IF NOT EXISTS presence_heartbeats (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),

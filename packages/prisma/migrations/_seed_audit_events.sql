@@ -170,7 +170,9 @@ FOR EACH ROW EXECUTE FUNCTION sync_audit_events_columns();
 -- Prevent UPDATE/DELETE at the row level (audit must be immutable).
 -- The app role can only INSERT + SELECT.
 ALTER TABLE audit_events ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS audit_insert_only ON audit_events;
 CREATE POLICY audit_insert_only ON audit_events FOR INSERT WITH CHECK (TRUE);
+DROP POLICY IF EXISTS audit_select ON audit_events;
 CREATE POLICY audit_select ON audit_events FOR SELECT USING (TRUE);
 
 CREATE INDEX IF NOT EXISTS audit_events_tenant_occurred_idx ON audit_events (tenant_id, occurred_at DESC);

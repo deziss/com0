@@ -70,7 +70,7 @@ model ProjectChannel {
   defaultSenderId String?                  @map("default_sender_id") @db.Uuid
   metadataJson    Json?                    @map("metadata_json")
   createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt       DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   providers       ProjectChannelProvider[]
   project         Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -94,7 +94,7 @@ model ProjectChannelProvider {
   lastErrorAt       DateTime?      @map("last_error_at") @db.Timestamptz(6)
   lastErrorJson     Json?          @map("last_error_json")
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   projectChannel    ProjectChannel @relation(fields: [projectChannelId], references: [id], onDelete: Cascade)
 
   @@index([projectChannelId, priority])
@@ -123,31 +123,38 @@ enum SenderStatus {
   ACTIVE
   SUSPENDED
   FAILED
+  RETIRED
+  REJECTED
 }
 
 model SenderIdentity {
   id                            String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId                      String                          @map("tenant_id") @db.Uuid
   projectId                     String                          @map("project_id") @db.Uuid
-  channel                       ChannelKind
-  kind                          SenderKind
-  identifier                    String
-  displayName                   String?                         @map("display_name")
-  status                        SenderStatus                    @default(PENDING)
-  countryCode                   String?                         @map("country_code")
-  lifecycleJson                 Json?                           @map("lifecycle_json")
-  throughputTier                String?                         @map("throughput_tier")
+  channel                       String
+  kind                          String
+  displayName                   String                          @map("display_name")
+  identifier                    String                          @map("address")
+  provider                      String?
+  providerId                    String?                         @map("provider_id")
+  status                        String                          @default("PENDING")
   capabilities                  String[]                        @default([])
+  countryCode                   String?                         @map("country_code")
+  isDefault                     Boolean                         @default(false) @map("is_default")
+  configJson                    Json                            @default("{}") @map("config_json")
+  lifecycleJson                 Json                            @default("{}") @map("lifecycle_json")
+  warmupEnabled                 Boolean                         @default(false) @map("warmup_enabled")
+  warmupDay                     Int                             @default(0) @map("warmup_day")
+  notes                         String?
+  verifiedAt                    DateTime?                       @map("verified_at") @db.Timestamptz(6)
+  retiredAt                     DateTime?                       @map("retired_at") @db.Timestamptz(6)
   createdAt                     DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                     DateTime                        @updatedAt @map("updated_at") @db.Timestamptz(6)
-  project                       Project                         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  updatedAt                     DateTime                        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   sender_identity_events        sender_identity_events[]
   sender_identity_verifications sender_identity_verifications[]
 
-  @@unique([projectId, channel, identifier])
-  @@index([tenantId])
-  @@index([status])
   @@index([tenantId, projectId, kind, status], map: "sender_identities_tenant_kind_idx")
+  @@index([identifier, kind], map: "sender_identities_address_idx")
   @@map("sender_identities")
 }
 
@@ -189,30 +196,31 @@ model carrier_outages {
 }
 
 model email_bounce_rate_buckets {
-  domain       String
+  domain       String   @db.VarChar(255)
   tenant_id    String   @db.Uuid
   bucket_start DateTime @db.Timestamptz(6)
-  sends        Int      @default(0)
-  bounces      Int      @default(0)
-  complaints   Int      @default(0)
+  sends        BigInt   @default(0)
+  bounces      BigInt   @default(0)
+  complaints   BigInt   @default(0)
 
   @@id([domain, tenant_id, bucket_start])
-  @@index([tenant_id, domain, bucket_start(sort: Desc)], map: "ebrb_tenant_domain_idx")
+  @@index([tenant_id, bucket_start(sort: Desc)])
 }
 
 model email_dkim_keys {
-  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  domain_id            String               @db.Uuid
-  selector             String
-  public_key           String
-  private_key_enc      Bytes
-  key_size             Int                  @default(2048)
-  algorithm            String               @default("rsa")
-  status               String               @default("ACTIVE")
-  rotated_at           DateTime?            @db.Timestamptz(6)
-  expires_at           DateTime?            @db.Timestamptz(6)
-  created_at           DateTime             @default(now()) @db.Timestamptz(6)
-  email_sender_domains email_sender_domains @relation(fields: [domain_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  domain_id              String                   @db.Uuid
+  selector               String
+  public_key             String
+  private_key_enc        Bytes
+  key_size               Int                      @default(2048)
+  algorithm              String                   @default("rsa")
+  status                 String                   @default("ACTIVE")
+  rotated_at             DateTime?                @db.Timestamptz(6)
+  expires_at             DateTime?                @db.Timestamptz(6)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  email_sender_domains   email_sender_domains     @relation(fields: [domain_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  email_domain_check_log email_domain_check_log[]
 
   @@unique([domain_id, selector])
   @@index([domain_id], map: "email_dkim_keys_domain_idx")
@@ -333,17 +341,18 @@ model email_ip_reputation_snapshots {
 }
 
 model email_sender_domains {
-  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  project_id          String                @db.Uuid
-  tenant_id           String                @db.Uuid
-  domain              String
-  status              String                @default("PENDING")
-  last_checked_at     DateTime?             @db.Timestamptz(6)
-  created_at          DateTime              @default(now()) @db.Timestamptz(6)
-  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
-  email_dkim_keys     email_dkim_keys[]
-  email_dmarc_reports email_dmarc_reports[]
-  email_dns_records   email_dns_records[]
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id             String                   @db.Uuid
+  tenant_id              String                   @db.Uuid
+  domain                 String
+  status                 String                   @default("PENDING")
+  last_checked_at        DateTime?                @db.Timestamptz(6)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  email_dkim_keys        email_dkim_keys[]
+  email_dmarc_reports    email_dmarc_reports[]
+  email_dns_records      email_dns_records[]
+  email_domain_check_log email_domain_check_log[]
 
   @@unique([project_id, domain])
   @@index([project_id], map: "email_sender_domains_project_idx")
@@ -369,15 +378,17 @@ model email_sending_ips {
 model email_suppression_entries {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id       String    @db.Uuid
-  email           String
-  reason          String
+  email           String    @db.VarChar(320)
+  reason          String    @db.VarChar(60)
   source_event_id String?   @db.Uuid
-  added_at        DateTime  @default(now()) @db.Timestamptz(6)
   expires_at      DateTime? @db.Timestamptz(6)
   removed_at      DateTime? @db.Timestamptz(6)
-  removed_reason  String?
+  removed_reason  String?   @db.VarChar(120)
+  added_at        DateTime  @default(now()) @db.Timestamptz(6)
 
-  @@index([tenant_id], map: "ese_tenant_idx")
+  @@unique([tenant_id, email])
+  @@index([tenant_id, added_at(sort: Desc)])
+  @@index([tenant_id, email])
 }
 
 model push_credentials {
@@ -769,6 +780,16 @@ model voice_sessions {
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
 model voice_transcription_jobs {
   id                           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id                    String                         @db.Uuid
@@ -853,28 +874,67 @@ model whatsapp_templates {
   @@index([tenant_id, status], map: "whatsapp_templates_tenant_idx")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
 model channel_quota_allocations {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  project_id      String?   @db.Uuid
+  channel         String
+  period_capacity BigInt
+  consumed        BigInt    @default(0)
+  period_kind     String    @default("MONTHLY")
+  period_start    DateTime  @default(dbgenerated("date_trunc('month'::text, now())")) @db.Timestamptz(6)
+  period_end      DateTime  @default(dbgenerated("(date_trunc('month'::text, now()) + '1 mon'::interval)")) @db.Timestamptz(6)
+  overage_policy  String    @default("HARD_BLOCK")
+  exhausted_at    DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  created_by      String?   @db.Uuid
+  projects        Project?  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, project_id, channel], map: "channel_quota_lookup_idx")
 }
 
 model email_bounce_events {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String   @db.Uuid
+  project_id        String   @db.Uuid
+  message_id        String?  @db.Uuid
+  provider          String   @db.VarChar(60)
+  provider_event_id String?  @db.VarChar(255)
+  event_type        String   @db.VarChar(60)
+  bounce_type       String?  @db.VarChar(60)
+  bounce_subtype    String?  @db.VarChar(60)
+  recipient         String   @db.VarChar(320)
+  diagnostic_code   String?  @db.VarChar(512)
+  feedback_type     String?  @db.VarChar(60)
+  raw_payload       Json?    @map("raw_payload")
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, created_at(sort: Desc)])
+  @@index([project_id, created_at(sort: Desc)])
+  @@index([tenant_id, recipient])
 }
 
 model email_domain_check_log {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  domain_id            String               @db.Uuid
+  record_type          String               @db.VarChar(10)
+  dkim_key_id          String?              @db.Uuid
+  passed               Boolean
+  actual_value         String?
+  expected_value       String?
+  error_message        String?
+  checked_at           DateTime             @default(now()) @db.Timestamptz(6)
+  tenant_id            String?              @db.Uuid
+  project_id           String?              @db.Uuid
+  email_dkim_keys      email_dkim_keys?     @relation(fields: [dkim_key_id], references: [id], onUpdate: NoAction)
+  email_sender_domains email_sender_domains @relation(fields: [domain_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([domain_id, checked_at(sort: Desc)], map: "email_dcl_domain_idx")
 }
 
 model email_tracking_events {
@@ -886,37 +946,52 @@ model email_tracking_events {
 }
 
 model rcs_send_events {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id String   @db.Uuid
+  status     String   @db.VarChar(50)
+  sent_at    DateTime @default(now()) @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([project_id, sent_at(sort: Desc)])
+  @@index([project_id, sent_at], map: "rcs_send_events_project_idx")
 }
 
 model voice_ivr_trace {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id String   @db.Uuid
+  node_id    String
+  node_type  String
+  input      Json?
+  output     Json?
+  entered_at DateTime @default(now()) @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([session_id, entered_at])
+  @@index([session_id, entered_at], map: "voice_ivr_trace_session_idx")
 }
 
 
 model channels {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id      String    @db.Uuid
-  project_id     String    @db.Uuid
-  kind           String    @db.VarChar(20)
-  provider       String    @db.VarChar(40)
-  credentials_id String?   @db.Uuid
-  is_primary     Boolean   @default(false)
-  is_enabled     Boolean   @default(true)
-  weight         Int       @default(100) @db.SmallInt
-  config_json    Json?
-  created_at     DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
-  deleted_at     DateTime? @db.Timestamptz(6)
-  projects       Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String                @db.Uuid
+  project_id          String                @db.Uuid
+  kind                String                @db.VarChar(20)
+  provider            String                @db.VarChar(40)
+  credentials_id      String?               @db.Uuid
+  is_primary          Boolean               @default(false)
+  is_enabled          Boolean               @default(true)
+  weight              Int                   @default(100) @db.SmallInt
+  config_json         Json?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  deleted_at          DateTime?             @db.Timestamptz(6)
+  channel_send_limits channel_send_limits[]
+  projects            Project               @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([project_id, kind, provider])
+  @@unique([project_id, kind, provider], map: "channels_project_kind_provider_unique")
 }
 
 

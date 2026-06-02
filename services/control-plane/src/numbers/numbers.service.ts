@@ -194,7 +194,7 @@ export class NumbersService {
     const rows = await this.prisma.$queryRawUnsafe<SenderRow[]>(
       `SELECT id, address, country_code, display_name, status, capabilities, config_json
        FROM sender_identities
-       WHERE tenant_id = $1 AND project_id = $2 AND kind LIKE 'SMS_%'
+       WHERE tenant_id = $1 AND project_id = $2 AND kind::text LIKE 'SMS_%'
        ORDER BY created_at DESC`,
       tenantId,
       projectId,
@@ -230,7 +230,7 @@ export class NumbersService {
     const [sender] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
       `SELECT id, address, country_code, display_name, status, capabilities, config_json
        FROM sender_identities
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND kind LIKE 'SMS_%'`,
+       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND kind::text LIKE 'SMS_%'`,
       senderId, tenantId, projectId,
     );
     if (!sender) throw new NotFoundException('number not found');

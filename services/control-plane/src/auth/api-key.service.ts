@@ -48,8 +48,8 @@ export class ApiKeyService {
       { id: string; name: string; key_prefix: string }[]
     >(
       `INSERT INTO api_keys
-         (tenant_id, project_id, name, key_prefix, key_hash, scopes, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6::text[],$7)
+         (tenant_id, project_id, name, key_prefix, key_hash, scopes, created_by_id)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::text[],$7::uuid)
        RETURNING id, name, key_prefix`,
       input.tenantId,
       input.projectId,

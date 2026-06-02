@@ -31,7 +31,7 @@ model MessageTemplate {
   activeVersionId                                                          String?           @map("active_version_id") @db.Uuid
   metadataJson                                                             Json?             @default("{}") @map("metadata_json")
   createdAt                                                                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                                                                DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt                                                                DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt                                                                DateTime?         @map("deleted_at") @db.Timestamptz(6)
   template_versions_message_templates_active_version_idTotemplate_versions TemplateVersion?  @relation("message_templates_active_version_idTotemplate_versions", fields: [activeVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_active_version")
   project                                                                  Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -82,6 +82,16 @@ model TemplateVersion {
   @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx5")
   @@index([templateId, status], map: "template_versions_template_id_status_idx6")
   @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx6")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx7")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx7")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx8")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx8")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx9")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx9")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx10")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx10")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx11")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx11")
   @@map("template_versions")
 }
 

@@ -139,10 +139,11 @@ export class SiemService {
     const due = await this.prisma.$queryRawUnsafe<WorkRow[]>(
       `SELECT id, tenant_id FROM siem_forwarders
        WHERE enabled = TRUE
-         AND consecutive_failures < ${DISABLE_AFTER_FAILURES}
+         AND consecutive_failures < $1::int
        ORDER BY last_success_at NULLS FIRST
        LIMIT 50
        FOR UPDATE SKIP LOCKED`,
+      DISABLE_AFTER_FAILURES,
     );
 
     let eventsShipped = 0;
@@ -177,32 +178,22 @@ export class SiemService {
       createdAt: Date;
     };
 
-    const params: unknown[] = [forwarder.tenant_id, MAX_BATCH];
-    let cursorClause = '';
-    if (forwarder.cursor_at && forwarder.cursor_id) {
-      params.push(forwarder.cursor_at, forwarder.cursor_id);
-      cursorClause = `AND ("createdAt", id) > ($${params.length - 1}::timestamptz, $${params.length}::uuid)`;
-    }
-    const filterClauses: string[] = [];
-    if (forwarder.action_prefix) {
-      params.push(`${forwarder.action_prefix}%`);
-      filterClauses.push(`AND action LIKE $${params.length}`);
-    }
-    if (forwarder.resource_type) {
-      params.push(forwarder.resource_type);
-      filterClauses.push(`AND "resourceType" = $${params.length}`);
-    }
-
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT id, "tenantId", "actorId", "actorKind", action, "resourceType",
               "resourceId", "metadataJson", "rowHash", "createdAt"
        FROM audit_events
        WHERE "tenantId" = $1::uuid
-         ${cursorClause}
-         ${filterClauses.join(' ')}
+         AND ($3::timestamptz IS NULL OR ("createdAt", id) > ($3::timestamptz, $4::uuid))
+         AND ($5::text IS NULL OR action LIKE $5)
+         AND ($6::text IS NULL OR "resourceType" = $6)
        ORDER BY "createdAt" ASC, id ASC
        LIMIT $2`,
-      ...params,
+      forwarder.tenant_id,
+      MAX_BATCH,
+      forwarder.cursor_at ?? null,
+      forwarder.cursor_id ?? null,
+      forwarder.action_prefix ? `${forwarder.action_prefix}%` : null,
+      forwarder.resource_type ?? null,
     );
     if (rows.length === 0) {
       // Bump last_success_at so the sweep order rotates and we don't busy-loop
@@ -281,10 +272,11 @@ export class SiemService {
        SET last_failure_at = now(),
            last_failure_reason = $2,
            consecutive_failures = consecutive_failures + 1,
-           enabled = (consecutive_failures + 1) < ${DISABLE_AFTER_FAILURES}
+           enabled = (consecutive_failures + 1) < $3::int
        WHERE id = $1::uuid`,
       id,
       reason.slice(0, 500),
+      DISABLE_AFTER_FAILURES,
     );
   }
 

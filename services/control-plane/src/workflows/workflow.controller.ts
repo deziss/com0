@@ -259,7 +259,7 @@ export class WorkflowController {
     const inserted = await this.prisma.$queryRawUnsafe(
       `INSERT INTO workflow_runs
          (tenant_id, project_id, workflow_id, workflow_version_id, temporal_workflow_id,
-          status, trigger_source, trigger_json, input_json)
+          status, trigger_kind, trigger_json, input_json)
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, 'RUNNING', $6, $7::jsonb, $7::jsonb)
        RETURNING *`,
       tenantId,

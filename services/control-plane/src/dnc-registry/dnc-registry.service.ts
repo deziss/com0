@@ -109,6 +109,7 @@ export class DncRegistryService {
   // ---------- Bulk load -----------------------------------------------------
 
   async bulkLoadHashed(input: BulkLoadHashedInput): Promise<{ loaded: number }> {
+    if (!input.e164Numbers || input.e164Numbers.length === 0) return { loaded: 0 };
     let loaded = 0;
     // Insert in chunks of 500
     const chunk = 500;
@@ -140,6 +141,7 @@ export class DncRegistryService {
   }
 
   async bulkLoadPlain(input: BulkLoadPlainInput): Promise<{ loaded: number }> {
+    if (!input.e164Numbers || input.e164Numbers.length === 0) return { loaded: 0 };
     const chunk = 500;
     let loaded = 0;
     for (let i = 0; i < input.e164Numbers.length; i += chunk) {

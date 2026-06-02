@@ -120,14 +120,14 @@ export class SegmentsService {
         `SELECT COUNT(*) AS count FROM contacts
          WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL
            AND ${whereSql}`,
-        ...params,
+        ...params
       ),
       this.prisma.$queryRawUnsafe<{ id: string }[]>(
         `SELECT id FROM contacts
          WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL
            AND ${whereSql}
          LIMIT 25`,
-        ...params,
+        ...params
       ),
     ]);
 

@@ -42,14 +42,4 @@ CREATE INDEX IF NOT EXISTS csat_responses_tenant_idx
 CREATE INDEX IF NOT EXISTS csat_responses_agent_idx
     ON csat_responses (agent_id, submitted_at DESC) WHERE agent_id IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS csat_daily (
-    tenant_id       UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    project_id      UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-    agent_id        UUID,
-    day             DATE NOT NULL,
-    csat_responses  INTEGER NOT NULL DEFAULT 0,
-    csat_score_avg  NUMERIC(4,2),
-    nps_responses   INTEGER NOT NULL DEFAULT 0,
-    nps_score       NUMERIC(5,2),         -- -100..+100
-    PRIMARY KEY (tenant_id, project_id, COALESCE(agent_id, '00000000-0000-0000-0000-000000000000'::uuid), day)
-);
+

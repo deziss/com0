@@ -5,7 +5,7 @@
 -- Partitioned by occurred_at for efficient time-range queries and
 -- cheap per-project retention enforcement via partition drop.
 
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
   id                  UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id           UUID          NOT NULL,
   project_id          UUID          NOT NULL,
@@ -35,41 +35,46 @@ CREATE TABLE messages (
   updated_at          TIMESTAMPTZ   NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX messages_idempotency_unique
+CREATE UNIQUE INDEX IF NOT EXISTS messages_idempotency_unique
   ON messages (tenant_id, project_id, idempotency_key)
   WHERE idempotency_key IS NOT NULL;
 
-CREATE INDEX ON messages (tenant_id, project_id, created_at DESC);
-CREATE INDEX ON messages (tenant_id, project_id, channel, created_at DESC);
-CREATE INDEX ON messages (tenant_id, project_id, contact_id, created_at DESC);
-CREATE INDEX ON messages (tenant_id, project_id, campaign_id, created_at DESC)
+CREATE INDEX IF NOT EXISTS messages_tenant_id_project_id_created_at_idx ON messages (tenant_id, project_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS messages_tenant_id_project_id_channel_created_at_idx ON messages (tenant_id, project_id, channel, created_at DESC);
+CREATE INDEX IF NOT EXISTS messages_tenant_id_project_id_contact_id_created_at_idx ON messages (tenant_id, project_id, contact_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS messages_tenant_id_project_id_campaign_id_created_at_idx ON messages (tenant_id, project_id, campaign_id, created_at DESC)
   WHERE campaign_id IS NOT NULL;
-CREATE INDEX ON messages (provider_message_id)
+CREATE INDEX IF NOT EXISTS messages_provider_message_id_idx ON messages (provider_message_id)
   WHERE provider_message_id IS NOT NULL;
 
 -- ------------------------------------------------------------------ --
 
 CREATE TABLE message_events (
-  id                UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  message_id        UUID        NOT NULL,
-  tenant_id         UUID        NOT NULL,
-  project_id        UUID        NOT NULL,
+  id                UUID        DEFAULT gen_random_uuid(),
+  message_id        UUID        NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  tenant_id         UUID,
+  project_id        UUID,
   kind              VARCHAR(40) NOT NULL
                                 CHECK (kind IN
-                                  ('ACCEPTED','QUEUED','DISPATCHING','SENT',
-                                   'DELIVERED','READ','OPENED','CLICKED',
-                                   'FAILED','BOUNCED','COMPLAINED',
-                                   'UNSUBSCRIBED','REPLY_RECEIVED')),
-  source            VARCHAR(60),             -- 'api' | 'provider-webhook' | 'scheduler'
+                                  ('CREATED','ENQUEUED','DISPATCH_STARTED','DISPATCHING',
+                                   'ACCEPTED','QUEUED','PROVIDER_ACCEPTED','PROVIDER_REJECTED',
+                                   'SENT','DELIVERED','DELIVERY_RECEIPT',
+                                   'READ','OPENED','CLICKED','REPLY_RECEIVED',
+                                   'BOUNCED','UNSUBSCRIBED','COMPLAINT','COMPLAINED',
+                                   'FAILED','RETRY_SCHEDULED','CANCELLED','EXPIRED')),
+  source            VARCHAR(60),             -- 'api' | 'provider-webhook' | 'scheduler' | 'tracker'
   provider_event_id VARCHAR(255),
   occurred_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  details_json      JSONB
+  details_json      JSONB,
+  PRIMARY KEY (id, occurred_at)
 ) PARTITION BY RANGE (occurred_at);
 
 CREATE TABLE message_events_default PARTITION OF message_events DEFAULT;
 
+CREATE INDEX ON message_events (message_id, occurred_at DESC);
 CREATE INDEX ON message_events (tenant_id, project_id, message_id, occurred_at DESC);
 CREATE INDEX ON message_events (tenant_id, project_id, occurred_at DESC);
 CREATE INDEX ON message_events (tenant_id, project_id, kind, occurred_at DESC);
 CREATE INDEX ON message_events (provider_event_id)
   WHERE provider_event_id IS NOT NULL;
+

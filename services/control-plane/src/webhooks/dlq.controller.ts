@@ -57,13 +57,14 @@ export class WebhookDlqController {
     if (topic)     { params.push(topic);     where.push(`d.topic = $${params.length}`); }
     if (webhookId) { params.push(webhookId); where.push(`d.webhook_id = $${params.length}::uuid`); }
     if (cursorAt)  { params.push(cursorAt);  where.push(`d.created_at < $${params.length}::timestamptz`); }
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT d.*, w.name AS webhook_name, w.url AS webhook_url
+    const query = `SELECT d.*, w.name AS webhook_name, w.url AS webhook_url
        FROM webhook_deliveries d
        JOIN webhooks w ON w.id = d.webhook_id
        WHERE ${where.join(' AND ')}
        ORDER BY d.created_at DESC
-       LIMIT $2`,
+       LIMIT $2`;
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+      query,
       ...params,
     );
 
@@ -152,13 +153,14 @@ export class WebhookDlqController {
     const where: string[] = [`w.tenant_id = $1::uuid`, `d.status = 'DEAD_LETTER'`];
     if (dto.topic)     { params.push(dto.topic);     where.push(`d.topic = $${params.length}`); }
     if (dto.webhookId) { params.push(dto.webhookId); where.push(`d.webhook_id = $${params.length}::uuid`); }
-    const requeued = await this.prisma.$executeRawUnsafe(
-      `UPDATE webhook_deliveries d
+    const query = `UPDATE webhook_deliveries d
        SET status = 'PENDING', attempts = 0, next_attempt_at = now(),
            last_status_code = NULL, last_response_ms = NULL, last_response_body = NULL,
            updated_at = now()
        FROM webhooks w
-       WHERE d.webhook_id = w.id AND ${where.join(' AND ')}`,
+       WHERE d.webhook_id = w.id AND ${where.join(' AND ')}`;
+    const requeued = await this.prisma.$executeRawUnsafe(
+      query,
       ...params,
     );
     return { requeued: Number(requeued) };
@@ -182,8 +184,8 @@ export class WebhookDlqController {
               SUM(CASE WHEN d.status = 'FAILED' THEN 1 ELSE 0 END) AS failed,
               SUM(CASE WHEN d.status = 'DEAD_LETTER' THEN 1 ELSE 0 END) AS dead
        FROM webhooks w
-       LEFT JOIN webhook_deliveries d ON d."webhookId" = w.id
-       WHERE w."tenantId" = $1::uuid
+       LEFT JOIN webhook_deliveries d ON d.webhook_id = w.id
+       WHERE w.tenant_id = $1::uuid
        GROUP BY w.id, w.name
        ORDER BY dead DESC, failed DESC`,
       tenantId,

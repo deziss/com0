@@ -55,18 +55,17 @@ export class PresenceService {
     const ttl = input.status === 'TYPING' ? TYPING_TTL_MS : ONLINE_TTL_MS;
     const expiresAt = new Date(Date.now() + ttl);
 
-    await this.prisma.$executeRawUnsafe(
-      `INSERT INTO presence_state
-         (tenant_id, actor_id, actor_kind, status, scope_conversation_id,
-          metadata, last_heartbeat_at, expires_at)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, $6::jsonb, now(), $7)
-       ON CONFLICT (tenant_id, actor_id, COALESCE(scope_conversation_id, '00000000-0000-0000-0000-000000000000'::uuid))
-       DO UPDATE SET
-         actor_kind = EXCLUDED.actor_kind,
-         status = EXCLUDED.status,
-         metadata = EXCLUDED.metadata,
-         last_heartbeat_at = now(),
-         expires_at = EXCLUDED.expires_at`,
+    const updated = await this.prisma.$executeRawUnsafe(
+      `UPDATE presence_state
+       SET actor_kind = $3,
+           status = $4,
+           metadata = $6::jsonb,
+           last_heartbeat_at = now(),
+           expires_at = $7
+       WHERE tenant_id = $1::uuid
+         AND actor_id = $2::uuid
+         AND COALESCE(scope_conversation_id, '00000000-0000-0000-0000-000000000000'::uuid) =
+             COALESCE($5::uuid, '00000000-0000-0000-0000-000000000000'::uuid)`,
       input.tenantId,
       input.actorId,
       input.actorKind,
@@ -75,6 +74,22 @@ export class PresenceService {
       JSON.stringify(input.metadata ?? {}),
       expiresAt,
     );
+
+    if (updated === 0) {
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO presence_state
+           (tenant_id, actor_id, actor_kind, status, scope_conversation_id,
+            metadata, last_heartbeat_at, expires_at)
+         VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, $6::jsonb, now(), $7)`,
+        input.tenantId,
+        input.actorId,
+        input.actorKind,
+        input.status,
+        input.scopeConversationId ?? null,
+        JSON.stringify(input.metadata ?? {}),
+        expiresAt,
+      );
+    }
 
     // Append-only beat log — fire-and-forget; if the insert fails (e.g.
     // table missing during migration), the state row is still authoritative.

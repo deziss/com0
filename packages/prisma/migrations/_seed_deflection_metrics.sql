@@ -45,16 +45,4 @@ CREATE INDEX IF NOT EXISTS deflection_events_tenant_idx
 CREATE INDEX IF NOT EXISTS deflection_events_agent_idx
     ON deflection_events (agent_id, recorded_at DESC) WHERE agent_id IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS deflection_daily (
-    tenant_id       UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    project_id      UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-    agent_id        UUID,
-    day             DATE NOT NULL,
-    auto_resolved   INTEGER NOT NULL DEFAULT 0,
-    handed_off      INTEGER NOT NULL DEFAULT 0,
-    abandoned       INTEGER NOT NULL DEFAULT 0,
-    total_handled   INTEGER NOT NULL DEFAULT 0,
-    cost_cents      INTEGER NOT NULL DEFAULT 0,
-    avg_handle_time_ms INTEGER,
-    PRIMARY KEY (tenant_id, project_id, COALESCE(agent_id, '00000000-0000-0000-0000-000000000000'::uuid), day)
-);
+

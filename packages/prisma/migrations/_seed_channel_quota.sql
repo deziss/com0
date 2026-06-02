@@ -41,10 +41,11 @@ CREATE TABLE IF NOT EXISTS channel_quota_allocations (
     exhausted_at    TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    created_by      UUID,
-    -- Project-NULL row = tenant-wide default for that channel.
-    UNIQUE (tenant_id, COALESCE(project_id, '00000000-0000-0000-0000-000000000000'::uuid), channel)
+    created_by      UUID
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS channel_quota_allocations_tenant_project_channel_ux 
+    ON channel_quota_allocations (tenant_id, COALESCE(project_id, '00000000-0000-0000-0000-000000000000'::uuid), channel);
 
 CREATE INDEX IF NOT EXISTS channel_quota_lookup_idx
     ON channel_quota_allocations (tenant_id, project_id, channel);

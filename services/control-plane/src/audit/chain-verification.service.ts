@@ -114,7 +114,7 @@ export class AuditChainVerificationService {
            WHERE "tenantId" = $1::uuid
              ${cursor ? `AND "createdAt" >= $2::timestamptz` : ''}
            ORDER BY "createdAt" ASC
-           LIMIT $${cursor ? '3' : '2'}`,
+           ${'LIMIT $' + (cursor ? '3' : '2')}`,
           input.tenantId,
           ...(cursor ? [cursor, PAGE] : [PAGE]),
         );

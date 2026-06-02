@@ -231,26 +231,26 @@ export class InboundObserverController {
 
     type PromptRow = {
       id: string;
-      metadataJson: Record<string, unknown> | null;
+      payloadJson: any;
       createdAt: Date;
     };
     const prompts = await this.prisma.$queryRawUnsafe<PromptRow[]>(
-      `SELECT id, "metadataJson", "createdAt"
+      `SELECT id, payload_json AS "payloadJson", created_at AS "createdAt"
        FROM messages
-       WHERE "conversationId" = $1::uuid
+       WHERE conversation_id = $1::uuid
          AND direction = 'OUTBOUND'
-         AND "createdAt" > now() - interval '24 hours'
-         AND ("metadataJson" ? 'csatPrompt' OR "metadataJson" -> 'tags' ? 'csat'
-              OR "metadataJson" -> 'tags' ? 'nps')
-       ORDER BY "createdAt" DESC
+         AND created_at > now() - interval '24 hours'
+         AND (payload_json ? 'csatPrompt' OR payload_json -> 'tags' ? 'csat'
+              OR payload_json -> 'tags' ? 'nps')
+       ORDER BY created_at DESC
        LIMIT 1`,
       input.conversationId,
     );
     const prompt = prompts[0];
     if (!prompt) return { skipped: true, reason: 'no_recent_survey' };
     const kind: CsatKind =
-      (prompt.metadataJson as Record<string, unknown> | null)?.csatPrompt === 'nps' ||
-      ((prompt.metadataJson?.tags as string[] | undefined)?.includes('nps') ?? false)
+      (prompt.payloadJson as Record<string, unknown> | null)?.csatPrompt === 'nps' ||
+      ((prompt.payloadJson?.tags as string[] | undefined)?.includes('nps') ?? false)
         ? 'NPS'
         : 'CSAT';
 

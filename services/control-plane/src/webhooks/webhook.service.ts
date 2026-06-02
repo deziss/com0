@@ -59,7 +59,7 @@ export class WebhookService {
     const [row] = await this.prisma.$queryRawUnsafe<WebhookRow[]>(
       `INSERT INTO webhooks
          (tenant_id, project_id, name, url, topics, signing_secret, format, headers_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8::jsonb)
        RETURNING *`,
       input.tenantId,
       input.projectId,

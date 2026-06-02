@@ -13,7 +13,7 @@ export class AnalyticsService {
     return this.prisma.$queryRawUnsafe<
       Array<{ channel: string; status: string; count: bigint }>
     >(
-      `SELECT m.channel, me.status, COUNT(*)::bigint AS count
+      `SELECT m.channel, me.kind AS status, COUNT(*)::bigint AS count
        FROM   message_events me
        JOIN   messages m ON m.id = me.message_id
        WHERE  m.tenant_id  = $1
@@ -21,8 +21,8 @@ export class AnalyticsService {
          AND  ($3::text IS NULL OR m.channel = $3)
          AND  ($4::timestamptz IS NULL OR me.occurred_at >= $4)
          AND  ($5::timestamptz IS NULL OR me.occurred_at <  $5)
-       GROUP  BY m.channel, me.status
-       ORDER  BY m.channel, me.status`,
+       GROUP  BY m.channel, me.kind
+       ORDER  BY m.channel, me.kind`,
       tenantId,
       projectId,
       opts.channel ?? null,
@@ -65,12 +65,12 @@ export class AnalyticsService {
       Array<{ channel: string; sent: bigint; delivered: bigint; failed: bigint; rate: string }>
     >(
       `SELECT m.channel,
-              COUNT(*) FILTER (WHERE me.status IN ('SENT','DELIVERED'))::bigint AS sent,
-              COUNT(*) FILTER (WHERE me.status = 'DELIVERED')::bigint           AS delivered,
-              COUNT(*) FILTER (WHERE me.status = 'FAILED')::bigint              AS failed,
+              COUNT(*) FILTER (WHERE me.kind IN ('SENT','PROVIDER_ACCEPTED','DELIVERY_RECEIPT'))::bigint AS sent,
+              COUNT(*) FILTER (WHERE me.kind IN ('DELIVERED','DELIVERY_RECEIPT'))::bigint               AS delivered,
+              COUNT(*) FILTER (WHERE me.kind = 'FAILED')::bigint                                        AS failed,
               ROUND(
-                COUNT(*) FILTER (WHERE me.status = 'DELIVERED')::numeric /
-                NULLIF(COUNT(*) FILTER (WHERE me.status IN ('SENT','DELIVERED','FAILED')), 0) * 100,
+                COUNT(*) FILTER (WHERE me.kind IN ('DELIVERED','DELIVERY_RECEIPT'))::numeric /
+                NULLIF(COUNT(*) FILTER (WHERE me.kind IN ('SENT','PROVIDER_ACCEPTED','DELIVERY_RECEIPT','FAILED')), 0) * 100,
                 2
               )::text AS rate
        FROM   message_events me
@@ -117,11 +117,11 @@ export class AnalyticsService {
       Array<{ channel: string; total_sent: bigint; unsubscribes: bigint; rate: string }>
     >(
       `SELECT m.channel,
-              COUNT(*) FILTER (WHERE me.status = 'SENT')::bigint         AS total_sent,
-              COUNT(*) FILTER (WHERE me.status = 'UNSUBSCRIBED')::bigint AS unsubscribes,
+              COUNT(*) FILTER (WHERE me.kind IN ('SENT','DELIVERED','DELIVERY_RECEIPT'))::bigint AS total_sent,
+              COUNT(*) FILTER (WHERE me.kind IN ('UNSUBSCRIBED','COMPLAINED'))::bigint           AS unsubscribes,
               ROUND(
-                COUNT(*) FILTER (WHERE me.status = 'UNSUBSCRIBED')::numeric /
-                NULLIF(COUNT(*) FILTER (WHERE me.status = 'SENT'), 0) * 100,
+                COUNT(*) FILTER (WHERE me.kind IN ('UNSUBSCRIBED','COMPLAINED'))::numeric /
+                NULLIF(COUNT(*) FILTER (WHERE me.kind IN ('SENT','DELIVERED','DELIVERY_RECEIPT')), 0) * 100,
                 4
               )::text AS rate
        FROM   message_events me
@@ -143,17 +143,17 @@ export class AnalyticsService {
     opts: { from?: Date; to?: Date; metric?: string } = {},
   ) {
     return this.prisma.$queryRawUnsafe<
-      Array<{ project_id: string; metric: string; unit: string; total: bigint; cost_usd: string }>
+      Array<{ project_id: string; metric: string; total: bigint; cost_usd: string }>
     >(
-      `SELECT project_id, metric, unit,
-              SUM(quantity)::bigint              AS total,
-              SUM(cost_usd)::numeric(14,6)::text AS cost_usd
+      `SELECT project_id::text, metric::text,
+              SUM(quantity)::bigint                                              AS total,
+              (SUM(COALESCE(charged_micros_usd, 0)) / 1000000.0)::numeric(14,6)::text AS cost_usd
        FROM   usage_records
        WHERE  tenant_id = $1
          AND  ($2::text IS NULL OR metric = $2)
-         AND  ($3::timestamptz IS NULL OR period_start >= $3)
-         AND  ($4::timestamptz IS NULL OR period_end   <  $4)
-       GROUP  BY project_id, metric, unit
+         AND  ($3::timestamptz IS NULL OR occurred_at >= $3)
+         AND  ($4::timestamptz IS NULL OR occurred_at <  $4)
+       GROUP  BY project_id, metric
        ORDER  BY total DESC`,
       tenantId,
       opts.metric ?? null,
@@ -170,15 +170,17 @@ export class AnalyticsService {
     return this.prisma.$queryRawUnsafe<
       Array<{ error_code: string | null; provider: string | null; count: bigint }>
     >(
-      `SELECT me.error_code, me.provider, COUNT(*)::bigint AS count
+      `SELECT m.failure_code AS error_code,
+              m.provider,
+              COUNT(*)::bigint AS count
        FROM   message_events me
        JOIN   messages m ON m.id = me.message_id
        WHERE  m.tenant_id  = $1
          AND  m.project_id = $2
-         AND  me.status    = 'BOUNCED'
+         AND  me.kind      IN ('BOUNCED','FAILED')
          AND  ($3::timestamptz IS NULL OR me.occurred_at >= $3)
          AND  ($4::timestamptz IS NULL OR me.occurred_at <  $4)
-       GROUP  BY me.error_code, me.provider
+       GROUP  BY m.failure_code, m.provider
        ORDER  BY count DESC`,
       tenantId,
       projectId,
@@ -195,13 +197,13 @@ export class AnalyticsService {
     return this.prisma.$queryRawUnsafe<
       Array<{ day: Date; project_id: string; cost_usd: string }>
     >(
-      `SELECT date_trunc('day', period_start) AS day,
-              project_id,
-              SUM(cost_usd)::numeric(14,4)::text AS cost_usd
+      `SELECT date_trunc('day', occurred_at) AS day,
+              project_id::text,
+              (SUM(COALESCE(charged_micros_usd, 0)) / 1000000.0)::numeric(14,4)::text AS cost_usd
        FROM   usage_records
        WHERE  tenant_id = $1
-         AND  ($2::timestamptz IS NULL OR period_start >= $2)
-         AND  ($3::timestamptz IS NULL OR period_start <  $3)
+         AND  ($2::timestamptz IS NULL OR occurred_at >= $2)
+         AND  ($3::timestamptz IS NULL OR occurred_at <  $3)
        GROUP  BY day, project_id
        ORDER  BY day ASC, cost_usd DESC`,
       tenantId,

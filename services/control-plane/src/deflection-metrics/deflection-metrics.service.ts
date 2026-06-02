@@ -124,21 +124,6 @@ export class DeflectionMetricsService {
     days?: number;
   }): Promise<DeflectionRollup[]> {
     const days = input.days ?? 30;
-    const params: unknown[] = [input.tenantId, String(days)];
-    let projectFilter = '';
-    if (input.projectId) {
-      params.push(input.projectId);
-      projectFilter = `AND project_id = $${params.length}::uuid`;
-    }
-    let agentFilter = '';
-    if (input.agentId !== undefined) {
-      if (input.agentId === null) {
-        agentFilter = 'AND agent_id IS NULL';
-      } else {
-        params.push(input.agentId);
-        agentFilter = `AND agent_id = $${params.length}::uuid`;
-      }
-    }
     type Row = {
       day: Date;
       auto_resolved: number;
@@ -159,11 +144,19 @@ export class DeflectionMetricsService {
        FROM deflection_daily
        WHERE tenant_id = $1::uuid
          AND day >= (now() - ($2 || ' days')::interval)::date
-         ${projectFilter}
-         ${agentFilter}
+         AND ($3::uuid IS NULL OR project_id = $3::uuid)
+         AND (
+           $4::boolean = TRUE OR
+           ($5::uuid IS NULL AND agent_id IS NULL) OR
+           ($5::uuid IS NOT NULL AND agent_id = $5::uuid)
+         )
        GROUP BY day
        ORDER BY day ASC`,
-      ...params,
+      input.tenantId,
+      String(days),
+      input.projectId ?? null,
+      input.agentId === undefined,
+      input.agentId ?? null,
     );
     return rows.map((r) => ({
       day: r.day.toISOString().slice(0, 10),

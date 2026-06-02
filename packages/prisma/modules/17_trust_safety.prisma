@@ -354,21 +354,32 @@ model tcr_campaigns {
 
 
 model link_policies {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  project_id String   @db.Uuid
+  verdict    String   @db.VarChar(50)
+  pattern    String
+  priority   Int      @default(100)
+  reason     String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, project_id], map: "link_policies_tenant_project_idx")
 }
 
 
 
 model stir_shaken_token_log {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  message_id  String?  @db.Uuid
+  call_id     String?  @db.Uuid
+  from_number String
+  to_number   String
+  attestation String   @db.VarChar(1)
+  token_hash  String
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
 
-  @@index([tenant_id, created_at], map: "ss_token_log_tenant_idx")
+  @@index([tenant_id, created_at(sort: Desc)], map: "stir_shaken_token_log_tenant_created_idx")
 }

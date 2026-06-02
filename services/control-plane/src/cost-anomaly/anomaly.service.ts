@@ -60,13 +60,13 @@ export class CostAnomalyService {
     // over the trailing 14 days.
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `WITH hourly AS (
-         SELECT "projectId" AS project_id, channel,
-                date_trunc('hour', "createdAt") AS hour,
-                SUM(COALESCE("costMicrosUsd", 0))::bigint AS micros
+         SELECT project_id, channel,
+                date_trunc('hour', created_at) AS hour,
+                SUM(COALESCE(cost_micros_usd, 0))::bigint AS micros
          FROM messages
-         WHERE "tenantId" = $1::uuid
-           AND "createdAt" >= now() - interval '15 days'
-         GROUP BY "projectId", channel, hour
+         WHERE tenant_id = $1::uuid
+           AND created_at >= now() - interval '15 days'
+         GROUP BY project_id, channel, hour
        ),
        baseline AS (
          SELECT project_id, channel,

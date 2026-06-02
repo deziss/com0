@@ -23,7 +23,7 @@ model Webhook {
   circuitOpenUntil        DateTime?                 @map("circuit_open_until") @db.Timestamptz(6)
   lastDeliveryAt          DateTime?                 @map("last_delivery_at") @db.Timestamptz(6)
   createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deliveries              WebhookDelivery[]
   webhook_signing_secrets webhook_signing_secrets[]
   project                 Project                   @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -54,7 +54,7 @@ model WebhookDelivery {
   nextAttemptAt             DateTime?                   @map("next_attempt_at") @db.Timestamptz(6)
   succeededAt               DateTime?                   @map("succeeded_at") @db.Timestamptz(6)
   createdAt                 DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                 DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   webhook                   Webhook                     @relation(fields: [webhookId], references: [id], onDelete: Cascade)
   webhook_delivery_attempts webhook_delivery_attempts[]
 
@@ -110,6 +110,11 @@ model api_key_rotations {
   @@index([old_key_id], map: "api_key_rotations_old_key_id_idx5")
   @@index([old_key_id], map: "api_key_rotations_old_key_id_idx6")
   @@index([old_key_id], map: "api_key_rotations_old_key_id_idx7")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx8")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx9")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx10")
+  @@index([old_key_id], map: "api_key_rotations_old_key_id_idx11")
+  @@index([old_key_id], map: "api_key_rotations_old_key_idx")
 }
 
 model api_recording_config {

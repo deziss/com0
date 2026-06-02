@@ -3,7 +3,7 @@
 -- only table). This table covers every channel and drives the dispatcher
 -- pre-send check (Redis-cached; hot path never blocks on Postgres).
 
-CREATE TABLE suppression_entries (
+CREATE TABLE IF NOT EXISTS suppression_entries (
   id            UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     UUID          NOT NULL,
   project_id    UUID          NOT NULL,
@@ -25,19 +25,19 @@ CREATE TABLE suppression_entries (
 );
 
 -- Unique active entry per identifier+channel per project
-CREATE UNIQUE INDEX suppression_active_unique
+CREATE UNIQUE INDEX IF NOT EXISTS suppression_active_unique
   ON suppression_entries (tenant_id, project_id, channel, lower(identifier))
   WHERE removed_at IS NULL;
 
-CREATE INDEX ON suppression_entries (tenant_id, project_id, channel, suppressed_at DESC);
-CREATE INDEX ON suppression_entries (tenant_id, project_id, suppressed_at DESC);
+CREATE INDEX IF NOT EXISTS suppression_entries_tenant_proj_channel_idx ON suppression_entries (tenant_id, project_id, channel, suppressed_at DESC);
+CREATE INDEX IF NOT EXISTS suppression_entries_tenant_proj_idx ON suppression_entries (tenant_id, project_id, suppressed_at DESC);
 -- Expired entries lookup for sweep
-CREATE INDEX ON suppression_entries (expires_at)
+CREATE INDEX IF NOT EXISTS suppression_entries_expires_at_idx ON suppression_entries (expires_at)
   WHERE expires_at IS NOT NULL AND removed_at IS NULL;
 
 -- ------------------------------------------------------------------ --
 
-CREATE TABLE suppression_bulk_imports (
+CREATE TABLE IF NOT EXISTS suppression_bulk_imports (
   id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id        UUID        NOT NULL,
   project_id       UUID        NOT NULL,
@@ -55,5 +55,5 @@ CREATE TABLE suppression_bulk_imports (
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX ON suppression_bulk_imports (status, created_at)
+CREATE INDEX IF NOT EXISTS suppression_bulk_imports_status_created_idx ON suppression_bulk_imports (status, created_at)
   WHERE status IN ('PENDING','PROCESSING');

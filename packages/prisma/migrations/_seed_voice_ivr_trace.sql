@@ -2,8 +2,14 @@
 
 CREATE TABLE IF NOT EXISTS voice_ivr_trace (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id VARCHAR(255),
-  project_id VARCHAR(255),
-  created_at TIMESTAMPTZ,
-  updated_at TIMESTAMPTZ
+  session_id UUID NOT NULL,
+  node_id TEXT NOT NULL,
+  node_type TEXT NOT NULL,
+  input JSONB,
+  output JSONB,
+  entered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE INDEX ON voice_ivr_trace (session_id, entered_at);

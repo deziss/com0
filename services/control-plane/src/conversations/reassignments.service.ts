@@ -82,11 +82,11 @@ export class ReassignmentsService {
       assignment: string;
     };
     const convs = await this.prisma.$queryRawUnsafe<Conv[]>(
-      `SELECT id, "assignedUserId" AS assigned_user_id,
-              "assignedAgentId" AS assigned_agent_id,
+      `SELECT id, assigned_user_id,
+              assigned_agent_id,
               assignment
        FROM conversations
-       WHERE id = $1::uuid AND "tenantId" = $2::uuid AND "projectId" = $3::uuid LIMIT 1`,
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
       input.conversationId,
       input.tenantId,
       input.projectId,
@@ -134,10 +134,10 @@ export class ReassignmentsService {
       // inbox + assigner read a single hot field.
       this.prisma.$executeRawUnsafe(
         `UPDATE conversations
-         SET "assignedUserId" = $1::uuid,
-             "assignedAgentId" = $2::uuid,
+         SET assigned_user_id = $1::uuid,
+             assigned_agent_id = $2::uuid,
              assignment = $3,
-             "updatedAt" = now()
+             updated_at = now()
          WHERE id = $4::uuid`,
         input.toKind === 'AGENT' ? input.toId : null,
         input.toKind === 'AI' ? input.toId : null,
@@ -161,7 +161,7 @@ export class ReassignmentsService {
     const [contactRow] = await this.prisma.$queryRawUnsafe<
       { contactId: string | null }[]
     >(
-      `SELECT "contactId" FROM conversations WHERE id = $1::uuid`,
+      `SELECT contact_id AS "contactId" FROM conversations WHERE id = $1::uuid`,
       input.conversationId,
     );
     if (contactRow?.contactId) {

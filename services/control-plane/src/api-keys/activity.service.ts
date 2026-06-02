@@ -54,8 +54,7 @@ export class ApiKeyActivityService {
   }): Promise<void> {
     const bucket = minuteBoundary(new Date());
     const isError = input.statusCode >= 400;
-    await this.prisma.$executeRawUnsafe(
-      `INSERT INTO apikey_activity_buckets
+    const query = `INSERT INTO apikey_activity_buckets
         (api_key_id, bucket_at, ip, country_code, user_agent, request_count, error_count,
          bytes_in, bytes_out, last_status, last_seen_at)
        VALUES ($1::uuid, $2, $3::inet, $4, $5, 1, $6, $7, $8, $9, now())
@@ -65,7 +64,9 @@ export class ApiKeyActivityService {
              bytes_in      = apikey_activity_buckets.bytes_in + EXCLUDED.bytes_in,
              bytes_out     = apikey_activity_buckets.bytes_out + EXCLUDED.bytes_out,
              last_status   = EXCLUDED.last_status,
-             last_seen_at  = now()`,
+             last_seen_at  = now()`;
+    await this.prisma.$executeRawUnsafe(
+      query,
       input.apiKeyId,
       bucket,
       input.ip,
@@ -100,13 +101,14 @@ export class ApiKeyActivityService {
       last_status: number | null;
       last_seen_at: Date;
     };
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT bucket_at, host(ip) AS ip, country_code, user_agent,
+    const query = `SELECT bucket_at, host(ip) AS ip, country_code, user_agent,
               request_count, error_count, bytes_in, bytes_out, last_status, last_seen_at
        FROM apikey_activity_buckets
        WHERE api_key_id = $1::uuid AND bucket_at >= $2::timestamptz AND bucket_at <= $3::timestamptz
        ORDER BY bucket_at DESC
-       LIMIT $4`,
+       LIMIT $4`;
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+      query,
       apiKeyId,
       since,
       until,
@@ -131,14 +133,15 @@ export class ApiKeyActivityService {
     const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
 
     type Totals = { total: bigint; errors: bigint; uniques: bigint; last_seen: Date | null };
-    const totalsRows = await this.prisma.$queryRawUnsafe<Totals[]>(
-      `SELECT
+    const queryTotals = `SELECT
          COALESCE(SUM(request_count), 0)::bigint AS total,
          COALESCE(SUM(error_count), 0)::bigint AS errors,
          COUNT(DISTINCT ip)::bigint AS uniques,
          MAX(last_seen_at) AS last_seen
        FROM apikey_activity_buckets
-       WHERE api_key_id = $1::uuid AND bucket_at >= $2::timestamptz`,
+       WHERE api_key_id = $1::uuid AND bucket_at >= $2::timestamptz`;
+    const totalsRows = await this.prisma.$queryRawUnsafe<Totals[]>(
+      queryTotals,
       apiKeyId,
       since,
     );
@@ -150,28 +153,30 @@ export class ApiKeyActivityService {
       request_count: bigint;
       last_seen_at: Date;
     };
-    const ipRows = await this.prisma.$queryRawUnsafe<IpRow[]>(
-      `SELECT host(ip) AS ip, country_code,
+    const queryIp = `SELECT host(ip) AS ip, country_code,
               SUM(request_count)::bigint AS request_count,
               MAX(last_seen_at) AS last_seen_at
        FROM apikey_activity_buckets
        WHERE api_key_id = $1::uuid AND bucket_at >= $2::timestamptz AND ip IS NOT NULL
        GROUP BY ip, country_code
        ORDER BY request_count DESC
-       LIMIT 10`,
+       LIMIT 10`;
+    const ipRows = await this.prisma.$queryRawUnsafe<IpRow[]>(
+      queryIp,
       apiKeyId,
       since,
     );
 
     type HourRow = { hour: Date; request_count: bigint; error_count: bigint };
-    const hourRows = await this.prisma.$queryRawUnsafe<HourRow[]>(
-      `SELECT date_trunc('hour', bucket_at) AS hour,
+    const queryHour = `SELECT date_trunc('hour', bucket_at) AS hour,
               SUM(request_count)::bigint AS request_count,
               SUM(error_count)::bigint AS error_count
        FROM apikey_activity_buckets
        WHERE api_key_id = $1::uuid AND bucket_at >= $2::timestamptz
        GROUP BY hour
-       ORDER BY hour ASC`,
+       ORDER BY hour ASC`;
+    const hourRows = await this.prisma.$queryRawUnsafe<HourRow[]>(
+      queryHour,
       apiKeyId,
       since,
     );
@@ -200,8 +205,9 @@ export class ApiKeyActivityService {
   }
 
   private async assertKey(tenantId: string, apiKeyId: string): Promise<void> {
+    const query = `SELECT id FROM api_keys WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1`;
     const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `SELECT id FROM api_keys WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1`,
+      query,
       apiKeyId,
       tenantId,
     );

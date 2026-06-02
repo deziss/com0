@@ -99,35 +99,23 @@ export class CarrierOutagesService {
     return rows.map(toOutage);
   }
 
-  // Admin view: everything.
   async list(filter: {
     kind?: OutageKind;
     status?: OutageStatus;
     target?: string;
     includeResolved?: boolean;
   } = {}): Promise<Outage[]> {
-    const params: unknown[] = [];
-    const clauses: string[] = [];
-    if (filter.kind) {
-      params.push(filter.kind);
-      clauses.push(`kind = $${params.length}`);
-    }
-    if (filter.status) {
-      params.push(filter.status);
-      clauses.push(`status = $${params.length}`);
-    }
-    if (filter.target) {
-      params.push(filter.target);
-      clauses.push(`target = $${params.length}`);
-    }
-    if (!filter.includeResolved) {
-      clauses.push(`status <> 'RESOLVED'`);
-    }
-    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = await this.prisma.$queryRawUnsafe<RawOutage[]>(
-      `SELECT * FROM carrier_outages ${where}
-        ORDER BY started_at DESC LIMIT 500`,
-      ...params,
+      `SELECT * FROM carrier_outages
+       WHERE ($1::text IS NULL OR kind = $1)
+         AND ($2::text IS NULL OR status = $2)
+         AND ($3::text IS NULL OR target = $3)
+         AND ($4::boolean = TRUE OR status <> 'RESOLVED')
+       ORDER BY started_at DESC LIMIT 500`,
+      filter.kind ?? null,
+      filter.status ?? null,
+      filter.target ?? null,
+      filter.includeResolved ?? false,
     );
     return rows.map(toOutage);
   }
@@ -159,40 +147,29 @@ export class CarrierOutagesService {
     channel: string;
     country?: string;
   }): Promise<Outage | null> {
-    const conditions: string[] = [];
-    const params: unknown[] = [];
-    if (input.provider) {
-      params.push('PROVIDER', input.provider);
-      conditions.push(`(kind = $${params.length - 1} AND target = $${params.length})`);
-    }
-    if (input.carrier) {
-      params.push('CARRIER', input.carrier);
-      conditions.push(`(kind = $${params.length - 1} AND target = $${params.length})`);
-    }
-    if (!conditions.length) return null;
-    params.push(input.channel);
-    const channelParam = `$${params.length}`;
-    let countryClause = '';
-    if (input.country) {
-      params.push(input.country);
-      countryClause = `AND (affected_countries = '{}' OR $${params.length} = ANY(affected_countries))`;
-    }
+    if (!input.provider && !input.carrier) return null;
     const rows = await this.prisma.$queryRawUnsafe<RawOutage[]>(
       `SELECT * FROM carrier_outages
-        WHERE status <> 'RESOLVED'
-          AND (${conditions.join(' OR ')})
-          AND (affected_channels = '{}' OR ${channelParam} = ANY(affected_channels))
-          ${countryClause}
-        ORDER BY
-          CASE severity
-            WHEN 'MAJOR_OUTAGE' THEN 1
-            WHEN 'PARTIAL_OUTAGE' THEN 2
-            WHEN 'DEGRADED' THEN 3
-            ELSE 4
-          END,
-          started_at DESC
-        LIMIT 1`,
-      ...params,
+       WHERE status <> 'RESOLVED'
+         AND (
+           ($1::text IS NOT NULL AND kind = 'PROVIDER' AND target = $1) OR
+           ($2::text IS NOT NULL AND kind = 'CARRIER' AND target = $2)
+         )
+         AND (affected_channels = '{}' OR $3 = ANY(affected_channels))
+         AND ($4::text IS NULL OR affected_countries = '{}' OR $4 = ANY(affected_countries))
+       ORDER BY
+         CASE severity
+           WHEN 'MAJOR_OUTAGE' THEN 1
+           WHEN 'PARTIAL_OUTAGE' THEN 2
+           WHEN 'DEGRADED' THEN 3
+           ELSE 4
+         END,
+         started_at DESC
+       LIMIT 1`,
+      input.provider ?? null,
+      input.carrier ?? null,
+      input.channel,
+      input.country ?? null,
     );
     return rows.length ? toOutage(rows[0]) : null;
   }
@@ -261,41 +238,28 @@ export class CarrierOutagesService {
     const cur = await this.get(id);
     const previousStatus = cur.status;
     const previousSeverity = cur.severity;
-    const updates: string[] = [`updated_at = now()`];
-    const params: unknown[] = [];
-    if (patch.status !== undefined) {
-      params.push(patch.status);
-      updates.push(`status = $${params.length + 1}`);
-      if (patch.status === 'RESOLVED') updates.push(`resolved_at = now()`);
-    }
-    if (patch.severity !== undefined) {
-      params.push(patch.severity);
-      updates.push(`severity = $${params.length + 1}`);
-    }
-    if (patch.affectedChannels !== undefined) {
-      params.push(patch.affectedChannels);
-      updates.push(`affected_channels = $${params.length + 1}::text[]`);
-    }
-    if (patch.affectedCountries !== undefined) {
-      params.push(patch.affectedCountries);
-      updates.push(`affected_countries = $${params.length + 1}::text[]`);
-    }
-    if (patch.summary !== undefined) {
-      params.push(patch.summary);
-      updates.push(`summary = $${params.length + 1}`);
-    }
-    if (patch.publicVisible !== undefined) {
-      params.push(patch.publicVisible);
-      updates.push(`public_visible = $${params.length + 1}`);
-    }
-    if (patch.displayLabel !== undefined) {
-      params.push(patch.displayLabel);
-      updates.push(`display_label = $${params.length + 1}`);
-    }
-    if (updates.length === 1) return cur; // no-op
+    if (Object.keys(patch).length === 0) return cur;
+
     await this.prisma.$executeRawUnsafe(
-      `UPDATE carrier_outages SET ${updates.join(',')} WHERE id = $1::uuid`,
-      id, ...params,
+      `UPDATE carrier_outages SET
+         status = CASE WHEN $2::boolean THEN $3 ELSE status END,
+         resolved_at = CASE WHEN $2::boolean AND $3 = 'RESOLVED' THEN now() ELSE resolved_at END,
+         severity = CASE WHEN $4::boolean THEN $5 ELSE severity END,
+         affected_channels = CASE WHEN $6::boolean THEN $7::text[] ELSE affected_channels END,
+         affected_countries = CASE WHEN $8::boolean THEN $9::text[] ELSE affected_countries END,
+         summary = CASE WHEN $10::boolean THEN $11 ELSE summary END,
+         public_visible = CASE WHEN $12::boolean THEN $13::boolean ELSE public_visible END,
+         display_label = CASE WHEN $14::boolean THEN $15 ELSE display_label END,
+         updated_at = now()
+       WHERE id = $1::uuid`,
+      id,
+      'status' in patch, patch.status ?? null,
+      'severity' in patch, patch.severity ?? null,
+      'affectedChannels' in patch, patch.affectedChannels ?? null,
+      'affectedCountries' in patch, patch.affectedCountries ?? null,
+      'summary' in patch, patch.summary ?? null,
+      'publicVisible' in patch, patch.publicVisible ?? null,
+      'displayLabel' in patch, patch.displayLabel ?? null,
     );
     const updated = await this.get(id);
     // Propagate state transitions to provider-failover: opens circuits

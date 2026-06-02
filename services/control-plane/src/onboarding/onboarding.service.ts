@@ -50,10 +50,37 @@ export class OnboardingService {
   async getChecklist(tenantId: string): Promise<ChecklistState> {
     type CountRow = { n: bigint };
     type SubRow = { name: string; tier: string };
-    const countQuery = (sql: string) =>
-      this.prisma.$queryRawUnsafe<CountRow[]>(sql, tenantId)
-        .then((rows) => Number(rows[0]?.n ?? 0))
-        .catch(() => 0);
+    const countSender = this.prisma.$queryRawUnsafe<CountRow[]>(
+      `SELECT COUNT(*)::bigint AS n FROM sender_identities WHERE tenant_id = $1::uuid`, tenantId
+    ).then((rows) => Number(rows[0]?.n ?? 0)).catch(() => 0);
+
+    const countMessage = this.prisma.$queryRawUnsafe<CountRow[]>(
+      `SELECT COUNT(*)::bigint AS n FROM messages WHERE tenant_id = $1::uuid AND direction = 'OUTBOUND'`, tenantId
+    ).then((rows) => Number(rows[0]?.n ?? 0)).catch(() => 0);
+
+    const countWebhook = this.prisma.$queryRawUnsafe<CountRow[]>(
+      `SELECT COUNT(*)::bigint AS n FROM webhooks WHERE tenant_id = $1::uuid AND enabled = true`, tenantId
+    ).then((rows) => Number(rows[0]?.n ?? 0)).catch(() => 0);
+
+    const countMember = this.prisma.$queryRawUnsafe<CountRow[]>(
+      `SELECT COUNT(*)::bigint AS n FROM tenant_members WHERE tenant_id = $1::uuid AND accepted_at IS NOT NULL`, tenantId
+    ).then((rows) => Number(rows[0]?.n ?? 0)).catch(() => 0);
+
+    const getSubscription = this.prisma.$queryRawUnsafe<SubRow[]>(
+      `SELECT p.name, p.tier FROM subscriptions s
+       JOIN plans p ON p.id = s.plan_id
+       WHERE s.tenant_id = $1::uuid AND s.status IN ('ACTIVE','TRIALING')
+       LIMIT 1`,
+      tenantId,
+    ).catch(() => [] as SubRow[]);
+
+    const countAgent = this.prisma.$queryRawUnsafe<CountRow[]>(
+      `SELECT COUNT(*)::bigint AS n FROM ai_agents WHERE tenant_id = $1::uuid AND deleted_at IS NULL`, tenantId
+    ).then((rows) => Number(rows[0]?.n ?? 0)).catch(() => 0);
+
+    const countSavedReply = this.prisma.$queryRawUnsafe<CountRow[]>(
+      `SELECT COUNT(*)::bigint AS n FROM saved_replies WHERE tenant_id = $1::uuid`, tenantId
+    ).then((rows) => Number(rows[0]?.n ?? 0)).catch(() => 0);
 
     const [
       senderCount,
@@ -64,19 +91,13 @@ export class OnboardingService {
       agentCount,
       savedReplyCount,
     ] = await Promise.all([
-      countQuery(`SELECT COUNT(*)::bigint AS n FROM sender_identities WHERE tenant_id = $1::uuid`),
-      countQuery(`SELECT COUNT(*)::bigint AS n FROM messages WHERE tenant_id = $1::uuid AND direction = 'OUTBOUND'`),
-      countQuery(`SELECT COUNT(*)::bigint AS n FROM webhooks WHERE tenant_id = $1::uuid AND enabled = true`),
-      countQuery(`SELECT COUNT(*)::bigint AS n FROM tenant_members WHERE tenant_id = $1::uuid AND accepted_at IS NOT NULL`),
-      this.prisma.$queryRawUnsafe<SubRow[]>(
-        `SELECT p.name, p.tier FROM subscriptions s
-         JOIN plans p ON p.id = s.plan_id
-         WHERE s.tenant_id = $1::uuid AND s.status IN ('ACTIVE','TRIALING')
-         LIMIT 1`,
-        tenantId,
-      ).catch(() => [] as SubRow[]),
-      countQuery(`SELECT COUNT(*)::bigint AS n FROM ai_agents WHERE tenant_id = $1::uuid AND deleted_at IS NULL`),
-      countQuery(`SELECT COUNT(*)::bigint AS n FROM saved_replies WHERE tenant_id = $1::uuid`),
+      countSender,
+      countMessage,
+      countWebhook,
+      countMember,
+      getSubscription,
+      countAgent,
+      countSavedReply,
     ]);
     const subscription = subscriptionRows[0] ?? null;
 

@@ -70,18 +70,8 @@ CREATE TABLE IF NOT EXISTS agent_assigned_skills (
 CREATE INDEX IF NOT EXISTS agent_assigned_skills_project_skill_idx
   ON agent_assigned_skills(project_id, skill, level DESC);
 
--- Availability history log (for workforce management analytics)
-CREATE TABLE IF NOT EXISTS agent_availability_log (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  agent_id    UUID NOT NULL,
-  project_id  UUID NOT NULL,
-  from_status TEXT NOT NULL,
-  to_status   TEXT NOT NULL,
-  changed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-) PARTITION BY RANGE (changed_at);
-CREATE TABLE IF NOT EXISTS agent_availability_log_default PARTITION OF agent_availability_log DEFAULT;
-CREATE INDEX IF NOT EXISTS aal_agent_changed_idx ON agent_availability_log(agent_id, changed_at DESC);
-CREATE INDEX IF NOT EXISTS aal_project_changed_idx ON agent_availability_log(project_id, changed_at DESC);
+
+
 
 -- Conversation assignments (which agent owns which open conversation)
 CREATE TABLE IF NOT EXISTS conversation_assignments (

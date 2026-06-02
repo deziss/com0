@@ -63,12 +63,13 @@ export class PreferencesController {
     const claims = verifyToken(token);
     type ContactRow = {
       id: string; email: string | null; phone_e164: string | null;
-      unsubscribed: boolean; attributes: unknown;
+      consent_email: boolean; consent_sms: boolean; consent_whatsapp: boolean;
+      consent_push: boolean; consent_voice: boolean;
     };
     type ProjectRow = { id: string; name: string; slug: string; branding_json: unknown };
     const [contactRows, projectRows] = await Promise.all([
       this.prisma.$queryRawUnsafe<ContactRow[]>(
-        `SELECT id, email, phone_e164, unsubscribed, attributes FROM contacts
+        `SELECT id, email, phone_e164, consent_email, consent_sms, consent_whatsapp, consent_push, consent_voice FROM contacts
          WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
         claims.c, claims.t, claims.p,
       ),
@@ -82,11 +83,7 @@ export class PreferencesController {
     if (!contact || !project) {
       throw new BadRequestException('preference link is invalid or has expired');
     }
-    // Per-channel consent lives in the contact's `attributes` JSONB
-    // (no dedicated consent_* columns on the contacts table).
-    const attrs = (contact.attributes ?? {}) as Record<string, unknown>;
-    const consents = (attrs.consents ?? {}) as Record<string, boolean>;
-    const def = !contact.unsubscribed;
+
     return {
       project: {
         name: project.name,
@@ -97,11 +94,11 @@ export class PreferencesController {
         id: contact.id,
         emailMasked: contact.email ? maskEmail(contact.email) : null,
         phoneMasked: contact.phone_e164 ? maskPhone(contact.phone_e164) : null,
-        consentEmail:    consents.email    ?? def,
-        consentSms:      consents.sms      ?? def,
-        consentWhatsapp: consents.whatsapp ?? def,
-        consentPush:     consents.push     ?? def,
-        consentVoice:    consents.voice    ?? def,
+        consentEmail:    contact.consent_email,
+        consentSms:      contact.consent_sms,
+        consentWhatsapp: contact.consent_whatsapp,
+        consentPush:     contact.consent_push,
+        consentVoice:    contact.consent_voice,
       },
       expiresAt: new Date(claims.exp * 1000).toISOString(),
     };
@@ -117,37 +114,42 @@ export class PreferencesController {
   })
   async save(@Body() dto: SaveDto) {
     const claims = verifyToken(dto.token);
-    const contactRows = await this.prisma.$queryRawUnsafe<{ email: string | null; phone_e164: string | null; attributes: unknown }[]>(
-      `SELECT email, phone_e164, attributes FROM contacts
+    const contactRows = await this.prisma.$queryRawUnsafe<{ email: string | null; phone_e164: string | null; consent_email: boolean; consent_sms: boolean; consent_whatsapp: boolean; consent_push: boolean; consent_voice: boolean }[]>(
+      `SELECT email, phone_e164, consent_email, consent_sms, consent_whatsapp, consent_push, consent_voice FROM contacts
        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
       claims.c, claims.t, claims.p,
     );
     const contact = contactRows[0];
     if (!contact) throw new BadRequestException('preference link is invalid or has expired');
 
-    const prevAttrs = (contact.attributes ?? {}) as Record<string, unknown>;
-    const prevConsents = (prevAttrs.consents ?? {}) as Record<string, boolean>;
-    const nextConsents = { ...prevConsents };
-    if (dto.consentEmail !== undefined)    nextConsents.email    = dto.consentEmail;
-    if (dto.consentSms !== undefined)      nextConsents.sms      = dto.consentSms;
-    if (dto.consentWhatsapp !== undefined) nextConsents.whatsapp = dto.consentWhatsapp;
-    if (dto.consentPush !== undefined)     nextConsents.push     = dto.consentPush;
-    if (dto.consentVoice !== undefined)    nextConsents.voice    = dto.consentVoice;
-    const nextAttrs = {
-      ...prevAttrs,
-      consents: nextConsents,
-      ...(dto.optOutReason ? { optOutReason: dto.optOutReason } : {}),
+    const nextConsents = {
+      email: dto.consentEmail ?? contact.consent_email,
+      sms: dto.consentSms ?? contact.consent_sms,
+      whatsapp: dto.consentWhatsapp ?? contact.consent_whatsapp,
+      push: dto.consentPush ?? contact.consent_push,
+      voice: dto.consentVoice ?? contact.consent_voice,
     };
+    
     const anyOff = Object.values(nextConsents).some((v) => v === false);
 
     await this.prisma.$executeRawUnsafe(
-      `UPDATE contacts SET attributes = $2::jsonb,
-         unsubscribed = $3,
-         unsubscribed_at = CASE WHEN $3 THEN COALESCE(unsubscribed_at, now()) ELSE NULL END,
+      `UPDATE contacts SET
+         consent_email = $2,
+         consent_sms = $3,
+         consent_whatsapp = $4,
+         consent_push = $5,
+         consent_voice = $6,
+         opt_out_reason = $7,
+         opt_out_at = CASE WHEN $8 THEN COALESCE(opt_out_at, now()) ELSE NULL END,
          updated_at = now()
        WHERE id = $1::uuid`,
       claims.c,
-      JSON.stringify(nextAttrs),
+      nextConsents.email,
+      nextConsents.sms,
+      nextConsents.whatsapp,
+      nextConsents.push,
+      nextConsents.voice,
+      dto.optOutReason ?? null,
       anyOff,
     );
 
@@ -164,15 +166,13 @@ export class PreferencesController {
       await this.prisma.$executeRawUnsafe(
         `INSERT INTO suppression_entries
            (tenant_id, project_id, channel, identifier, reason, metadata_json)
-         VALUES ($1::uuid, $2::uuid, $3, $4, 'OPT_OUT', $5::jsonb)
-         ON CONFLICT (tenant_id, project_id, channel, lower(identifier))
-           WHERE removed_at IS NULL
-         DO UPDATE SET reason = 'OPT_OUT', updated_at = now()`,
+         VALUES ($1::uuid, $2::uuid, $3, $4, 'OPT_OUT', '{"source": "preference-center"}')
+         ON CONFLICT (project_id, channel, identifier)
+         DO UPDATE SET reason = 'OPT_OUT', metadata_json = '{"source": "preference-center"}', created_at = now()`,
         claims.t,
         claims.p,
         x.channel,
         x.identifier,
-        JSON.stringify({ source: 'preference-center', reason: dto.optOutReason ?? null }),
       );
     }
 

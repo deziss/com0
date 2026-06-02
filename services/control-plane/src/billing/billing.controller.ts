@@ -66,7 +66,7 @@ export class BillingController {
   @Get('plans')
   listPlans() {
     return this.prisma.$queryRawUnsafe(
-      `SELECT * FROM plans WHERE active = true ORDER BY price_micros_usd ASC`,
+      `SELECT * FROM plans WHERE active = true ORDER BY price_micros_usd ASC`
     );
   }
 
@@ -117,7 +117,7 @@ export class BillingController {
   invoices(@Param('tenantId') tenantId: string) {
     return this.prisma.$queryRawUnsafe(
       `SELECT * FROM invoices WHERE tenant_id = $1::uuid ORDER BY created_at DESC LIMIT 50`,
-      tenantId,
+      tenantId
     );
   }
 
@@ -292,7 +292,7 @@ export class BillingController {
   listCredits(@Param('tenantId') tenantId: string) {
     return this.prisma.$queryRawUnsafe(
       `SELECT * FROM billing_credits WHERE tenant_id = $1::uuid ORDER BY issued_at DESC LIMIT 50`,
-      tenantId,
+      tenantId
     );
   }
 

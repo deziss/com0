@@ -201,7 +201,7 @@ export class HolidayCalendarService {
     for (const sub of subs) {
       projectsSeen.add(sub.project_id);
       const [tenantRow] = await this.prisma.$queryRawUnsafe<{ tenant_id: string }[]>(
-        `SELECT "tenantId" AS tenant_id FROM projects WHERE id = $1::uuid`,
+        `SELECT tenant_id FROM projects WHERE id = $1::uuid`,
         sub.project_id,
       );
       if (!tenantRow) continue;

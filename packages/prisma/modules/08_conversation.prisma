@@ -35,7 +35,7 @@ model Conversation {
   resolvedAt            DateTime?               @map("resolved_at") @db.Timestamptz(6)
   metadataJson          Json?                   @map("metadata_json")
   createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   agentRuns             AgentRun[]
   conversation_messages conversation_messages[]
   notes                 ConversationNote[]
@@ -54,10 +54,17 @@ model Conversation {
 // Internal-only notes (not sent to contact).
 model ConversationNote {
   id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  projectId      String       @map("project_id") @db.Uuid
   conversationId String       @map("conversation_id") @db.Uuid
+  authorId       String       @map("author_id") @db.Uuid
   authorUserId   String?      @map("author_user_id") @db.Uuid
   authorAgentId  String?      @map("author_agent_id") @db.Uuid
   body           String
+  mentionUserIds String[]     @default([]) @map("mention_user_ids") @db.Uuid
+  pinned         Boolean      @default(false)
+  editedAt       DateTime?    @map("edited_at") @db.Timestamptz(6)
+  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(6)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
@@ -113,6 +120,16 @@ model conversation_messages {
   @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx6")
   @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx7")
   @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx7")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx8")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx8")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx9")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx9")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx10")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx10")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx11")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx11")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx12")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx12")
 }
 
 model conversation_reassignments {
@@ -295,19 +312,39 @@ model deflection_events {
 }
 
 model csat_daily {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  project_id      String    @db.Uuid
+  day             DateTime  @db.Date
+  channel         String?   @db.VarChar(20)
+  agent_id        String?   @db.Uuid
+  csat_responses  Int       @default(0)
+  csat_score_avg  Decimal?  @db.Decimal(5, 2)
+  nps_responses   Int       @default(0)
+  nps_score       Decimal?  @db.Decimal(5, 2)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, project_id, day(sort: Desc)], map: "csat_daily_tenant_day_idx")
 }
 
 model deflection_daily {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String    @db.Uuid
+  project_id         String    @db.Uuid
+  day                DateTime  @db.Date
+  channel            String?   @db.VarChar(20)
+  agent_id           String?   @db.Uuid
+  auto_resolved      Int       @default(0)
+  handed_off         Int       @default(0)
+  abandoned          Int       @default(0)
+  total_handled      Int       @default(0)
+  cost_cents         BigInt    @default(0)
+  avg_handle_time_ms Int?
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, project_id, day(sort: Desc)], map: "deflection_daily_tenant_day_idx")
 }
 
 
@@ -361,13 +398,26 @@ model presence_heartbeats {
   @@index([recorded_at], map: "presence_heartbeats_sweep_idx")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
 
 model presence_state {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String   @db.Uuid
+  actor_id              String   @db.Uuid
+  actor_kind            String
+  status                String
+  scope_conversation_id String?  @db.Uuid
+  metadata              Json     @default("{}")
+  last_heartbeat_at     DateTime @default(now()) @db.Timestamptz(6)
+  expires_at            DateTime @db.Timestamptz(6)
+  created_at            DateTime @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime @default(now()) @db.Timestamptz(6)
+  tenants               Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, actor_id], map: "presence_state_actor_idx")
+  @@index([expires_at], map: "presence_state_expiry_idx")
+  @@index([tenant_id, last_heartbeat_at(sort: Desc)], map: "presence_state_recent_idx")
 }
 
 
@@ -452,4 +502,21 @@ model webrtc_rooms {
   tenants             Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([tenant_id, created_at(sort: Desc)], map: "webrtc_rooms_tenant_idx")
+}
+
+model sla_breaches {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  project_id      String    @db.Uuid
+  conversation_id String    @db.Uuid
+  policy_id       String    @db.Uuid
+  breach_kind     String
+  target_minutes  Int
+  actual_minutes  Int?
+  breached_at     DateTime  @default(now()) @db.Timestamptz(6)
+  resolved_at     DateTime? @db.Timestamptz(6)
+  notified        Boolean   @default(false)
+
+  @@index([tenant_id, breached_at(sort: Desc)])
+  @@index([conversation_id])
 }

@@ -173,7 +173,7 @@ export class DsrService {
         ),
         this.prisma.$queryRawUnsafe<unknown[]>(
           `SELECT * FROM suppression_entries
-           WHERE tenant_id = $1 AND lower(identifier) = lower($2) AND removed_at IS NULL`,
+           WHERE tenant_id = $1::uuid AND lower(identifier) = lower($2)`,
           input.tenantId,
           input.subjectId,
         ),
@@ -193,58 +193,46 @@ export class DsrService {
     if (input.kind === 'DELETE') {
       const counts: Record<string, number> = {};
 
+      // Resolve contact ids matching the subject before deleting them
+      const contactRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM contacts WHERE ${cWhere}`,
+        ...cParams,
+      ).catch(() => [] as { id: string }[]);
+      const contactIds = contactRows.map((r) => r.id);
+
       // Redact message PII before deleting contacts (FK constraint).
-      const [msgResult] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
-        `WITH updated AS (
-           UPDATE messages
-           SET payload_json    = '{"redacted":true}'::jsonb,
-               rendered_json   = '{"redacted":true}'::jsonb,
-               to_identifier   = NULL,
-               from_identifier = NULL,
-               updated_at      = now()
-           WHERE ${mWhere}
-           RETURNING id
-         ) SELECT COUNT(*) AS count FROM updated`,
+      const msgResult = await this.prisma.$executeRawUnsafe(
+        `UPDATE messages
+         SET payload_json    = '{"redacted":true}'::jsonb,
+             rendered_json   = '{"redacted":true}'::jsonb,
+             to_identifier   = NULL,
+             from_identifier = NULL,
+             updated_at      = now()
+         WHERE ${mWhere}`,
         ...mParams,
       );
-      counts.messages = Number(msgResult.count);
+      counts.messages = msgResult;
 
-      const [contactResult] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
-        `WITH deleted AS (
-           DELETE FROM contacts WHERE ${cWhere} RETURNING id
-         ) SELECT COUNT(*) AS count FROM deleted`,
+      const contactResult = await this.prisma.$executeRawUnsafe(
+        `DELETE FROM contacts WHERE ${cWhere}`,
         ...cParams,
       );
-      counts.contacts = Number(contactResult.count);
+      counts.contacts = contactResult;
 
-      const [supResult] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
-        `WITH deleted AS (
-           DELETE FROM suppression_entries
-           WHERE tenant_id = $1 AND lower(identifier) = lower($2)
-           RETURNING id
-         ) SELECT COUNT(*) AS count FROM deleted`,
+      const supResult = await this.prisma.$executeRawUnsafe(
+        `DELETE FROM suppression_entries
+         WHERE tenant_id = $1::uuid AND lower(identifier) = lower($2)`,
         input.tenantId,
         input.subjectId,
       );
-      counts.suppression = Number(supResult.count);
+      counts.suppression = supResult;
 
-      // Best-effort consent revocation: resolve contact ids matching the
-      // subject (pre-deletion lookup would be empty post-DELETE, so we run it
-      // here against the just-deleted ids via a CTE-less re-query is not
-      // possible; instead resolve by identifier in consent_grants directly).
+      // Best-effort consent revocation
       try {
         const projectId = input.projectId ?? input.tenantId;
-        const contactRows = await this.prisma.$queryRawUnsafe<{ contact_id: string }[]>(
-          `SELECT DISTINCT contact_id FROM consent_grants
-           WHERE tenant_id = $1::uuid
-             AND lower(identifier) = lower($2)
-             AND contact_id IS NOT NULL`,
-          input.tenantId,
-          input.subjectId,
-        ).catch(() => [] as { contact_id: string }[]);
-        for (const { contact_id } of contactRows) {
+        for (const contactId of contactIds) {
           await this.consent
-            .revokeAll(projectId, contact_id, `DSR_${input.kind}`)
+            .revokeAll(projectId, contactId, `DSR_${input.kind}`)
             .catch(() => undefined);
         }
       } catch {
@@ -267,29 +255,36 @@ export class DsrService {
       if (p.locale !== undefined) push('locale', p.locale);
       if (p.timezone !== undefined) push('timezone', p.timezone);
 
-      const [result] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
-        `WITH updated AS (
-           UPDATE contacts SET ${sets.join(',')} WHERE ${cWhere} RETURNING id
-         ) SELECT COUNT(*) AS count FROM updated`,
+      const result = await this.prisma.$executeRawUnsafe(
+        `UPDATE contacts SET ${sets.join(',')} WHERE ${cWhere}`,
         ...params,
       );
-      return { counts: { contacts: Number(result.count) } };
+      return { counts: { contacts: result } };
     }
 
     if (input.kind === 'RESTRICT' || input.kind === 'OBJECT') {
-      const [result] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
-        `WITH updated AS (
-           UPDATE contacts
-           SET unsubscribed = TRUE,
-               unsubscribed_at = COALESCE(unsubscribed_at, now()),
-               attributes = attributes || $${cParams.length + 1}::jsonb,
-               updated_at = now()
-           WHERE ${cWhere}
-           RETURNING id
-         ) SELECT COUNT(*) AS count FROM updated`,
+      const result = await this.prisma.$executeRawUnsafe(
+        `UPDATE contacts
+         SET consent_email = false,
+             consent_sms = false,
+             consent_whatsapp = false,
+             consent_push = false,
+             consent_voice = false,
+             opt_out_reason = $${cParams.length + 1},
+             opt_out_at = COALESCE(opt_out_at, now()),
+             attributes_json = COALESCE(attributes_json, '{}'::jsonb) || $${cParams.length + 2}::jsonb,
+             updated_at = now()
+         WHERE ${cWhere}`,
         ...cParams,
+        input.kind,
         JSON.stringify({ optOutReason: input.kind }),
       );
+
+      // Resolve contact ids matching the subject for consent revocation
+      const contactRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM contacts WHERE ${cWhere}`,
+        ...cParams,
+      ).catch(() => [] as { id: string }[]);
 
       // Upsert a suppression entry per channel so dispatchers refuse new sends.
       const projectId = input.projectId ?? input.tenantId; // fallback for tenant-wide DSR
@@ -297,15 +292,15 @@ export class DsrService {
       for (const channel of channels) {
         await this.prisma.$executeRawUnsafe(
           `INSERT INTO suppression_entries
-             (tenant_id, project_id, channel, identifier, reason, source)
-           VALUES ($1,$2,$3,$4,'COMPLIANCE','DSR')
-           ON CONFLICT (tenant_id, project_id, channel, lower(identifier))
-             WHERE removed_at IS NULL
-           DO UPDATE SET reason = EXCLUDED.reason`,
+             (tenant_id, project_id, channel, identifier, reason, metadata_json)
+           VALUES ($1::uuid, $2::uuid, $3::"ChannelKind", $4, 'COMPLIANCE', $5::jsonb)
+           ON CONFLICT (project_id, channel, identifier)
+           DO UPDATE SET reason = EXCLUDED.reason, metadata_json = EXCLUDED.metadata_json`,
           input.tenantId,
           projectId,
           channel,
           input.subjectId,
+          JSON.stringify({ source: 'DSR' }),
         ).catch(() => {
           // swallow — suppression is best-effort when project_id is null
         });
@@ -313,10 +308,6 @@ export class DsrService {
 
       // Best-effort consent revocation alongside suppression.
       try {
-        const contactRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-          `SELECT id FROM contacts WHERE ${cWhere}`,
-          ...cParams,
-        ).catch(() => [] as { id: string }[]);
         for (const { id } of contactRows) {
           await this.consent
             .revokeAll(projectId, id, `DSR_${input.kind}`)
@@ -326,7 +317,7 @@ export class DsrService {
         // best-effort; suppression-entries already cover operational deny
       }
 
-      return { counts: { contacts: Number(result.count) } };
+      return { counts: { contacts: result } };
     }
 
     throw new BadRequestException(`unknown DSR kind: ${input.kind}`);

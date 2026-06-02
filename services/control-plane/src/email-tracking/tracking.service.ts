@@ -156,28 +156,41 @@ export class EmailTrackingService {
     try {
       const recentDup = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
         `SELECT id FROM message_events
-         WHERE "messageId" = $1::uuid AND kind = $2
-           AND "occurredAt" > now() - interval '60 seconds'
+         WHERE message_id = $1::uuid AND kind = $2
+           AND occurred_at > now() - interval '60 seconds'
          LIMIT 1`,
         messageId,
         kind,
       );
       if (recentDup.length > 0) return;
-      await this.prisma.$executeRawUnsafe(
-        `INSERT INTO message_events ("messageId", kind, source, "detailsJson")
-         VALUES ($1::uuid, $2, 'tracker', $3::jsonb)`,
+
+      // Fetch tenant/project context needed for the partitioned table.
+      const ctx = await this.prisma.$queryRawUnsafe<
+        { tenant_id: string; project_id: string }[]
+      >(
+        `SELECT tenant_id, project_id FROM messages WHERE id = $1::uuid LIMIT 1`,
         messageId,
+      );
+      const { tenant_id = null, project_id = null } = ctx[0] ?? {};
+
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO message_events (message_id, tenant_id, project_id, kind, source, details_json)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'tracker', $5::jsonb)`,
+        messageId,
+        tenant_id,
+        project_id,
         kind,
         JSON.stringify(details),
       );
       // Mirror the readAt field on the Message itself for cheap reads.
       if (kind === 'READ') {
         await this.prisma.$executeRawUnsafe(
-          `UPDATE messages SET "readAt" = COALESCE("readAt", now()), status = 'READ'
+          `UPDATE messages SET read_at = COALESCE(read_at, now()), status = 'READ'
            WHERE id = $1::uuid AND status NOT IN ('FAILED','CANCELLED')`,
           messageId,
         );
       }
+
       // Bump the recipient's engagement score. Best-effort: skip silently
       // for tracking pixels fetched without a contact-linked message
       // (e.g. transactional sends to ad-hoc addresses).
@@ -199,7 +212,7 @@ export class EmailTrackingService {
     const rows = await this.prisma.$queryRawUnsafe<
       { tenantId: string; projectId: string | null; contactId: string | null }[]
     >(
-      `SELECT "tenantId", "projectId", "contactId" FROM messages WHERE id = $1::uuid`,
+      `SELECT tenant_id AS "tenantId", project_id AS "projectId", contact_id AS "contactId" FROM messages WHERE id = $1::uuid`,
       messageId,
     );
     const row = rows[0];

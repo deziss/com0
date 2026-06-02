@@ -29,12 +29,22 @@ model Tenant {
   name                                                                    String
   status                                                                  TenantStatus                 @default(PENDING)
   region                                                                  String                       @default("us-east-1")
+  plan                                                                    String                       @default("FREE") @db.VarChar(20)
+  hipaaEnabled                                                            Boolean                      @default(false) @map("hipaa_enabled")
+  pciScope                                                                Boolean                      @default(false) @map("pci_scope")
   dataResidency                                                           DataResidency                @default(US) @map("data_residency")
   complianceTiers                                                         ComplianceTier[]             @default([STANDARD]) @map("compliance_tiers")
+  stripeCustomerId                                                        String?                      @map("stripe_customer_id") @db.VarChar(60)
+  razorpayCustomerId                                                      String?                      @map("razorpay_customer_id") @db.VarChar(60)
+  maxProjects                                                             Int?                         @map("max_projects")
   brandingJson                                                            Json?                        @map("branding_json")
   metadataJson                                                            Json?                        @map("metadata_json")
+  dekCipher                                                               Bytes?                       @map("dek_cipher")
+  dekIv                                                                   Bytes?                       @map("dek_iv")
+  dekKid                                                                  String?                      @map("dek_kid")
+  dekAuthTag                                                              Bytes?                       @map("dek_auth_tag")
   createdAt                                                               DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                                                               DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt                                                               DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt                                                               DateTime?                    @map("deleted_at") @db.Timestamptz(6)
   ab_result_runs                                                          ab_result_runs[]
   agent_budget_usage                                                      agent_budget_usage[]
@@ -57,6 +67,7 @@ model Tenant {
   brand_safety_rules                                                      brand_safety_rules[]
   browser_extension_installs                                              browser_extension_installs[]
   bulk_jobs                                                               bulk_jobs[]
+  channel_quota_allocations                                               channel_quota_allocations[]
   chaos_exercises                                                         chaos_exercises[]
   churn_risk_scores                                                       churn_risk_scores[]
   consent_events                                                          consent_events[]
@@ -105,6 +116,7 @@ model Tenant {
   persisted_queries                                                       persisted_queries[]
   preference_center_configs                                               preference_center_configs[]
   presence_heartbeats                                                     presence_heartbeats[]
+  presence_state                                                          presence_state[]
   pricing_quotes                                                          pricing_quotes[]
   projects                                                                Project[]
   promo_redemptions                                                       promo_redemptions[]
@@ -169,7 +181,7 @@ model TenantMember {
   invitedBy  String?    @map("invited_by") @db.Uuid
   acceptedAt DateTime?  @map("accepted_at") @db.Timestamptz(6)
   createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt  DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -190,50 +202,61 @@ model TenantMember {
   @@index([userId], map: "tenant_members_user_id_idx6")
   @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx6")
   @@index([userId], map: "tenant_members_user_id_idx7")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx7")
+  @@index([userId], map: "tenant_members_user_id_idx8")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx8")
+  @@index([userId], map: "tenant_members_user_id_idx9")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx9")
+  @@index([userId], map: "tenant_members_user_id_idx10")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx10")
+  @@index([userId], map: "tenant_members_user_id_idx11")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx11")
+  @@index([userId], map: "tenant_members_user_id_idx12")
   @@map("tenant_members")
 }
 
-// SSO config per tenant — SAML/OIDC/LDAP. Reuses meet-admin's pattern.
-enum SsoKind {
+enum SsoProtocol {
   SAML
   OIDC
-  GOOGLE
-  MICROSOFT
-  KEYCLOAK
-  AUTH0
-  LDAP
+}
+
+enum SsoStatus {
+  ACTIVE
+  TESTING
+  DISABLED
 }
 
 model SsoConfig {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  kind        SsoKind
-  enabled     Boolean  @default(false)
-  configJson  Json     @map("config_json")
-  domainHints String[] @map("domain_hints")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id                   String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId             String      @map("tenant_id") @db.Uuid
+  name                 String
+  protocol             SsoProtocol
+  status               SsoStatus   @default(DISABLED)
+  defaultConfig        Boolean     @default(false) @map("default_config")
+  idpMetadataUrl       String?     @map("idp_metadata_url")
+  idpMetadataXml       String?     @map("idp_metadata_xml")
+  spEntityId           String?     @map("sp_entity_id")
+  assertionConsumerUrl String?     @map("assertion_consumer_url")
+  attributeMap         Json        @default("{}") @map("attribute_map")
+  issuerUrl            String?     @map("issuer_url")
+  clientId             String?     @map("client_id")
+  clientSecretEnc      String?     @map("client_secret_enc")
+  scopes               String[]    @default(["openid", "email", "profile"])
+  jitProvisioning      Boolean     @default(true) @map("jit_provisioning")
+  jitDefaultRole       String      @default("VIEWER") @map("jit_default_role")
+  domainHint           String?     @map("domain_hint")
+  enforcedAt           DateTime?   @map("enforced_at") @db.Timestamptz(6)
+  enforcedBy           String?     @map("enforced_by") @db.Uuid
+  createdBy            String?     @map("created_by") @db.Uuid
+  createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant               Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([tenantId, kind])
   @@index([tenantId])
+  @@index([domainHint, status])
   @@index([tenantId], map: "sso_configs_tenant_idx")
   @@map("sso_configs")
 }
-
-/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
-
-/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
-
-/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
-
-/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
-
-/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
-
-/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
-
-/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 
 
 model tenant_clones {
@@ -304,5 +327,7 @@ model tenant_locale_settings {
   updated_at                 DateTime @default(now()) @db.Timestamptz(6)
   tenants                    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.

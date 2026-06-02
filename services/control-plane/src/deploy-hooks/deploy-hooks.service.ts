@@ -296,7 +296,7 @@ export class DeployHooksService {
         const channelId = String(action.params['channelId'] ?? '');
         if (!channelId) throw new Error('CHANNEL_PAUSE requires channelId');
         await this.prisma.$executeRawUnsafe(
-          `UPDATE channels SET enabled = FALSE
+          `UPDATE channels SET is_enabled = FALSE
            WHERE id = $1::uuid AND tenant_id = $2::uuid`,
           channelId,
           hook.tenant_id,
@@ -307,7 +307,7 @@ export class DeployHooksService {
         const channelId = String(action.params['channelId'] ?? '');
         if (!channelId) throw new Error('CHANNEL_RESUME requires channelId');
         await this.prisma.$executeRawUnsafe(
-          `UPDATE channels SET enabled = TRUE
+          `UPDATE channels SET is_enabled = TRUE
            WHERE id = $1::uuid AND tenant_id = $2::uuid`,
           channelId,
           hook.tenant_id,

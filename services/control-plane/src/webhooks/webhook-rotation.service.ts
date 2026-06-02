@@ -103,7 +103,7 @@ export class WebhookRotationService {
       // Mirror the new secret onto the webhook row so existing pumps
       // that read `signing_secret` directly keep working.
       this.prisma.$executeRawUnsafe(
-        `UPDATE webhooks SET "signingSecret" = $1 WHERE id = $2::uuid`,
+        `UPDATE webhooks SET signing_secret = $1 WHERE id = $2::uuid`,
         newSecret,
         webhookId,
       ),

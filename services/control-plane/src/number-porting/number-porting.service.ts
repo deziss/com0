@@ -91,20 +91,15 @@ export class NumberPortingService {
   // ---------- CRUD --------------------------------------------------------
 
   async list(tenantId: string, filter: { status?: PortStatus; direction?: PortDirection } = {}): Promise<PortRequest[]> {
-    const params: unknown[] = [tenantId];
-    const clauses: string[] = [`tenant_id = $1::uuid`];
-    if (filter.status) {
-      params.push(filter.status);
-      clauses.push(`status = $${params.length}`);
-    }
-    if (filter.direction) {
-      params.push(filter.direction);
-      clauses.push(`direction = $${params.length}`);
-    }
     const rows = await this.prisma.$queryRawUnsafe<RawRequest[]>(
-      `SELECT * FROM number_port_requests WHERE ${clauses.join(' AND ')}
-        ORDER BY created_at DESC LIMIT 500`,
-      ...params,
+      `SELECT * FROM number_port_requests
+       WHERE tenant_id = $1::uuid
+         AND ($2::text IS NULL OR status = $2)
+         AND ($3::text IS NULL OR direction = $3)
+       ORDER BY created_at DESC LIMIT 500`,
+      tenantId,
+      filter.status ?? null,
+      filter.direction ?? null,
     );
     return rows.map(toRequest);
   }
@@ -226,25 +221,21 @@ export class NumberPortingService {
         );
       }
     }
-    const updates: string[] = [`status = '${to}'`, `updated_at = now()`];
-    const params: unknown[] = [];
-    if (opts.upstreamTicketId !== undefined) {
-      params.push(opts.upstreamTicketId);
-      updates.push(`upstream_ticket_id = $${params.length + 1}`);
-    }
-    if (opts.focAt !== undefined) {
-      params.push(new Date(opts.focAt));
-      updates.push(`foc_at = $${params.length + 1}`);
-    }
-    if (opts.rejectionReason !== undefined) {
-      params.push(opts.rejectionReason);
-      updates.push(`rejection_reason = $${params.length + 1}`);
-    }
-    if (to === 'COMPLETED') updates.push(`completed_at = now()`);
-    if (to === 'CANCELED') updates.push(`canceled_at = now()`);
     await this.prisma.$executeRawUnsafe(
-      `UPDATE number_port_requests SET ${updates.join(',')} WHERE id = $1::uuid`,
-      id, ...params,
+      `UPDATE number_port_requests
+       SET status = $2,
+           upstream_ticket_id = COALESCE($3, upstream_ticket_id),
+           foc_at = COALESCE($4::timestamptz, foc_at),
+           rejection_reason = COALESCE($5, rejection_reason),
+           completed_at = CASE WHEN $2 = 'COMPLETED' THEN now() ELSE completed_at END,
+           canceled_at = CASE WHEN $2 = 'CANCELED' THEN now() ELSE canceled_at END,
+           updated_at = now()
+       WHERE id = $1::uuid`,
+      id,
+      to,
+      opts.upstreamTicketId ?? null,
+      opts.focAt ? new Date(opts.focAt) : null,
+      opts.rejectionReason ?? null,
     );
     await this.writeEvent(
       id, 'STATUS_CHANGE', req.status, to,

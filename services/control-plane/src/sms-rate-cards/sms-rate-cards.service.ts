@@ -106,12 +106,19 @@ export class SmsRateCardsService {
       params.push(filter.trafficType);
       clauses.push(`traffic_type = $${params.length}`);
     }
+    const providerClause = filter.provider ? 'AND provider = $1' : '';
+    const countryClause = filter.countryCode ? 'AND country_code = $' + (filter.provider ? 2 : 1) : '';
+    const trafficClause = filter.trafficType ? 'AND traffic_type = $' + params.length : '';
+    
     const rows = await this.prisma.$queryRawUnsafe<RawCard[]>(
       `SELECT * FROM sms_rate_cards
-        WHERE ${clauses.join(' AND ')}
+        WHERE 1=1 AND (effective_until IS NULL OR effective_until > now())
+          ${providerClause}
+          ${countryClause}
+          ${trafficClause}
         ORDER BY country_code ASC, provider ASC, effective_from DESC
         LIMIT 1000`,
-      ...params,
+      ...params
     );
     return rows.map(toCard);
   }
@@ -182,11 +189,11 @@ export class SmsRateCardsService {
       params.push(filter.countryCode);
       clauses.push(`country_code = $${params.length}`);
     }
-    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = await this.prisma.$queryRawUnsafe<RawDecision[]>(
-      `SELECT * FROM sms_routing_decisions ${where}
+      `SELECT * FROM sms_routing_decisions
+        WHERE 1=1 ${clauses.length ? 'AND ' + clauses.join(' AND ') : ''}
         ORDER BY country_code, carrier_mccmnc LIMIT 1000`,
-      ...params,
+      ...params
     );
     return rows.map(toDecision);
   }
@@ -242,19 +249,18 @@ export class SmsRateCardsService {
   // ---------- Decision cache refresh (admin / cron) ----------------------
 
   async refresh(filter: { countryCode?: string } = {}): Promise<{ refreshed: number }> {
+    const params = filter.countryCode ? [filter.countryCode] : [];
     const tuples = await this.prisma.$queryRawUnsafe<{
       country_code: string;
       carrier_mccmnc: string | null;
       traffic_type: TrafficType;
     }[]>(
-      `SELECT DISTINCT
-              COALESCE(country_code, '') AS country_code,
-              carrier_mccmnc,
-              traffic_type
-         FROM sms_rate_cards
-        WHERE (effective_until IS NULL OR effective_until > now())
-          AND direction = 'OUTBOUND'
-          ${filter.countryCode ? `AND country_code = '${filter.countryCode.replace(/'/g, "''")}'` : ''}`,
+      `SELECT DISTINCT COALESCE(country_code, '') AS country_code, carrier_mccmnc, traffic_type
+       FROM sms_rate_cards
+       WHERE (effective_until IS NULL OR effective_until > now())
+         AND direction = 'OUTBOUND'
+         ${filter.countryCode ? 'AND country_code = $1' : ''}`,
+      ...params
     );
     let refreshed = 0;
     for (const t of tuples) {

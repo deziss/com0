@@ -29,7 +29,7 @@ model AIAgent {
   enabled                                                    Boolean        @default(true)
   activeVersionId                                            String?        @map("active_version_id") @db.Uuid
   createdAt                                                  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                                                  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt                                                  DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt                                                  DateTime?      @map("deleted_at") @db.Timestamptz(6)
   graph_json                                                 Json?
   runs                                                       AgentRun[]
@@ -81,7 +81,7 @@ model AgentTool {
   configJson  Json          @map("config_json")
   enabled     Boolean       @default(true)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([projectId, slug])
   @@index([tenantId])
@@ -145,6 +145,21 @@ model AgentRun {
   @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx6")
   @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx6")
   @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx7")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx7")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx7")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx8")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx8")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx8")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx9")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx9")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx9")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx10")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_id_started_at_idx10")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_project_id_started_at_idx10")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_id_started_at_idx11")
+  @@index([agentId, startedAt(sort: Desc)], map: "agent_runs_agent_started_idx")
+  @@index([tenantId, projectId, startedAt(sort: Desc)], map: "agent_runs_tenant_project_started_idx")
+  @@index([tenantId, startedAt(sort: Desc)], map: "agent_runs_tenant_started_idx")
   @@map("agent_runs")
 }
 
@@ -198,7 +213,7 @@ model KnowledgeBase {
   documentCount Int                 @default(0) @map("document_count")
   chunkCount    Int                 @default(0) @map("chunk_count")
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   documents     KnowledgeDocument[]
@@ -232,7 +247,7 @@ model KnowledgeDocument {
   ingestError     String?        @map("ingest_error")
   metadataJson    Json?          @map("metadata_json")
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   knowledgeBase   KnowledgeBase  @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
 
   @@index([knowledgeBaseId])
@@ -251,6 +266,16 @@ model KnowledgeDocument {
   @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx5")
   @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx6")
   @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx6")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx7")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx7")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx8")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx8")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx9")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx9")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx10")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx10")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx11")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx11")
   @@map("knowledge_documents")
 }
 
@@ -438,6 +463,11 @@ model agent_run_steps {
   @@index([run_id, index], map: "agent_run_steps_run_id_index_idx5")
   @@index([run_id, index], map: "agent_run_steps_run_id_index_idx6")
   @@index([run_id, index], map: "agent_run_steps_run_id_index_idx7")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx8")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx9")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx10")
+  @@index([run_id, index], map: "agent_run_steps_run_id_index_idx11")
+  @@index([run_id, index], map: "agent_run_steps_run_index_idx")
 }
 
 model agent_team_members {
@@ -457,6 +487,11 @@ model agent_team_members {
   @@index([user_id], map: "agent_team_members_user_id_idx5")
   @@index([user_id], map: "agent_team_members_user_id_idx6")
   @@index([user_id], map: "agent_team_members_user_id_idx7")
+  @@index([user_id], map: "agent_team_members_user_id_idx8")
+  @@index([user_id], map: "agent_team_members_user_id_idx9")
+  @@index([user_id], map: "agent_team_members_user_id_idx10")
+  @@index([user_id], map: "agent_team_members_user_id_idx11")
+  @@index([user_id], map: "agent_team_members_user_id_idx12")
 }
 
 model agent_teams {
@@ -561,41 +596,39 @@ model agent_skill_usage_daily {
 model agent_skills {
   id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id            String?                @db.Uuid
-  agent_id             String                 @db.Uuid
-  project_id           String                 @db.Uuid
-  skill                String
-  level                Int                    @default(1)
-  visibility           String?
+  name                 String
+  slug                 String
+  description          String
+  kind                 String
+  input_schema         Json
+  output_schema        Json?
+  config               Json                   @default("{}")
+  visibility           String                 @default("PRIVATE")
+  version              String                 @default("1.0.0")
+  avg_cost_millicents  BigInt                 @default(0)
   created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  created_by           String?                @db.Uuid
   agent_skill_installs agent_skill_installs[]
 
-  @@unique([agent_id, project_id, skill])
-  @@index([project_id, skill, level(sort: Desc)], map: "agent_skills_project_skill_idx")
+  @@unique([tenant_id, slug])
 }
 
 model agent_availability_log {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id   String?   @db.Uuid
-  agent_id    String    @db.Uuid
-  project_id  String    @db.Uuid
-  from_status String
-  to_status   String
-  changed_at  DateTime  @default(now()) @db.Timestamptz(6)
-  created_at  DateTime? @db.Timestamptz(6)
-  updated_at  DateTime? @db.Timestamptz(6)
-
-  @@index([agent_id, changed_at(sort: Desc)], map: "aal_agent_changed_idx")
-  @@index([project_id, changed_at(sort: Desc)], map: "aal_project_changed_idx")
+  project_id  String?   @db.Uuid
+  agent_id    String?   @db.Uuid
+  from_status String?   @db.VarChar(50)
+  to_status   String?   @db.VarChar(50)
+  created_at  DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime? @default(now()) @db.Timestamptz(6)
 }
 
 model agent_workload {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.Uuid
-  project_id String?   @db.Uuid
-  agent_id   String?   @db.Uuid
-  user_id    String?   @db.Uuid
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  user_id          String    @id @db.Uuid
+  open_count       Int       @default(0)
+  last_assigned_at DateTime? @db.Timestamptz(6)
 }
 
 model agent_assigned_skills {

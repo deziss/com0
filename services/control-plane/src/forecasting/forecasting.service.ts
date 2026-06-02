@@ -62,13 +62,13 @@ export class ForecastingService {
 
     type Row = { day: Date; channel: string; total: bigint };
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT date_trunc('day', "createdAt")::date AS day,
+      `SELECT date_trunc('day', created_at)::date AS day,
               channel,
-              COALESCE(SUM("costMicrosUsd"), 0)::bigint AS total
+              COALESCE(SUM(cost_micros_usd), 0)::bigint AS total
        FROM messages
-       WHERE "tenantId" = $1::uuid
-         AND ($2::uuid IS NULL OR "projectId" = $2::uuid)
-         AND "createdAt" >= $3::timestamptz
+       WHERE tenant_id = $1::uuid
+         AND ($2::uuid IS NULL OR project_id = $2::uuid)
+         AND created_at >= $3::timestamptz
          AND direction = 'OUTBOUND'
        GROUP BY day, channel
        ORDER BY day ASC`,

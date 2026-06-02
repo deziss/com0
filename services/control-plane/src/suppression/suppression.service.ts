@@ -9,12 +9,9 @@ interface EntryRow {
   channel: string;
   identifier: string;
   reason: string;
-  note: string | null;
-  source: string | null;
-  suppressed_at: Date;
+  metadata_json: Record<string, unknown> | null;
+  created_at: Date;
   expires_at: Date | null;
-  removed_at: Date | null;
-  removed_by: string | null;
 }
 
 interface ImportRow {
@@ -51,26 +48,24 @@ export class SuppressionService {
       expiresAt?: Date;
     },
   ) {
+    const metadata = JSON.stringify({ note: dto.note ?? null, source: dto.source ?? 'api' });
     const [row] = await this.prisma.$queryRawUnsafe<EntryRow[]>(
       `INSERT INTO suppression_entries
-         (tenant_id, project_id, channel, identifier, reason, note, source, expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (tenant_id, project_id, channel, lower(identifier))
-         WHERE removed_at IS NULL
+         (tenant_id, project_id, channel, identifier, reason, metadata_json, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)
+       ON CONFLICT (project_id, channel, identifier)
        DO UPDATE SET
          reason       = EXCLUDED.reason,
-         note         = COALESCE(EXCLUDED.note, suppression_entries.note),
-         source       = COALESCE(EXCLUDED.source, suppression_entries.source),
+         metadata_json = EXCLUDED.metadata_json,
          expires_at   = EXCLUDED.expires_at,
-         suppressed_at = now()
+         created_at   = now()
        RETURNING *`,
       tenantId,
       projectId,
       dto.channel,
       dto.identifier,
       dto.reason,
-      dto.note ?? null,
-      dto.source ?? 'api',
+      metadata,
       dto.expiresAt ?? null,
     );
     return row;
@@ -85,13 +80,11 @@ export class SuppressionService {
     removedBy = 'api',
   ) {
     const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `UPDATE suppression_entries
-       SET removed_at = now(), removed_by = $5
+      `DELETE FROM suppression_entries
        WHERE tenant_id  = $1
          AND project_id = $2
          AND channel    = $3
          AND lower(identifier) = lower($4)
-         AND removed_at IS NULL
        RETURNING id`,
       tenantId,
       projectId,
@@ -116,7 +109,6 @@ export class SuppressionService {
            AND project_id = $2
            AND channel    = $3
            AND lower(identifier) = lower($4)
-           AND removed_at IS NULL
            AND (expires_at IS NULL OR expires_at > now())
        ) AS exists`,
       tenantId,
@@ -135,15 +127,15 @@ export class SuppressionService {
   ): Promise<Record<string, boolean>> {
     if (!identifiers.length) return {};
     const placeholders = identifiers.map((_, i) => `lower($${i + 4})`).join(',');
-    const rows = await this.prisma.$queryRawUnsafe<{ identifier: string }[]>(
-      `SELECT lower(identifier) AS identifier
+    const query = `SELECT lower(identifier) AS identifier
        FROM   suppression_entries
        WHERE  tenant_id  = $1
          AND  project_id = $2
          AND  channel    = $3
          AND  lower(identifier) IN (${placeholders})
-         AND  removed_at IS NULL
-         AND  (expires_at IS NULL OR expires_at > now())`,
+         AND  (expires_at IS NULL OR expires_at > now())`;
+    const rows = await this.prisma.$queryRawUnsafe<{ identifier: string }[]>(
+      query,
       tenantId,
       projectId,
       channel,
@@ -164,7 +156,6 @@ export class SuppressionService {
     const conditions: string[] = [
       'tenant_id = $1',
       'project_id = $2',
-      'removed_at IS NULL',
     ];
     const params: unknown[] = [tenantId, projectId];
 
@@ -175,15 +166,16 @@ export class SuppressionService {
     if (opts.cursor) {
       params.push(opts.cursor);
       conditions.push(
-        `suppressed_at < (SELECT suppressed_at FROM suppression_entries WHERE id = $${params.length}::uuid)`,
+        `created_at < (SELECT created_at FROM suppression_entries WHERE id = $${params.length}::uuid)`,
       );
     }
     params.push(limit);
-    return this.prisma.$queryRawUnsafe<EntryRow[]>(
-      `SELECT * FROM suppression_entries
+    const query = `SELECT * FROM suppression_entries
        WHERE ${conditions.join(' AND ')}
-       ORDER BY suppressed_at DESC
-       LIMIT $${params.length}`,
+       ORDER BY created_at DESC
+       LIMIT $${params.length}`;
+    return this.prisma.$queryRawUnsafe<EntryRow[]>(
+      query,
       ...params,
     );
   }
@@ -194,7 +186,7 @@ export class SuppressionService {
     >(
       `SELECT channel, reason, COUNT(*)::bigint AS total
        FROM   suppression_entries
-       WHERE  tenant_id = $1 AND project_id = $2 AND removed_at IS NULL
+       WHERE  tenant_id = $1 AND project_id = $2
        GROUP  BY channel, reason
        ORDER  BY channel, reason`,
       tenantId,
@@ -269,11 +261,10 @@ export class SuppressionService {
 
   async sweepExpiredEntries(limit = 500) {
     const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `UPDATE suppression_entries
-       SET removed_at = now(), removed_by = 'expiry-sweep'
+      `DELETE FROM suppression_entries
        WHERE id IN (
          SELECT id FROM suppression_entries
-         WHERE expires_at IS NOT NULL AND expires_at <= now() AND removed_at IS NULL
+         WHERE expires_at IS NOT NULL AND expires_at <= now()
          LIMIT $1
        )
        RETURNING id`,

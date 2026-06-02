@@ -632,11 +632,17 @@ model provider_health {
 
 
 model provider_switch_events {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String?  @db.Uuid
+  project_id    String?  @db.Uuid
+  channel       String   @db.VarChar(50)
+  message_id    String?  @db.Uuid
+  from_provider String   @db.VarChar(50)
+  to_provider   String   @db.VarChar(50)
+  reason        String   @db.VarChar(255)
+  slot_order    Int?
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
 
-  @@index([project_id, created_at(sort: Desc)], map: "pse_project_idx")
+  @@index([project_id, channel, created_at(sort: Desc)])
 }

@@ -55,7 +55,7 @@ export class AuthService {
     const ok = await argon2.verify(user.password_hash, password);
     if (!ok) throw new UnauthorizedException('invalid credentials');
     await this.prisma.$executeRawUnsafe(
-      `UPDATE users SET last_login_at = now() WHERE id = $1`,
+      `UPDATE users SET last_login_at = now() WHERE id = $1::uuid`,
       user.id,
     );
     return this.issueTokens(user.id, user.email, user.full_name);
@@ -99,7 +99,7 @@ export class AuthService {
     const ttl = Number(this.cfg.get<number>('JWT_REFRESH_TTL') ?? 2_592_000);
     await this.prisma.$executeRawUnsafe(
       `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
+       VALUES ($1::uuid, $2, $3)`,
       userId,
       refreshHash,
       new Date(Date.now() + ttl * 1000),

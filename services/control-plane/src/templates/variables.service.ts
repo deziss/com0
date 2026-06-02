@@ -13,7 +13,7 @@
 // On send, the dispatcher validates the supplied data against the
 // schema and refuses to dispatch if a required variable is missing.
 //
-// Schema is stored in `template_versions.variables_json` on the latest
+// Schema is stored in `template_versions.variable_schema` on the latest
 // version — JSONB array of VariableSpec objects.
 
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
@@ -41,7 +41,7 @@ export interface TemplateVariableSchema {
 
 interface VersionRow {
   version_id: string | null;
-  variables_json: unknown;
+  variable_schema: unknown;
   variants_json: unknown;
 }
 
@@ -51,7 +51,7 @@ export class TemplateVariablesService {
 
   async getSchema(tenantId: string, templateId: string): Promise<TemplateVariableSchema> {
     const [row] = await this.prisma.$queryRawUnsafe<VersionRow[]>(
-      `SELECT tv.id AS version_id, tv.variables_json, tv.variants_json
+      `SELECT tv.id AS version_id, tv.variable_schema, tv.variants_json
        FROM message_templates mt
        LEFT JOIN template_versions tv ON tv.template_id = mt.id
        WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.deleted_at IS NULL
@@ -62,7 +62,7 @@ export class TemplateVariablesService {
     );
     if (!row) throw new NotFoundException('template not found');
 
-    const stored = (row.variables_json ?? []) as VariableSpec[];
+    const stored = (row.variable_schema ?? []) as VariableSpec[];
     const namesInBody = extractVariablesFromJson(row.variants_json);
     const knownNames = new Set(stored.map((v) => v.name));
     const inBodyNames = new Set(namesInBody);
@@ -98,7 +98,7 @@ export class TemplateVariablesService {
     }
 
     await this.prisma.$executeRawUnsafe(
-      `UPDATE template_versions SET variables_json = $2::jsonb WHERE id = $1`,
+      `UPDATE template_versions SET variable_schema = $2::jsonb WHERE id = $1`,
       row.version_id,
       JSON.stringify(variables),
     );
@@ -110,7 +110,7 @@ export class TemplateVariablesService {
     templateId: string,
   ): Promise<{ candidates: VariableSpec[]; existing: Set<string> }> {
     const [row] = await this.prisma.$queryRawUnsafe<VersionRow[]>(
-      `SELECT tv.id AS version_id, tv.variables_json, tv.variants_json
+      `SELECT tv.id AS version_id, tv.variable_schema, tv.variants_json
        FROM message_templates mt
        LEFT JOIN template_versions tv ON tv.template_id = mt.id
        WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.deleted_at IS NULL
@@ -121,7 +121,7 @@ export class TemplateVariablesService {
     );
     if (!row) throw new NotFoundException('template not found');
 
-    const stored = (row.variables_json ?? []) as VariableSpec[];
+    const stored = (row.variable_schema ?? []) as VariableSpec[];
     const known = new Set(stored.map((v) => v.name));
     const inBody = extractVariablesFromJson(row.variants_json);
 

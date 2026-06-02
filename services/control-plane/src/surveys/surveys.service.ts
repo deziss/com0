@@ -282,8 +282,8 @@ export class SurveysService {
     type Row = { channel: string };
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT channel FROM messages
-       WHERE "contactId" = $1::uuid AND status IN ('DELIVERED','READ','CLICKED')
-       ORDER BY "createdAt" DESC LIMIT 1`,
+       WHERE contact_id = $1::uuid AND status IN ('DELIVERED','READ','CLICKED')
+       ORDER BY created_at DESC LIMIT 1`,
       contactId,
     );
     return rows[0]?.channel ?? null;

@@ -116,35 +116,36 @@ export class CampaignsService {
     if (!['DRAFT', 'SCHEDULED'].includes(campaign['status'] as string)) {
       throw new BadRequestException('Only DRAFT or SCHEDULED campaigns can be edited');
     }
-    const sets: string[] = [];
-    const params: unknown[] = [id, tenantId];
-    let i = 3;
-    const map: Record<string, string> = {
-      name: 'name', description: 'description', channel: 'channel',
-      segmentId: 'segment_id', templateId: 'template_id',
-      experimentId: 'experiment_id', scheduledAt: 'scheduled_at',
-      budgetCents: 'budget_cents', ratePerMinute: 'rate_per_minute',
-      timezone: 'timezone',
-    };
-    for (const [key, col] of Object.entries(map)) {
-      if (key in patch) {
-        sets.push(`${col} = $${i++}`);
-        params.push((patch as Record<string, unknown>)[key]);
-      }
-    }
-    if ('audienceFilter' in patch) {
-      sets.push(`audience_filter = $${i++}`);
-      params.push(patch.audienceFilter ? JSON.stringify(patch.audienceFilter) : null);
-    }
-    if ('cascadeChannels' in patch) {
-      sets.push(`cascade_channels = $${i++}`);
-      params.push(patch.cascadeChannels);
-    }
-    if (!sets.length) return campaign;
-    sets.push('updated_at = now()');
+    if (Object.keys(patch).length === 0) return campaign;
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `UPDATE campaigns SET ${sets.join(', ')} WHERE id = $1 AND tenant_id = $2 RETURNING *`,
-      ...params,
+      `UPDATE campaigns SET
+         name = CASE WHEN $3::boolean THEN $4 ELSE name END,
+         description = CASE WHEN $5::boolean THEN $6 ELSE description END,
+         channel = CASE WHEN $7::boolean THEN $8 ELSE channel END,
+         segment_id = CASE WHEN $9::boolean THEN $10::uuid ELSE segment_id END,
+         template_id = CASE WHEN $11::boolean THEN $12::uuid ELSE template_id END,
+         experiment_id = CASE WHEN $13::boolean THEN $14::uuid ELSE experiment_id END,
+         scheduled_at = CASE WHEN $15::boolean THEN $16::timestamptz ELSE scheduled_at END,
+         budget_cents = CASE WHEN $17::boolean THEN $18::int ELSE budget_cents END,
+         rate_per_minute = CASE WHEN $19::boolean THEN $20::int ELSE rate_per_minute END,
+         timezone = CASE WHEN $21::boolean THEN $22 ELSE timezone END,
+         audience_filter = CASE WHEN $23::boolean THEN $24::jsonb ELSE audience_filter END,
+         cascade_channels = CASE WHEN $25::boolean THEN $26::text[] ELSE cascade_channels END,
+         updated_at = now()
+       WHERE id = $1::uuid AND tenant_id = $2::uuid RETURNING *`,
+      id, tenantId,
+      'name' in patch, patch.name ?? null,
+      'description' in patch, patch.description ?? null,
+      'channel' in patch, patch.channel ?? null,
+      'segmentId' in patch, patch.segmentId ?? null,
+      'templateId' in patch, patch.templateId ?? null,
+      'experimentId' in patch, patch.experimentId ?? null,
+      'scheduledAt' in patch, patch.scheduledAt ?? null,
+      'budgetCents' in patch, patch.budgetCents ?? null,
+      'ratePerMinute' in patch, patch.ratePerMinute ?? null,
+      'timezone' in patch, patch.timezone ?? null,
+      'audienceFilter' in patch, patch.audienceFilter ? JSON.stringify(patch.audienceFilter) : null,
+      'cascadeChannels' in patch, patch.cascadeChannels ?? null,
     );
     return rows[0];
   }
@@ -157,14 +158,17 @@ export class CampaignsService {
     if (!ALLOWED_TRANSITIONS[from].includes(to)) {
       throw new BadRequestException(`Cannot transition campaign from ${from} to ${to}`);
     }
-    const extra: string[] = [];
-    if (to === 'RUNNING' && !campaign['started_at']) extra.push('started_at = now()');
-    if (['COMPLETED', 'CANCELLED', 'FAILED'].includes(to)) extra.push('completed_at = now()');
-    const extraSql = extra.length ? ', ' + extra.join(', ') : '';
+    const setStarted = to === 'RUNNING' && !campaign['started_at'];
+    const setCompleted = ['COMPLETED', 'CANCELLED', 'FAILED'].includes(to);
+    
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `UPDATE campaigns SET status = $1, updated_at = now() ${extraSql}
-       WHERE id = $2 AND tenant_id = $3 RETURNING *`,
-      to, id, tenantId,
+      `UPDATE campaigns SET
+         status = $1,
+         updated_at = now(),
+         started_at = CASE WHEN $4::boolean THEN now() ELSE started_at END,
+         completed_at = CASE WHEN $5::boolean THEN now() ELSE completed_at END
+       WHERE id = $2::uuid AND tenant_id = $3::uuid RETURNING *`,
+      to, id, tenantId, setStarted, setCompleted,
     );
     return rows[0];
   }
@@ -180,14 +184,15 @@ export class CampaignsService {
     let queued = 0;
     for (let i = 0; i < messages.length; i += chunk) {
       const slice = messages.slice(i, i + chunk);
-      const values = slice.map((_, j) => `($1, $${j * 2 + 2}, $${j * 2 + 3})`).join(', ');
-      const params: unknown[] = [campaignId];
-      for (const m of slice) { params.push(m.contactId, m.channel); }
-      await this.prisma.$executeRawUnsafe(
-        `INSERT INTO campaign_messages (campaign_id, contact_id, channel)
-         VALUES ${values}
-         ON CONFLICT DO NOTHING`,
-        ...params,
+      await this.prisma.$transaction(
+        slice.map((m) =>
+          this.prisma.$executeRawUnsafe(
+            `INSERT INTO campaign_messages (campaign_id, contact_id, channel)
+             VALUES ($1::uuid, $2::uuid, $3)
+             ON CONFLICT DO NOTHING`,
+            campaignId, m.contactId, m.channel
+          )
+        )
       );
       queued += slice.length;
     }
@@ -287,14 +292,15 @@ export class CampaignsService {
   }
 
   async updateMessageStatus(campaignId: string, contactId: string, status: string, messageId?: string) {
-    const col = {
-      SENT: 'messages_sent', DELIVERED: 'messages_delivered',
-      FAILED: 'messages_failed',
-    }[status];
-    if (col) {
+    if (['SENT', 'DELIVERED', 'FAILED'].includes(status)) {
       await this.prisma.$executeRawUnsafe(
-        `UPDATE campaigns SET ${col} = ${col} + 1, updated_at = now() WHERE id = $1`,
-        campaignId,
+        `UPDATE campaigns SET
+           messages_sent = CASE WHEN $2 = 'SENT' THEN messages_sent + 1 ELSE messages_sent END,
+           messages_delivered = CASE WHEN $2 = 'DELIVERED' THEN messages_delivered + 1 ELSE messages_delivered END,
+           messages_failed = CASE WHEN $2 = 'FAILED' THEN messages_failed + 1 ELSE messages_failed END,
+           updated_at = now()
+         WHERE id = $1::uuid`,
+         campaignId, status
       );
     }
     await this.prisma.$executeRawUnsafe(
@@ -306,22 +312,31 @@ export class CampaignsService {
   }
 
   listCampaignMessages(campaignId: string, tenantId: string, status?: string, limit = 100) {
-    const statusFilter = status ? `AND cm.status = '${status.replace(/'/g, "''")}'` : '';
     return this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT cm.* FROM campaign_messages cm
        JOIN campaigns c ON c.id = cm.campaign_id
-       WHERE cm.campaign_id = $1 AND c.tenant_id = $2 ${statusFilter}
+       WHERE cm.campaign_id = $1::uuid AND c.tenant_id = $2::uuid
+         AND ($4::text IS NULL OR cm.status = $4)
        ORDER BY cm.queued_at DESC LIMIT $3`,
-      campaignId, tenantId, limit,
+      campaignId, tenantId, limit, status ?? null,
     );
   }
 
   // ---------- Stats counter updates (called by analytics worker) -----------
 
   async incrementStats(campaignId: string, field: 'opens' | 'clicks' | 'unsubscribes' | 'conversions', delta = 1) {
+    if (!['opens', 'clicks', 'unsubscribes', 'conversions'].includes(field)) {
+      return; // Invalid field, ignore the update to prevent syntax errors and SQL injection
+    }
     await this.prisma.$executeRawUnsafe(
-      `UPDATE campaigns SET ${field} = ${field} + $1, updated_at = now() WHERE id = $2`,
-      delta, campaignId,
+      `UPDATE campaigns SET
+         opens = CASE WHEN $2 = 'opens' THEN opens + $3::int ELSE opens END,
+         clicks = CASE WHEN $2 = 'clicks' THEN clicks + $3::int ELSE clicks END,
+         unsubscribes = CASE WHEN $2 = 'unsubscribes' THEN unsubscribes + $3::int ELSE unsubscribes END,
+         conversions = CASE WHEN $2 = 'conversions' THEN conversions + $3::int ELSE conversions END,
+         updated_at = now()
+       WHERE id = $1::uuid`,
+      campaignId, field, delta,
     );
   }
 }

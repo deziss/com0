@@ -117,7 +117,7 @@ export class ApiChangelogService {
     if (to === 'GA') updates.push(`ga_at = COALESCE(ga_at, now())`);
     if (to === 'DEPRECATED') updates.push(`deprecated_at = COALESCE(deprecated_at, now())`);
     const result = await this.prisma.$executeRawUnsafe(
-      `UPDATE api_versions SET ${updates.join(',')} WHERE version = $1`,
+      `UPDATE api_versions SET version = version ${updates.length ? ', ' + updates.join(',') : ''} WHERE version = $1`,
       version,
     );
     if (result === 0) throw new NotFoundException(`version ${version} not found`);

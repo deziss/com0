@@ -117,7 +117,7 @@ export class StreamsService {
         id: string; kind: string; message_id: string; source: string | null;
         details_json: unknown; occurred_at: Date;
         msg_id: string; channel: string; direction: string; status: string;
-        provider: string | null; provider_message_id: string | null;
+        provider_kind: string | null; provider_message_id: string | null;
         to_identifier: string | null; from_identifier: string | null;
         template_version_id: string | null;
       };
@@ -135,11 +135,12 @@ export class StreamsService {
       }
       const rows = await this.prisma.$queryRawUnsafe<MeRow[]>(
         `SELECT me.id, me.kind, me.message_id, me.source, me.details_json, me.occurred_at,
-                m.id AS msg_id, m.channel, m.direction, m.status, m.provider,
+                m.id AS msg_id, m.channel, m.direction, m.status, m.provider_kind,
                 m.provider_message_id, m.to_identifier, m.from_identifier, m.template_version_id
          FROM message_events me
          JOIN messages m ON m.id = me.message_id
-         WHERE ${where.join(' AND ')}
+         WHERE m.tenant_id = $1::uuid AND m.project_id = $2::uuid
+         ${where.length > 2 ? ' AND ' + where.slice(2).join(' AND ') : ''}
          ORDER BY me.occurred_at DESC, me.id DESC
          LIMIT $3`,
         ...params,
@@ -158,7 +159,7 @@ export class StreamsService {
             channel: e.channel,
             direction: e.direction,
             status: e.status,
-            providerKind: e.provider,
+            providerKind: e.provider_kind,
             providerMessageId: e.provider_message_id,
             toIdentifier: e.to_identifier,
             fromIdentifier: e.from_identifier,
@@ -190,7 +191,8 @@ export class StreamsService {
         `SELECT id, action, resource_type, resource_id, actor_id, actor_kind,
                 metadata_json, row_hash, occurred_at
          FROM audit_events
-         WHERE ${where.join(' AND ')}
+         WHERE tenant_id = $1::uuid
+         ${where.length > 1 ? ' AND ' + where.slice(1).join(' AND ') : ''}
          ORDER BY occurred_at DESC, id DESC
          LIMIT $2`,
         ...params,

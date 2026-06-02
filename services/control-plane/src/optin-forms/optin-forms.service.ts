@@ -48,13 +48,13 @@ export class OptinFormsService {
     if (status) {
       return this.prisma.$queryRawUnsafe<Row[]>(
         `SELECT * FROM optin_forms
-         WHERE tenant_id = $1 AND project_id = $2 AND status = $3
+         WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND status = $3
          ORDER BY created_at DESC`,
         tenantId, projectId, status,
       );
     }
     return this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT * FROM optin_forms WHERE tenant_id = $1 AND project_id = $2
+      `SELECT * FROM optin_forms WHERE tenant_id = $1::uuid AND project_id = $2::uuid
        ORDER BY created_at DESC`,
       tenantId, projectId,
     );
@@ -62,7 +62,7 @@ export class OptinFormsService {
 
   async getForm(id: string, tenantId: string) {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT * FROM optin_forms WHERE id = $1 AND tenant_id = $2`,
+      `SELECT * FROM optin_forms WHERE id = $1::uuid AND tenant_id = $2::uuid`,
       id, tenantId,
     );
     if (!rows.length) throw new NotFoundException('Form not found');
@@ -72,7 +72,7 @@ export class OptinFormsService {
   async getFormBySlug(tenantId: string, slug: string) {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT * FROM optin_forms
-       WHERE tenant_id = $1 AND slug = $2 AND status = 'ACTIVE'`,
+        WHERE tenant_id = $1::uuid AND slug = $2 AND status = 'ACTIVE'`,
       tenantId, slug,
     );
     if (!rows.length) throw new NotFoundException('Form not found');
@@ -82,7 +82,7 @@ export class OptinFormsService {
   async createForm(input: CreateFormInput) {
     const slug = input.slug ?? crypto.randomBytes(5).toString('hex');
     const existing = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT id FROM optin_forms WHERE tenant_id = $1 AND slug = $2`,
+      `SELECT id FROM optin_forms WHERE tenant_id = $1::uuid AND slug = $2`,
       input.tenantId, slug,
     );
     if (existing.length) throw new ConflictException(`Slug '${slug}' already in use`);
@@ -92,7 +92,7 @@ export class OptinFormsService {
          (tenant_id, project_id, slug, name, channels, fields_json,
           branding_json, legal_text, double_optin, confirmation_template_id,
           success_redirect_url, custom_domain)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10::uuid,$11,$12)
        RETURNING *`,
       input.tenantId,
       input.projectId,
@@ -113,7 +113,7 @@ export class OptinFormsService {
   async setStatus(id: string, tenantId: string, status: FormStatus) {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `UPDATE optin_forms SET status = $1, updated_at = now()
-       WHERE id = $2 AND tenant_id = $3 RETURNING *`,
+       WHERE id = $2::uuid AND tenant_id = $3::uuid RETURNING *`,
       status, id, tenantId,
     );
     if (!rows.length) throw new NotFoundException('Form not found');
@@ -146,7 +146,7 @@ export class OptinFormsService {
          (form_id, tenant_id, contact_id, field_values_enc, consented_channels,
           status, confirmation_token, token_expires_at,
           ip_address_enc, referrer_url, user_agent_hash)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11)
        RETURNING *`,
       input.formId,
       input.tenantId,
@@ -163,7 +163,7 @@ export class OptinFormsService {
 
     await this.prisma.$executeRawUnsafe(
       `UPDATE optin_forms SET submission_count = submission_count + 1, updated_at = now()
-       WHERE id = $1`,
+        WHERE id = $1::uuid`,
       input.formId,
     );
 
@@ -185,7 +185,7 @@ export class OptinFormsService {
     const sub = rows[0];
     if (sub['token_expires_at'] && new Date(sub['token_expires_at'] as string) < new Date()) {
       await this.prisma.$executeRawUnsafe(
-        `UPDATE optin_form_submissions SET status = 'EXPIRED' WHERE id = $1`, sub['id'],
+        `UPDATE optin_form_submissions SET status = 'EXPIRED' WHERE id = $1::uuid`, sub['id'],
       );
       throw new BadRequestException('Confirmation token has expired');
     }
@@ -194,13 +194,13 @@ export class OptinFormsService {
       `UPDATE optin_form_submissions
        SET status = 'CONFIRMED', confirmed_at = now(),
            confirmation_token = NULL
-       WHERE id = $1 RETURNING *`,
+       WHERE id = $1::uuid RETURNING *`,
       sub['id'],
     );
 
     await this.prisma.$executeRawUnsafe(
       `UPDATE optin_forms SET confirmation_count = confirmation_count + 1, updated_at = now()
-       WHERE id = $1`,
+       WHERE id = $1::uuid`,
       sub['form_id'],
     );
 
@@ -218,7 +218,7 @@ export class OptinFormsService {
       return this.prisma.$queryRawUnsafe<Row[]>(
         `SELECT s.* FROM optin_form_submissions s
          JOIN optin_forms f ON f.id = s.form_id
-         WHERE s.form_id = $1 AND f.tenant_id = $2 AND s.status = $3
+         WHERE s.form_id = $1::uuid AND f.tenant_id = $2::uuid AND s.status = $3
          ORDER BY s.submitted_at DESC LIMIT $4`,
         formId, tenantId, status, limit,
       );
@@ -226,7 +226,7 @@ export class OptinFormsService {
     return this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT s.* FROM optin_form_submissions s
        JOIN optin_forms f ON f.id = s.form_id
-       WHERE s.form_id = $1 AND f.tenant_id = $2
+       WHERE s.form_id = $1::uuid AND f.tenant_id = $2::uuid
        ORDER BY s.submitted_at DESC LIMIT $3`,
       formId, tenantId, limit,
     );

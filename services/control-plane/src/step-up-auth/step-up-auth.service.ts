@@ -235,13 +235,15 @@ export class StepUpAuthService {
   // ---------- Internals --------------------------------------------------
 
   private async bumpFailed(id: string): Promise<void> {
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE step_up_challenges
+    const query = `UPDATE step_up_challenges
        SET failed_attempts = failed_attempts + 1,
-           state = CASE WHEN failed_attempts + 1 >= ${MAX_FAILED_ATTEMPTS} THEN 'FAILED'
+           state = CASE WHEN failed_attempts + 1 >= $2 THEN 'FAILED'
                         ELSE state END
-       WHERE id = $1::uuid`,
+       WHERE id = $1::uuid`;
+    await this.prisma.$executeRawUnsafe(
+      query,
       id,
+      MAX_FAILED_ATTEMPTS,
     );
   }
 

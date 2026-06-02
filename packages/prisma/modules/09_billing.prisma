@@ -38,7 +38,7 @@ model Plan {
   overagePricingJson Json?           @map("overage_pricing_json")
   active             Boolean         @default(true)
   createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt          DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   subscriptions      Subscription[]
 
   @@index([active])
@@ -72,7 +72,7 @@ model Subscription {
   currency               String             @default("USD")
   addonsJson             Json?              @map("addons_json")
   createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt              DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   invoices               Invoice[]
   plan                   Plan               @relation(fields: [planId], references: [id])
   tenant                 Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -142,6 +142,21 @@ model UsageRecord {
   @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx6")
   @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx6")
   @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx1")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx7")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx7")
+  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx2")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx8")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx8")
+  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx3")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx9")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx9")
+  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx4")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx10")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx10")
+  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx5")
+  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_occurred_idx")
+  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_project_metric_idx")
+  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_sub_idx")
   @@map("usage_records")
 }
 
@@ -174,7 +189,7 @@ model Invoice {
   taxesJson         Json?         @map("taxes_json")
   pdfUrl            String?       @map("pdf_url")
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   subscription      Subscription? @relation(fields: [subscriptionId], references: [id])
 
   @@index([tenantId, status])
@@ -206,6 +221,11 @@ model usage_aggregates {
   @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx5")
   @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx6")
   @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx7")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx8")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx9")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx10")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_id_subscription_id_period_start_idx11")
+  @@index([tenant_id, subscription_id, period_start], map: "usage_aggregates_tenant_sub_period_idx")
 }
 
 model usage_alerts {
@@ -233,19 +253,17 @@ model usage_alerts {
 }
 
 model billing_credits {
-  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id         String?   @db.VarChar(255)
-  project_id        String?   @db.VarChar(255)
-  amount_micros_usd BigInt?
-  created_at        DateTime? @db.Timestamptz(6)
-  updated_at        DateTime? @db.Timestamptz(6)
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?   @db.VarChar(255)
+  project_id String?   @db.VarChar(255)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
 }
 
 model billing_refunds {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id  String?   @db.VarChar(255)
   project_id String?   @db.VarChar(255)
-  invoice_id String?   @db.Uuid
   created_at DateTime? @db.Timestamptz(6)
   updated_at DateTime? @db.Timestamptz(6)
 }

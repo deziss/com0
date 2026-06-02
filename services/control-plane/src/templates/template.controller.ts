@@ -90,7 +90,7 @@ export class TemplateController {
       );
       const [version] = await tx.$queryRawUnsafe<{ id: string }[]>(
         `INSERT INTO template_versions
-           (template_id, version, variants_json, variables_json)
+           (template_id, version, variants_json, variable_schema)
          VALUES ($1::uuid, 1, $2::jsonb, $3::jsonb)
          RETURNING id`,
         tpl!.id,
@@ -174,7 +174,7 @@ export class TemplateController {
     return this.prisma.$transaction(async (tx) => {
       const [version] = await tx.$queryRawUnsafe<Record<string, unknown>[]>(
         `INSERT INTO template_versions
-           (template_id, version, variants_json, variables_json)
+           (template_id, version, variants_json, variable_schema)
          VALUES ($1::uuid, $2, $3::jsonb, $4::jsonb)
          RETURNING *`,
         tpl.id, next,
@@ -233,9 +233,9 @@ export class TemplateController {
     // snapshot fails, the activation still proceeds (the audit log
     // captures the change) but we log the loss of rollback insurance.
     if (tpl.active_version_id) {
-      type Variant = { variants_json: unknown; variables_json: unknown; version: number };
+      type Variant = { variants_json: unknown; variable_schema: unknown; version: number };
       const [current] = await this.prisma.$queryRawUnsafe<Variant[]>(
-        `SELECT variants_json, variables_json, version
+        `SELECT variants_json, variable_schema, version
          FROM template_versions WHERE id = $1::uuid LIMIT 1`,
         tpl.active_version_id,
       );
@@ -256,7 +256,7 @@ export class TemplateController {
               category: tpl.category,
               tags: tpl.tags,
               variants_json: current.variants_json,
-              variables_json: current.variables_json,
+              variable_schema: current.variable_schema,
             },
             reason: 'PRE_EDIT',
             actorId: user?.id,

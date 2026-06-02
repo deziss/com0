@@ -254,7 +254,7 @@ export class AbResultsService {
         }[]
       >(
         `SELECT v.id AS variant_id,
-                v.label,
+                v.name AS label,
                 COUNT(a.id)::int AS assignments,
                 COUNT(*) FILTER (WHERE (a.outcomes ->> $4) IN ('true','1'))::int AS successes,
                 COALESCE(v.is_control, FALSE) AS is_control
@@ -263,7 +263,7 @@ export class AbResultsService {
               AND a.assigned_at >= $2::timestamptz
               AND a.assigned_at <= $3::timestamptz
          WHERE v.experiment_id = $1::uuid
-         GROUP BY v.id, v.label, v.is_control
+         GROUP BY v.id, v.name, v.is_control
          ORDER BY v.is_control DESC, v.id`,
         input.experiment_id,
         input.window_start,

@@ -207,19 +207,20 @@ export class ConversationSlaService {
     to?: string;
     limit?: number;
   } = {}) {
-    const wheres = [`b.tenant_id = $1`];
-    const params: unknown[] = [tenantId];
-    let i = 2;
-    if (opts.slaType) { wheres.push(`b.sla_type = $${i++}`); params.push(opts.slaType); }
-    if (opts.from) { wheres.push(`b.breached_at >= $${i++}`); params.push(opts.from); }
-    if (opts.to) { wheres.push(`b.breached_at < $${i++}`); params.push(opts.to); }
     return this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT b.*, p.name AS policy_name, p.priority
        FROM conversation_sla_breaches b
        JOIN conversation_sla_policies p ON p.id = b.policy_id
-       WHERE ${wheres.join(' AND ')}
-       ORDER BY b.breached_at DESC LIMIT $${i}`,
-      ...params, opts.limit ?? 100,
+       WHERE b.tenant_id = $1::uuid
+         AND ($2::text IS NULL OR b.sla_type = $2)
+         AND ($3::text IS NULL OR b.breached_at >= $3::timestamptz)
+         AND ($4::text IS NULL OR b.breached_at < $4::timestamptz)
+       ORDER BY b.breached_at DESC LIMIT $5::int`,
+       tenantId,
+       opts.slaType ?? null,
+       opts.from ?? null,
+       opts.to ?? null,
+       opts.limit ?? 100
     );
   }
 

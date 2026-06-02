@@ -130,17 +130,23 @@ export class GeoFenceService {
     fenceId: string;
     enabled: boolean;
   }): Promise<void> {
-    const params: unknown[] = [input.fenceId, input.enabled];
-    let tenantFilter = `tenant_id IS NULL`;
+    let result: number;
     if (input.tenantId) {
-      params.push(input.tenantId);
-      tenantFilter = `tenant_id = $${params.length}::uuid`;
+      result = await this.prisma.$executeRawUnsafe(
+        `UPDATE geo_fences SET enabled = $2, updated_at = now()
+         WHERE id = $1::uuid AND tenant_id = $3::uuid`,
+        input.fenceId,
+        input.enabled,
+        input.tenantId,
+      );
+    } else {
+      result = await this.prisma.$executeRawUnsafe(
+        `UPDATE geo_fences SET enabled = $2, updated_at = now()
+         WHERE id = $1::uuid AND tenant_id IS NULL`,
+        input.fenceId,
+        input.enabled,
+      );
     }
-    const result = await this.prisma.$executeRawUnsafe(
-      `UPDATE geo_fences SET enabled = $2, updated_at = now()
-       WHERE id = $1::uuid AND ${tenantFilter}`,
-      ...params,
-    );
     if (result === 0) throw new NotFoundException('fence not found');
     this.invalidateCache(input.tenantId);
   }

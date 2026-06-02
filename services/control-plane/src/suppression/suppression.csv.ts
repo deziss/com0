@@ -87,8 +87,8 @@ export class SuppressionCsvController {
 
       const existingRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
         `SELECT id FROM suppression_entries
-         WHERE project_id = $1::uuid AND channel = $2 AND lower(identifier) = lower($3)
-           AND removed_at IS NULL LIMIT 1`,
+         WHERE project_id = $1::uuid AND channel = $2 AND identifier = $3
+         LIMIT 1`,
         projectId, channelRaw, identifier,
       );
 
@@ -99,9 +99,8 @@ export class SuppressionCsvController {
         `INSERT INTO suppression_entries
            (tenant_id, project_id, channel, identifier, reason, metadata_json)
          VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb)
-         ON CONFLICT (tenant_id, project_id, channel, lower(identifier))
-           WHERE removed_at IS NULL
-         DO UPDATE SET reason = EXCLUDED.reason, metadata_json = EXCLUDED.metadata_json, updated_at = now()`,
+         ON CONFLICT (project_id, channel, identifier)
+         DO UPDATE SET reason = EXCLUDED.reason, metadata_json = EXCLUDED.metadata_json, created_at = now()`,
         tenantId, projectId, channelRaw, identifier, reasonRaw, metaJson,
       );
 
@@ -146,17 +145,18 @@ export class SuppressionCsvController {
     let cursor: string | null = null;
     while (true) {
       const params: unknown[] = [tenantId, projectId];
-      const where: string[] = ['tenant_id = $1::uuid', 'project_id = $2::uuid', 'removed_at IS NULL'];
+      const where: string[] = ['tenant_id = $1::uuid', 'project_id = $2::uuid'];
       if (channelFilter) { params.push(channelFilter); where.push(`channel = $${params.length}`); }
       if (cursor)        { params.push(cursor);        where.push(`id > $${params.length}::uuid`); }
       params.push(PAGE);
       type Row = { id: string; channel: string; identifier: string; reason: string; metadata_json: unknown };
-      const batch = await this.prisma.$queryRawUnsafe<Row[]>(
-        `SELECT id, channel, identifier, reason, metadata_json
+      const query = `SELECT id, channel, identifier, reason, metadata_json
          FROM suppression_entries
          WHERE ${where.join(' AND ')}
          ORDER BY id ASC
-         LIMIT $${params.length}`,
+         LIMIT $${params.length}`;
+      const batch = await this.prisma.$queryRawUnsafe<Row[]>(
+        query,
         ...params,
       );
       if (batch.length === 0) break;

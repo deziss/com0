@@ -53,21 +53,17 @@ export class WorkflowRunsService {
     opts: { workflowId?: string; status?: string; limit?: number } = {},
   ): Promise<WorkflowRun[]> {
     const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
-    let query = `SELECT * FROM workflow_runs WHERE tenant_id = $1::uuid AND project_id = $2::uuid`;
-    const params: any[] = [tenantId, projectId, limit];
-    
-    if (opts.workflowId) {
-      params.push(opts.workflowId);
-      query += ` AND workflow_id = $${params.length}::uuid`;
-    }
-    if (opts.status) {
-      params.push(opts.status);
-      query += ` AND status = $${params.length}`;
-    }
-    query += ` ORDER BY started_at DESC LIMIT $3`;
-
     type Row = RawRun;
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(query, ...params);
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT * FROM workflow_runs 
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+         AND ($4::uuid IS NULL OR workflow_id = $4::uuid)
+         AND ($5::text IS NULL OR status = $5)
+       ORDER BY started_at DESC LIMIT $3`,
+      tenantId, projectId, limit,
+      opts.workflowId ?? null,
+      opts.status ?? null,
+    );
     return rows.map(toRun);
   }
 
@@ -175,13 +171,14 @@ export class WorkflowRunsService {
     await this.prisma.$transaction([
       this.prisma.$executeRawUnsafe(
         `INSERT INTO workflow_runs
-          (id, tenant_id, project_id, workflow_id, trigger_kind, trigger_json,
+          (id, tenant_id, project_id, workflow_id, workflow_version_id, temporal_workflow_id, trigger_kind, trigger_json,
            status, parent_run_id)
-         SELECT $1::uuid, tenant_id, project_id, workflow_id,
+         SELECT $1::uuid, tenant_id, project_id, workflow_id, workflow_version_id, $3,
                 'replay', trigger_json, 'RUNNING', id
          FROM workflow_runs WHERE id = $2::uuid`,
         newId,
         input.runId,
+        crypto.randomUUID(),
       ),
       this.prisma.$executeRawUnsafe(
         `UPDATE workflow_runs SET status = 'REPLAYED' WHERE id = $1::uuid AND status = 'FAILED'`,
@@ -240,7 +237,7 @@ interface RawRun {
   id: string;
   workflow_id: string;
   trigger_kind: string;
-  trigger_payload: Record<string, unknown> | null;
+  trigger_json: Record<string, unknown> | null;
   status: WorkflowRun['status'];
   parent_run_id: string | null;
   started_at: Date;
@@ -254,7 +251,7 @@ function toRun(r: RawRun): WorkflowRun {
     id: r.id,
     workflowId: r.workflow_id,
     triggerKind: r.trigger_kind,
-    triggerPayload: r.trigger_payload,
+    triggerPayload: r.trigger_json,
     status: r.status,
     parentRunId: r.parent_run_id,
     startedAt: r.started_at.toISOString(),

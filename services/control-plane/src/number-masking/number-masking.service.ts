@@ -78,21 +78,13 @@ export class NumberMaskingService {
   // ---------- Pool management --------------------------------------------
 
   async listPool(filter: { countryCode?: string; status?: NumberStatus } = {}): Promise<ProxyNumber[]> {
-    const clauses: string[] = [];
-    const params: unknown[] = [];
-    if (filter.countryCode) {
-      params.push(filter.countryCode);
-      clauses.push(`country_code = $${params.length}`);
-    }
-    if (filter.status) {
-      params.push(filter.status);
-      clauses.push(`status = $${params.length}`);
-    }
-    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = await this.prisma.$queryRawUnsafe<RawNumber[]>(
-      `SELECT * FROM proxy_pool_numbers ${where}
-        ORDER BY country_code, phone_number LIMIT 1000`,
-      ...params,
+      `SELECT * FROM proxy_pool_numbers
+       WHERE ($1::text IS NULL OR country_code = $1)
+         AND ($2::text IS NULL OR status = $2)
+       ORDER BY country_code, phone_number LIMIT 1000`,
+      filter.countryCode ?? null,
+      filter.status ?? null,
     );
     return rows.map(toNumber);
   }
@@ -133,7 +125,7 @@ export class NumberMaskingService {
       `UPDATE proxy_pool_numbers
          SET status = 'AVAILABLE', updated_at = now()
        WHERE status = 'COOLDOWN'
-         AND last_released_at < now() - INTERVAL '${COOLDOWN_HOURS} hours'`,
+         AND last_released_at < now() - INTERVAL '24 hours'`,
     );
     return { released: result };
   }
@@ -200,16 +192,14 @@ export class NumberMaskingService {
   async listSessions(tenantId: string, projectId: string, filter: {
     status?: SessionStatus;
   } = {}): Promise<ProxySession[]> {
-    const params: unknown[] = [tenantId, projectId];
-    const clauses = [`tenant_id = $1::uuid`, `project_id = $2::uuid`];
-    if (filter.status) {
-      params.push(filter.status);
-      clauses.push(`status = $${params.length}`);
-    }
     const rows = await this.prisma.$queryRawUnsafe<RawSession[]>(
-      `SELECT * FROM proxy_sessions_v2 WHERE ${clauses.join(' AND ')}
-        ORDER BY created_at DESC LIMIT 500`,
-      ...params,
+      `SELECT * FROM proxy_sessions_v2
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+         AND ($3::text IS NULL OR status = $3)
+       ORDER BY created_at DESC LIMIT 500`,
+      tenantId,
+      projectId,
+      filter.status ?? null,
     );
     return rows.map(toSession);
   }
@@ -328,30 +318,26 @@ export class NumberMaskingService {
   }): Promise<ProxyNumber> {
     // Prefer the least-recently-released AVAILABLE number with the right
     // capabilities, that hasn't been used between this pair in cooldown.
-    const params: unknown[] = [input.partyANumber, input.partyBNumber];
-    let countryClause = '';
-    if (input.countryCode) {
-      params.push(input.countryCode.toUpperCase());
-      countryClause = `AND p.country_code = $${params.length}`;
-    }
-    params.push(input.capabilities);
-    const capsParam = `$${params.length}`;
-    const rows = await this.prisma.$queryRawUnsafe<RawNumber[]>(
-      `SELECT p.* FROM proxy_pool_numbers p
+    const query = `SELECT p.* FROM proxy_pool_numbers p
         WHERE p.status = 'AVAILABLE'
-          AND p.capabilities @> ${capsParam}::text[]
-          ${countryClause}
+          AND p.capabilities @> $4::text[]
+          AND ($3::text IS NULL OR p.country_code = $3)
           AND NOT EXISTS (
             SELECT 1 FROM proxy_sessions_v2 s
              WHERE s.proxy_number_id = p.id
                AND ((s.party_a_number = $1 AND s.party_b_number = $2)
                  OR (s.party_a_number = $2 AND s.party_b_number = $1))
-               AND s.created_at > now() - INTERVAL '${PAIR_COOLDOWN_DAYS} days'
+               AND s.created_at > now() - INTERVAL '7 days'
           )
         ORDER BY p.last_released_at NULLS FIRST, p.phone_number
         LIMIT 1
-        FOR UPDATE SKIP LOCKED`,
-      ...params,
+        FOR UPDATE SKIP LOCKED`;
+    const rows = await this.prisma.$queryRawUnsafe<RawNumber[]>(
+      query,
+      input.partyANumber,
+      input.partyBNumber,
+      input.countryCode ? input.countryCode.toUpperCase() : null,
+      input.capabilities,
     );
     if (!rows.length) {
       throw new BadRequestException('no available proxy number matching the request');

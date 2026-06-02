@@ -138,9 +138,7 @@ export class TeamService {
 
   recordActivity(tenantId: string, userId: string) {
     return this.prisma.$executeRawUnsafe(
-      `UPDATE tenant_members SET last_active_at = now()
-       WHERE tenant_id = $1 AND user_id = $2`,
-      tenantId,
+      `UPDATE users SET last_login_at = now() WHERE id = $1::uuid`,
       userId,
     );
   }

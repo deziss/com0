@@ -213,8 +213,8 @@ export class ConversationNotesService {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT u.id
        FROM users u
-       JOIN tenant_members tm ON tm."userId" = u.id
-       WHERE tm."tenantId" = $1::uuid
+       JOIN tenant_members tm ON tm.user_id = u.id
+       WHERE tm.tenant_id = $1::uuid
          AND (LOWER(u.handle) = ANY($2::text[]) OR LOWER(u.email) = ANY($2::text[]))`,
       tenantId,
       handles,

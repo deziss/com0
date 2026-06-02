@@ -108,28 +108,49 @@ export class InboundRoutingService {
     return rows[0];
   }
 
-  async updateRule(id: string, tenantId: string, patch: Partial<CreateRuleInput>) {
-    const sets: string[] = [];
-    const params: unknown[] = [id, tenantId];
-    let i = 3;
-    const map: Record<string, string> = {
-      name: 'name', description: 'description', priority: 'priority',
-      matchMode: 'match_mode', keyword: 'keyword', bodyRegex: 'body_regex',
-      senderCountries: 'sender_countries', senderPrefix: 'sender_prefix',
-      timeWindow: 'time_window', daysOfWeek: 'days_of_week', action: 'action',
-      webhookId: 'webhook_id', ivrFlowId: 'ivr_flow_id',
-      autoReplyTemplateId: 'auto_reply_template_id', aiAgentId: 'ai_agent_id',
-      fallthroughOnError: 'fallthrough_on_error', enabled: 'enabled',
-    };
-    for (const [key, col] of Object.entries(map)) {
-      if (key in patch) { sets.push(`${col} = $${i++}`); params.push((patch as Record<string, unknown>)[key]); }
-    }
-    if (!sets.length) return this.getRule(id, tenantId);
-    sets.push('updated_at = now()');
+  async updateRule(id: string, tenantId: string, patch: Partial<CreateRuleInput> & { enabled?: boolean }) {
+    if (Object.keys(patch).length === 0) return this.getRule(id, tenantId);
+
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `UPDATE inbound_routing_rules SET ${sets.join(', ')}
-       WHERE id = $1 AND tenant_id = $2 RETURNING *`,
-      ...params,
+      `UPDATE inbound_routing_rules SET
+         name = CASE WHEN $3::boolean THEN $4 ELSE name END,
+         description = CASE WHEN $5::boolean THEN $6 ELSE description END,
+         priority = CASE WHEN $7::boolean THEN $8::int ELSE priority END,
+         match_mode = CASE WHEN $9::boolean THEN $10 ELSE match_mode END,
+         keyword = CASE WHEN $11::boolean THEN $12 ELSE keyword END,
+         body_regex = CASE WHEN $13::boolean THEN $14 ELSE body_regex END,
+         sender_countries = CASE WHEN $15::boolean THEN $16::text[] ELSE sender_countries END,
+         sender_prefix = CASE WHEN $17::boolean THEN $18 ELSE sender_prefix END,
+         time_window = CASE WHEN $19::boolean THEN $20 ELSE time_window END,
+         days_of_week = CASE WHEN $21::boolean THEN $22::int ELSE days_of_week END,
+         action = CASE WHEN $23::boolean THEN $24 ELSE action END,
+         webhook_id = CASE WHEN $25::boolean THEN $26::uuid ELSE webhook_id END,
+         ivr_flow_id = CASE WHEN $27::boolean THEN $28::uuid ELSE ivr_flow_id END,
+         auto_reply_template_id = CASE WHEN $29::boolean THEN $30::uuid ELSE auto_reply_template_id END,
+         ai_agent_id = CASE WHEN $31::boolean THEN $32::uuid ELSE ai_agent_id END,
+         fallthrough_on_error = CASE WHEN $33::boolean THEN $34::boolean ELSE fallthrough_on_error END,
+         enabled = CASE WHEN $35::boolean THEN $36::boolean ELSE enabled END,
+         updated_at = now()
+       WHERE id = $1::uuid AND tenant_id = $2::uuid
+       RETURNING *`,
+      id, tenantId,
+      'name' in patch, patch.name ?? null,
+      'description' in patch, patch.description ?? null,
+      'priority' in patch, patch.priority ?? null,
+      'matchMode' in patch, patch.matchMode ?? null,
+      'keyword' in patch, patch.keyword ?? null,
+      'bodyRegex' in patch, patch.bodyRegex ?? null,
+      'senderCountries' in patch, patch.senderCountries ?? null,
+      'senderPrefix' in patch, patch.senderPrefix ?? null,
+      'timeWindow' in patch, patch.timeWindow ?? null,
+      'daysOfWeek' in patch, patch.daysOfWeek ?? null,
+      'action' in patch, patch.action ?? null,
+      'webhookId' in patch, patch.webhookId ?? null,
+      'ivrFlowId' in patch, patch.ivrFlowId ?? null,
+      'autoReplyTemplateId' in patch, patch.autoReplyTemplateId ?? null,
+      'aiAgentId' in patch, patch.aiAgentId ?? null,
+      'fallthroughOnError' in patch, patch.fallthroughOnError ?? null,
+      'enabled' in patch, patch.enabled ?? null,
     );
     if (!rows.length) throw new NotFoundException('Rule not found');
     return rows[0];

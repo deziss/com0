@@ -72,8 +72,8 @@ export class LineageService {
     // Workflows referencing the template via DSL `templateSlug` / `templateId`.
     const workflows = await this.prisma.$queryRawUnsafe<{ id: string; name: string; status: string }[]>(
       `SELECT id, name, status FROM workflows
-       WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid
-         AND ("dslJson"::text ILIKE $3 OR "dslJson"::text ILIKE $4)`,
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+         AND (dsl_json::text ILIKE $3 OR dsl_json::text ILIKE $4)`,
       tenantId,
       projectId,
       `%"templateId":"${templateId}"%`,
@@ -139,8 +139,8 @@ export class LineageService {
     const refs: LineageRef[] = [];
     const workflows = await this.prisma.$queryRawUnsafe<{ id: string; name: string; status: string }[]>(
       `SELECT id, name, status FROM workflows
-       WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid
-         AND "dslJson"::text ILIKE $3`,
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+         AND dsl_json::text ILIKE $3`,
       tenantId,
       projectId,
       `%"agentId":"${agentId}"%`,
@@ -159,10 +159,10 @@ export class LineageService {
     const rules = await this.prisma.$queryRawUnsafe<{ id: string; name: string; enabled: boolean }[]>(
       `SELECT id, name, enabled FROM inbound_routing_rules
        WHERE tenant_id = $1::uuid AND project_id = $2::uuid
-         AND (action_json::text ILIKE $3)`,
+         AND ai_agent_id = $3::uuid`,
       tenantId,
       projectId,
-      `%"agentId":"${agentId}"%`,
+      agentId,
     ).catch(() => []);
     for (const r of rules) {
       refs.push({
@@ -263,8 +263,8 @@ export class LineageService {
     const refs: LineageRef[] = [];
     const workflows = await this.prisma.$queryRawUnsafe<{ id: string; name: string; status: string }[]>(
       `SELECT id, name, status FROM workflows
-       WHERE "tenantId" = $1::uuid AND "projectId" = $2::uuid
-         AND "dslJson"::text ILIKE $3`,
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+         AND dsl_json::text ILIKE $3`,
       tenantId,
       projectId,
       `%"contactListId":"${listId}"%`,

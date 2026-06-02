@@ -65,7 +65,7 @@ export class TemplateTranslationService {
     }
 
     const [source] = await this.prisma.$queryRawUnsafe<VersionRow[]>(
-      `SELECT tv.id, tv.variants_json, tv.locales_json
+      `SELECT tv.id, tv.variants_json, tv.metadata_json AS locales_json
        FROM template_versions tv
        JOIN message_templates mt ON mt.id = tv.template_id
        WHERE tv.id = $1 AND mt.id = $2 AND mt.tenant_id = $3 AND mt.deleted_at IS NULL
@@ -102,12 +102,12 @@ export class TemplateTranslationService {
       drafts.push({ locale, ...translated, warnings });
     }
 
-    // Persist as draft versions on the same template — locales_json stores
+    // Persist as draft versions on the same template — metadata_json stores
     // the locale-specific overrides keyed by BCP-47 tag.
     for (const d of drafts) {
       await this.prisma.$executeRawUnsafe(
         `INSERT INTO template_versions
-           (template_id, version, status, variants_json, locales_json)
+           (template_id, version, status, variants_json, metadata_json)
          VALUES
            ($1,
             (SELECT COALESCE(MAX(version), 0) + 1 FROM template_versions WHERE template_id = $1),

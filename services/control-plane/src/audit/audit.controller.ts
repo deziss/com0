@@ -31,23 +31,21 @@ export class AuditController {
     @Query('cursor') cursor?: string,
   ) {
     const limit = Math.min(Math.max(Number(limitRaw ?? 100), 1), 500);
-    const params: unknown[] = [tenantId];
-    const where: string[] = ['tenant_id = $1::uuid'];
-    if (action)       { params.push(action);       where.push(`action = $${params.length}`); }
-    if (resourceType) { params.push(resourceType); where.push(`resource_type = $${params.length}`); }
-    if (resourceId)   { params.push(resourceId);   where.push(`resource_id = $${params.length}`); }
-    let cursorClause = '';
-    if (cursor) {
-      params.push(cursor);
-      cursorClause = ` AND occurred_at < (SELECT occurred_at FROM audit_events WHERE id = $${params.length}::uuid)`;
-    }
-    params.push(limit);
     return this.prisma.$queryRawUnsafe(
       `SELECT * FROM audit_events
-       WHERE ${where.join(' AND ')}${cursorClause}
+       WHERE tenant_id = $1::uuid
+         AND ($2::text IS NULL OR action = $2)
+         AND ($3::text IS NULL OR resource_type = $3)
+         AND ($4::text IS NULL OR resource_id = $4)
+         AND ($5::uuid IS NULL OR occurred_at < (SELECT occurred_at FROM audit_events WHERE id = $5))
        ORDER BY occurred_at DESC
-       LIMIT $${params.length}`,
-      ...params,
+       LIMIT $6::int`,
+      tenantId,
+      action ?? null,
+      resourceType ?? null,
+      resourceId ?? null,
+      cursor ?? null,
+      limit,
     );
   }
 

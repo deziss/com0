@@ -141,16 +141,13 @@ export class MessageRetryService {
   // ---------- DLQ entries --------------------------------------------------
 
   listDlq(tenantId: string, status?: DlqEntryStatus, channel?: string, limit = 50) {
-    const wheres = [`tenant_id = $1`];
-    const params: unknown[] = [tenantId];
-    let i = 2;
-    if (status) { wheres.push(`status = $${i++}`); params.push(status); }
-    if (channel) { wheres.push(`channel = $${i++}`); params.push(channel); }
     return this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT * FROM message_dlq_entries
-       WHERE ${wheres.join(' AND ')}
-       ORDER BY entered_dlq_at DESC LIMIT $${i}`,
-      ...params, limit,
+       WHERE tenant_id = $1
+         AND ($2::text IS NULL OR status = $2)
+         AND ($3::text IS NULL OR channel = $3)
+       ORDER BY entered_dlq_at DESC LIMIT $4::int`,
+      tenantId, status ?? null, channel ?? null, limit,
     );
   }
 
@@ -164,15 +161,12 @@ export class MessageRetryService {
   }
 
   async enterDlq(input: EnterDlqInput) {
-    const expiresAt = input.dlqTtlSeconds
-      ? `now() + interval '${input.dlqTtlSeconds} seconds'`
-      : null;
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `INSERT INTO message_dlq_entries
          (tenant_id, project_id, message_id, channel, provider,
           last_error_code, last_error_msg, canonical_code, attempts,
           payload_snapshot, expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,${expiresAt ? `now() + interval '${input.dlqTtlSeconds} seconds'` : 'NULL'})
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, CASE WHEN $11::int IS NOT NULL THEN now() + make_interval(secs => $11::int) ELSE NULL END)
        ON CONFLICT DO NOTHING
        RETURNING *`,
       input.tenantId,
@@ -185,6 +179,7 @@ export class MessageRetryService {
       input.canonicalCode ?? null,
       input.attempts,
       JSON.stringify(input.payloadSnapshot ?? {}),
+      input.dlqTtlSeconds ?? null,
     );
     return rows[0];
   }

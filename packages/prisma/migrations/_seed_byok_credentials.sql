@@ -7,7 +7,7 @@
 -- (Stripe-style) — after that, only the last4 + fingerprint are visible
 -- in the dashboard.
 
-CREATE TABLE tenant_llm_credentials (
+CREATE TABLE IF NOT EXISTS tenant_llm_credentials (
   id                UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id         UUID         NOT NULL,
   provider          VARCHAR(40)  NOT NULL,            -- anthropic, openai, google, mistral, azure
@@ -27,10 +27,10 @@ CREATE TABLE tenant_llm_credentials (
 -- One enabled credential per (tenant, provider). Customers who want to
 -- A/B between two keys must disable one first; this keeps the routing
 -- semantics unambiguous.
-CREATE UNIQUE INDEX ix_tenant_llm_creds_active
+CREATE UNIQUE INDEX IF NOT EXISTS ix_tenant_llm_creds_active
   ON tenant_llm_credentials (tenant_id, provider)
   WHERE enabled = TRUE AND deleted_at IS NULL;
 
-CREATE INDEX ix_tenant_llm_creds_tenant
+CREATE INDEX IF NOT EXISTS ix_tenant_llm_creds_tenant
   ON tenant_llm_credentials (tenant_id, provider)
   WHERE deleted_at IS NULL;

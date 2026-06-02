@@ -70,24 +70,21 @@ export class ScimService {
 
   async listUsers(tenantId: string, filter?: string, startIndex = 1, count = 100): Promise<unknown> {
     const where = parseFilter(filter, ['userName', 'externalId', 'emails.value']);
-    const params: unknown[] = [tenantId];
-    const conds: string[] = [
-      `EXISTS (SELECT 1 FROM tenant_members tm WHERE tm.user_id = u.id AND tm.tenant_id = $1::uuid)`,
-    ];
     const emailFilter = where.userName ?? where.email;
-    if (emailFilter) {
-      params.push(emailFilter);
-      conds.push(`u.email = $${params.length}`);
-    }
-    params.push(Math.min(Math.max(count, 1), 200));
-    params.push(Math.max(0, startIndex - 1));
+    const limit = Math.min(Math.max(count, 1), 200);
+    const offset = Math.max(0, startIndex - 1);
+
     const users = await this.prisma.$queryRawUnsafe<UserRow[]>(
       `SELECT u.id, u.email, u.full_name, u.created_at, u.updated_at
        FROM users u
-       WHERE ${conds.join(' AND ')}
+       WHERE EXISTS (SELECT 1 FROM tenant_members tm WHERE tm.user_id = u.id AND tm.tenant_id = $1::uuid)
+         AND ($2::text IS NULL OR u.email = $2)
        ORDER BY u.created_at ASC
-       LIMIT $${params.length - 1} OFFSET $${params.length}`,
-      ...params,
+       LIMIT $3 OFFSET $4`,
+       tenantId,
+       emailFilter ?? null,
+       limit,
+       offset,
     ).catch(() => [] as UserRow[]);
 
     const totalRows = await this.prisma.$queryRawUnsafe<{ n: bigint }[]>(

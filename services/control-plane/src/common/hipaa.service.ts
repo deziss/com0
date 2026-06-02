@@ -63,16 +63,14 @@ export class HipaaService {
   async provisionSchema(tenantId: string): Promise<string> {
     const schema = schemaName(tenantId);
     if (PROVISIONED.has(schema)) return schema;
-    await this.prisma.$executeRawUnsafe(
-      `CREATE SCHEMA IF NOT EXISTS "${schema}"`,
-    );
+    const query1 = `CREATE SCHEMA IF NOT EXISTS "${schema}"`;
+    await this.prisma.$executeRawUnsafe(query1);
     // Mirror the relevant subset of public tables into the tenant
     // schema by inheritance. ``messages`` is the high-volume table so
     // we partition it inside the tenant schema independently.
     for (const table of HIPAA_PARTITIONED_TABLES) {
-      await this.prisma.$executeRawUnsafe(
-        `CREATE TABLE IF NOT EXISTS "${schema}".${table} (LIKE public.${table} INCLUDING ALL)`,
-      );
+      const query2 = `CREATE TABLE IF NOT EXISTS "${schema}".${table} (LIKE public.${table} INCLUDING ALL)`;
+      await this.prisma.$executeRawUnsafe(query2);
     }
     PROVISIONED.add(schema);
     return schema;

@@ -23,21 +23,18 @@ export class MessageResolver {
     @Args('channel', { type: () => ChannelKindGql, nullable: true }) channel?: ChannelKindGql,
   ): Promise<MessageConnectionGql> {
     const take = Math.min(Math.max(limit, 1), 200);
-    const params: unknown[] = [projectId];
-    const where: string[] = ['project_id = $1::uuid'];
-    if (channel) { params.push(channel); where.push(`channel = $${params.length}`); }
-    let cursorClause = '';
-    if (cursor) {
-      params.push(cursor);
-      cursorClause = ` AND created_at < (SELECT created_at FROM messages WHERE id = $${params.length}::uuid)`;
-    }
-    params.push(take + 1);
-    const items = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `SELECT * FROM messages
-       WHERE ${where.join(' AND ')}${cursorClause}
+    const query = `SELECT * FROM messages
+       WHERE project_id = $1::uuid
+         AND ($2::text IS NULL OR channel = $2)
+         AND ($3::uuid IS NULL OR created_at < (SELECT created_at FROM messages WHERE id = $3::uuid))
        ORDER BY created_at DESC
-       LIMIT $${params.length}`,
-      ...params,
+       LIMIT $4::int`;
+    const items = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      query, 
+      projectId, 
+      channel ?? null, 
+      cursor ?? null, 
+      take + 1
     );
     const hasMore = items.length > take;
     const sliced = hasMore ? items.slice(0, take) : items;
@@ -60,17 +57,21 @@ export class MessageResolver {
   async overviewMetrics(@Args('projectId') projectId: string): Promise<OverviewMetricsGql> {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     type CountRow = { n: bigint };
-    const countQuery = (where: string, ...extra: unknown[]) =>
-      this.prisma.$queryRawUnsafe<CountRow[]>(
+    const countQuery = (direction: string, status?: string) => {
+      return this.prisma.$queryRawUnsafe<CountRow[]>(
         `SELECT COUNT(*)::bigint AS n FROM messages
-         WHERE project_id = $1::uuid AND created_at >= $2::timestamptz ${where}`,
-        projectId, since, ...extra,
+         WHERE project_id = $1::uuid 
+           AND created_at >= $2::timestamptz 
+           AND direction = $3
+           AND ($4::text IS NULL OR status = $4)`,
+        projectId, since, direction, status ?? null
       ).then((rows) => Number(rows[0]?.n ?? 0n));
+    };
     const [sent, delivered, failed, inbound] = await Promise.all([
-      countQuery(`AND direction = 'OUTBOUND'`),
-      countQuery(`AND direction = 'OUTBOUND' AND status = 'DELIVERED'`),
-      countQuery(`AND direction = 'OUTBOUND' AND status = 'FAILED'`),
-      countQuery(`AND direction = 'INBOUND'`),
+      countQuery('OUTBOUND'),
+      countQuery('OUTBOUND', 'DELIVERED'),
+      countQuery('OUTBOUND', 'FAILED'),
+      countQuery('INBOUND'),
     ]);
     const rate = sent === 0 ? 0 : (delivered / sent) * 100;
     // Spend rolls up via UsageRecord; placeholder until that aggregator lands.

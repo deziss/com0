@@ -63,7 +63,7 @@ export class AgentService {
     const [agent] = await this.prisma.$queryRawUnsafe<AgentRow[]>(
       `SELECT id, enabled, active_version_id
        FROM ai_agents
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND deleted_at IS NULL`,
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid AND deleted_at IS NULL`,
       input.agentId,
       input.tenantId,
       input.projectId,
@@ -77,7 +77,7 @@ export class AgentService {
       `INSERT INTO agent_runs
          (tenant_id, project_id, agent_id, agent_version_id,
           conversation_id, trigger_source, trigger_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6,$7::jsonb)
        RETURNING id, status, started_at`,
       input.tenantId,
       input.projectId,
@@ -129,7 +129,7 @@ export class AgentService {
         if (!res.ok) {
           const body = await res.text().catch(() => '');
           await this.prisma.$executeRawUnsafe(
-            `UPDATE agent_runs SET status = 'FAILED', error_message = $2 WHERE id = $1`,
+            `UPDATE agent_runs SET status = 'FAILED', error_message = $2 WHERE id = $1::uuid`,
             run.id,
             `ai-plane ${res.status}: ${body.slice(0, 280)}`,
           );
@@ -143,7 +143,7 @@ export class AgentService {
       if (err instanceof InternalServerErrorException) throw err;
       this.log.warn(`AI plane unreachable: ${(err as Error).message}`);
       await this.prisma.$executeRawUnsafe(
-        `UPDATE agent_runs SET status = 'FAILED', error_message = $2 WHERE id = $1`,
+        `UPDATE agent_runs SET status = 'FAILED', error_message = $2 WHERE id = $1::uuid`,
         run.id,
         (err as Error).message,
       );
@@ -172,9 +172,11 @@ export class AgentService {
       cost_usd: string | null;
     }>>(
       `SELECT id, tenant_id, project_id, agent_id, status, error_message,
-              started_at, completed_at, tokens_used, cost_usd
+              started_at, finished_at AS completed_at,
+              (tokens_input + tokens_output) AS tokens_used,
+              (cost_micros_usd::numeric / 1000000.0) AS cost_usd
        FROM agent_runs
-       WHERE id = $1 AND tenant_id = $2`,
+       WHERE id = $1::uuid AND tenant_id = $2::uuid`,
       runId,
       tenantId,
     );
@@ -191,7 +193,7 @@ export class AgentService {
     }>>(
       `SELECT id, index, kind, input_json, output_json, started_at, completed_at
        FROM agent_run_steps
-       WHERE run_id = $1
+       WHERE run_id = $1::uuid
        ORDER BY index ASC`,
       runId,
     );
@@ -204,7 +206,7 @@ export class AgentService {
       `SELECT p.features_json
        FROM subscriptions s
        JOIN plans p ON p.id = s.plan_id
-       WHERE s.tenant_id = $1 AND s.status IN ('TRIALING','ACTIVE')
+       WHERE s.tenant_id = $1::uuid AND s.status IN ('TRIALING','ACTIVE')
        ORDER BY s.created_at DESC
        LIMIT 1`,
       tenantId,
@@ -218,7 +220,7 @@ export class AgentService {
     const since = new Date(Date.now() - RUN_RATE_WINDOW_MS);
     const [{ count }] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
       `SELECT COUNT(*) AS count FROM agent_runs
-       WHERE tenant_id = $1 AND started_at >= $2`,
+       WHERE tenant_id = $1::uuid AND started_at >= $2`,
       tenantId,
       since,
     );

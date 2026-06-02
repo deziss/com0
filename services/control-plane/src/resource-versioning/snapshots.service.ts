@@ -69,11 +69,11 @@ const RESTORE_HANDLERS: Record<
         'channel',
         'locale',
         'subject',
-        'bodyText',
-        'bodyHtml',
-        'pushTitle',
-        'pushBody',
-        'metadataJson',
+        'body_text',
+        'body_html',
+        'push_title',
+        'push_body',
+        'metadata_json',
       ]),
   },
   AGENT: {
@@ -81,26 +81,42 @@ const RESTORE_HANDLERS: Record<
     pickWritable: (s) =>
       pick(s, [
         'name',
-        'systemPrompt',
-        'modelKey',
-        'toolsJson',
-        'guardrailsJson',
-        'metadataJson',
+        'system_prompt',
+        'model',
+        'tools_json',
+        'guardrails_json',
       ]),
   },
   WEBHOOK: {
     schemaVersion: 1,
     pickWritable: (s) =>
-      pick(s, ['name', 'url', 'topics', 'format', 'enabled', 'retryPolicyJson', 'headersJson']),
+      pick(s, ['name', 'url', 'topics', 'format', 'enabled', 'retry_policy_json', 'headers_json']),
   },
   ROUTING_RULE: {
     schemaVersion: 1,
-    pickWritable: (s) => pick(s, ['name', 'description', 'priority', 'enabled', 'matchJson', 'actionJson']),
+    pickWritable: (s) => pick(s, ['name', 'description', 'priority', 'enabled', 'match_json', 'action_json']),
   },
   SENDER: {
     schemaVersion: 1,
     pickWritable: (s) =>
-      pick(s, ['identifier', 'displayName', 'kind', 'channel', 'lifecycleJson', 'capabilities']),
+      pick(s, [
+        'address',
+        'display_name',
+        'kind',
+        'channel',
+        'capabilities',
+        'country_code',
+        'is_default',
+        'config_json',
+        'warmup_enabled',
+        'warmup_day',
+        'notes',
+        'verified_at',
+        'retired_at',
+        'provider',
+        'provider_id',
+        'lifecycle_json',
+      ]),
   },
   SAVED_REPLY: {
     schemaVersion: 1,
@@ -236,21 +252,15 @@ export class SnapshotsService {
     resourceType: ResourceType,
     resourceId: string,
   ): Promise<Record<string, unknown> | null> {
-    const tableForType: Record<ResourceType, string> = {
-      TEMPLATE: 'message_templates',
-      AGENT: 'ai_agents',
-      WEBHOOK: 'webhooks',
-      ROUTING_RULE: 'inbound_routing_rules',
-      SENDER: 'sender_identities',
-      SAVED_REPLY: 'saved_replies',
-    };
-    const table = tableForType[resourceType];
     type Row = Record<string, unknown>;
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT * FROM ${table} WHERE id = $1::uuid LIMIT 1`,
-      resourceId,
-    );
-    return rows[0] ?? null;
+    switch (resourceType) {
+      case 'TEMPLATE': return this.prisma.$queryRawUnsafe<Row[]>(`SELECT * FROM message_templates WHERE id = $1::uuid LIMIT 1`, resourceId).then(r => r[0] ?? null);
+      case 'AGENT': return this.prisma.$queryRawUnsafe<Row[]>(`SELECT * FROM ai_agents WHERE id = $1::uuid LIMIT 1`, resourceId).then(r => r[0] ?? null);
+      case 'WEBHOOK': return this.prisma.$queryRawUnsafe<Row[]>(`SELECT * FROM webhooks WHERE id = $1::uuid LIMIT 1`, resourceId).then(r => r[0] ?? null);
+      case 'ROUTING_RULE': return this.prisma.$queryRawUnsafe<Row[]>(`SELECT * FROM inbound_routing_rules WHERE id = $1::uuid LIMIT 1`, resourceId).then(r => r[0] ?? null);
+      case 'SENDER': return this.prisma.$queryRawUnsafe<Row[]>(`SELECT * FROM sender_identities WHERE id = $1::uuid LIMIT 1`, resourceId).then(r => r[0] ?? null);
+      case 'SAVED_REPLY': return this.prisma.$queryRawUnsafe<Row[]>(`SELECT * FROM saved_replies WHERE id = $1::uuid LIMIT 1`, resourceId).then(r => r[0] ?? null);
+    }
   }
 
   private async applyRestore(
@@ -258,28 +268,93 @@ export class SnapshotsService {
     resourceId: string,
     writable: Record<string, unknown>,
   ): Promise<void> {
-    const tableForType: Record<ResourceType, string> = {
-      TEMPLATE: 'message_templates',
-      AGENT: 'ai_agents',
-      WEBHOOK: 'webhooks',
-      ROUTING_RULE: 'inbound_routing_rules',
-      SENDER: 'sender_identities',
-      SAVED_REPLY: 'saved_replies',
-    };
-    const table = tableForType[resourceType];
     if (Object.keys(writable).length === 0) return;
-    const setClauses: string[] = [];
-    const params: unknown[] = [];
-    for (const [k, v] of Object.entries(writable)) {
-      params.push(v);
-      // Quote the column name so camelCase columns survive.
-      setClauses.push(`"${k}" = $${params.length}`);
+    switch (resourceType) {
+      case 'TEMPLATE':
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE message_templates SET
+            name = $1, slug = $2, channel = $3, locale = $4, subject = $5,
+            body_text = $6, body_html = $7, push_title = $8, push_body = $9,
+            metadata_json = $10::jsonb, updated_at = now()
+           WHERE id = $11::uuid`,
+          writable.name ?? null, writable.slug ?? null, writable.channel ?? null,
+          writable.locale ?? null, writable.subject ?? null, writable.body_text ?? null,
+          writable.body_html ?? null, writable.push_title ?? null, writable.push_body ?? null,
+          writable.metadata_json ? JSON.stringify(writable.metadata_json) : null,
+          resourceId
+        );
+        break;
+      case 'AGENT':
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE ai_agents SET
+            name = $1, system_prompt = $2, model = $3,
+            tools_json = $4::jsonb, guardrails_json = $5::jsonb,
+            updated_at = now()
+           WHERE id = $6::uuid`,
+          writable.name ?? null, writable.system_prompt ?? null, writable.model ?? null,
+          writable.tools_json ? JSON.stringify(writable.tools_json) : null,
+          writable.guardrails_json ? JSON.stringify(writable.guardrails_json) : null,
+          resourceId
+        );
+        break;
+      case 'WEBHOOK':
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE webhooks SET
+            name = $1, url = $2, topics = $3, format = $4, enabled = $5::boolean,
+            retry_policy_json = $6::jsonb, headers_json = $7::jsonb, updated_at = now()
+           WHERE id = $8::uuid`,
+          writable.name ?? null, writable.url ?? null, writable.topics ?? null,
+          writable.format ?? null, writable.enabled ?? false,
+          writable.retry_policy_json ? JSON.stringify(writable.retry_policy_json) : null,
+          writable.headers_json ? JSON.stringify(writable.headers_json) : null,
+          resourceId
+        );
+        break;
+      case 'ROUTING_RULE':
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE inbound_routing_rules SET
+            name = $1, description = $2, priority = $3::int, enabled = $4::boolean,
+            match_json = $5::jsonb, action_json = $6::jsonb, updated_at = now()
+           WHERE id = $7::uuid`,
+          writable.name ?? null, writable.description ?? null, writable.priority ?? 0,
+          writable.enabled ?? false,
+          writable.match_json ? JSON.stringify(writable.match_json) : null,
+          writable.action_json ? JSON.stringify(writable.action_json) : null,
+          resourceId
+        );
+        break;
+      case 'SENDER':
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE sender_identities SET 
+            address = $1, display_name = $2, kind = $3, channel = $4, capabilities = $5, 
+            country_code = $6, is_default = $7::boolean, config_json = $8::jsonb, 
+            warmup_enabled = $9::boolean, warmup_day = $10::int, notes = $11, 
+            verified_at = $12::timestamptz, retired_at = $13::timestamptz, 
+            provider = $14, provider_id = $15, lifecycle_json = $16::jsonb, updated_at = now()
+           WHERE id = $17::uuid`,
+          writable.address ?? null, writable.display_name ?? null, writable.kind ?? null, 
+          writable.channel ?? null, writable.capabilities ?? null, writable.country_code ?? null, 
+          writable.is_default ?? false, 
+          writable.config_json ? JSON.stringify(writable.config_json) : null, 
+          writable.warmup_enabled ?? false, writable.warmup_day ?? 0, writable.notes ?? null, 
+          writable.verified_at ? new Date(writable.verified_at as string) : null, 
+          writable.retired_at ? new Date(writable.retired_at as string) : null, 
+          writable.provider ?? null, writable.provider_id ?? null, 
+          writable.lifecycle_json ? JSON.stringify(writable.lifecycle_json) : null, 
+          resourceId
+        );
+        break;
+      case 'SAVED_REPLY':
+        await this.prisma.$executeRawUnsafe(
+          `UPDATE saved_replies SET 
+            title = $1, shortcut = $2, body = $3, channels = $4, tags = $5, updated_at = now()
+           WHERE id = $6::uuid`,
+          writable.title ?? null, writable.shortcut ?? null, writable.body ?? null, 
+          writable.channels ?? null, writable.tags ?? null, 
+          resourceId
+        );
+        break;
     }
-    params.push(resourceId);
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE ${table} SET ${setClauses.join(', ')}, "updatedAt" = now() WHERE id = $${params.length}::uuid`,
-      ...params,
-    );
   }
 }
 

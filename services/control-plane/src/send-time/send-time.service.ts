@@ -49,9 +49,10 @@ export class SendTimeService {
     contactId: string;
     channel: BestTime['channel'];
   }): Promise<BestTime> {
+    const query = `SELECT id, timezone, attributes_json as attributes FROM contacts
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`;
     const [contact] = await this.prisma.$queryRawUnsafe<{ id: string; timezone: string | null; attributes: unknown }[]>(
-      `SELECT id, timezone, attributes FROM contacts
-       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
+      query,
       input.contactId, input.tenantId, input.projectId,
     );
     if (!contact) throw new NotFoundException('contact not found');
@@ -169,8 +170,9 @@ export class SendTimeService {
     const attrs = (contact.attributes ?? {}) as Record<string, unknown>;
     const sendTime = (attrs['_com0_sendTime'] ?? {}) as Record<string, CachedHistogram>;
     sendTime[channel] = cached;
+    const query = `UPDATE contacts SET attributes_json = $2::jsonb, updated_at = now() WHERE id = $1::uuid`;
     await this.prisma.$executeRawUnsafe(
-      `UPDATE contacts SET attributes = $2::jsonb, updated_at = now() WHERE id = $1::uuid`,
+      query,
       contact.id,
       JSON.stringify({ ...attrs, _com0_sendTime: sendTime }),
     );

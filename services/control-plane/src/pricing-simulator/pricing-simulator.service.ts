@@ -193,10 +193,10 @@ export class PricingSimulatorService {
 
   async listQuotes(input: { tenantId?: string }): Promise<SavedQuote[]> {
     const rows = await this.prisma.$queryRawUnsafe<RawQuote[]>(
-      input.tenantId
-        ? `SELECT * FROM pricing_quotes WHERE tenant_id = $1::uuid ORDER BY created_at DESC LIMIT 100`
-        : `SELECT * FROM pricing_quotes ORDER BY created_at DESC LIMIT 100`,
-      ...(input.tenantId ? [input.tenantId] : []),
+      `SELECT * FROM pricing_quotes
+       WHERE ($1::text IS NULL OR tenant_id = $1::uuid)
+       ORDER BY created_at DESC LIMIT 100`,
+      input.tenantId ?? null,
     );
     const results: SavedQuote[] = [];
     for (const r of rows) {
@@ -255,8 +255,8 @@ export class PricingSimulatorService {
       type Row = { id: string; unit_price_cents: number };
       const [row] = await this.prisma
         .$queryRawUnsafe<Row[]>(
-          `SELECT id, unit_price_cents FROM sms_rate_cards
-           WHERE country_code = $1 ORDER BY effective_at DESC LIMIT 1`,
+          `SELECT id, (price_micros / 10000)::int as unit_price_cents FROM sms_rate_cards
+           WHERE country_code = $1 ORDER BY effective_from DESC LIMIT 1`,
           input.descriptor,
         )
         .catch(() => [] as Row[]);
@@ -279,7 +279,7 @@ export class PricingSimulatorService {
     type Row = { monthly_fee_cents: number | null };
     const [row] = await this.prisma
       .$queryRawUnsafe<Row[]>(
-        `SELECT monthly_fee_cents FROM plans WHERE id = $1::uuid`,
+        `SELECT (price_micros_usd / 10000)::int as monthly_fee_cents FROM plans WHERE id = $1::uuid`,
         planId,
       )
       .catch(() => [] as Row[]);

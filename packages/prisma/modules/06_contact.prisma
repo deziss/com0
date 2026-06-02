@@ -24,7 +24,7 @@ model Contact {
   optOutReason            String?                   @map("opt_out_reason")
   optOutAt                DateTime?                 @map("opt_out_at") @db.Timestamptz(6)
   createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt               DateTime?                 @map("deleted_at") @db.Timestamptz(6)
   consent_events          consent_events[]
   devices                 ContactDevice[]
@@ -92,7 +92,7 @@ model ContactDevice {
   lastSeenAt  DateTime?      @map("last_seen_at") @db.Timestamptz(6)
   invalidAt   DateTime?      @map("invalid_at") @db.Timestamptz(6)
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   contact     Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   @@unique([platform, token])
@@ -122,7 +122,7 @@ model ContactList {
   name        String
   description String?
   createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   members     ContactListMember[]
   project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -145,6 +145,11 @@ model ContactListMember {
   @@index([contactId], map: "contact_list_members_contact_id_idx4")
   @@index([contactId], map: "contact_list_members_contact_id_idx5")
   @@index([contactId], map: "contact_list_members_contact_id_idx6")
+  @@index([contactId], map: "contact_list_members_contact_id_idx7")
+  @@index([contactId], map: "contact_list_members_contact_id_idx8")
+  @@index([contactId], map: "contact_list_members_contact_id_idx9")
+  @@index([contactId], map: "contact_list_members_contact_id_idx10")
+  @@index([contactId], map: "contact_list_members_contact_id_idx11")
   @@map("contact_list_members")
 }
 
@@ -166,7 +171,7 @@ model Segment {
   estimatedCount  Int?              @map("estimated_count")
   lastRefreshedAt DateTime?         @map("last_refreshed_at") @db.Timestamptz(6)
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   segment_members segment_members[]
   project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -277,6 +282,16 @@ model contact_channel_preferences {
   @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx6")
   @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx7")
   @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx7")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx8")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx8")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel_o_idx9")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact_i_idx9")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx10")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx10")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx11")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx11")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx12")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx12")
 }
 
 model contact_engagement_scores {
@@ -620,6 +635,11 @@ model preference_page_tokens {
   @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx5")
   @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx6")
   @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx7")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx8")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx9")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx10")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx11")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx12")
 }
 
 

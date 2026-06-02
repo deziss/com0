@@ -198,8 +198,8 @@ export class RoutingService {
   // Reorder by sending the new priority list. Easier UX than per-row PATCH.
   async reorder(tenantId: string, projectId: string, idsInOrder: string[]): Promise<void> {
     await this.prisma.$transaction(
-      idsInOrder.map((id, idx) =>
-        this.prisma.$executeRawUnsafe(
+      idsInOrder.map((id, idx) => {
+        return this.prisma.$executeRawUnsafe(
           `UPDATE inbound_routing_rules
            SET priority = $1, updated_at = now()
            WHERE id = $2::uuid AND tenant_id = $3::uuid AND project_id = $4::uuid`,
@@ -207,8 +207,8 @@ export class RoutingService {
           id,
           tenantId,
           projectId,
-        ),
-      ),
+        );
+      }),
     );
   }
 

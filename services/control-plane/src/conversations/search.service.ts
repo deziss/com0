@@ -188,8 +188,8 @@ export class ConversationSearchService {
       const idx = params.length;
       textPredicate = `AND (
         m.subject ILIKE $${idx} OR
-        (m."payloadJson" ->> 'text') ILIKE $${idx} OR
-        (m."payloadJson" ->> 'body') ILIKE $${idx}
+        (m.payload_json ->> 'text') ILIKE $${idx} OR
+        (m.payload_json ->> 'body') ILIKE $${idx}
       )`;
     }
     const channelPredicate = opts.channels?.length
@@ -199,32 +199,32 @@ export class ConversationSearchService {
       ? `AND c.state = ANY($${(params.push(opts.states), params.length)})`
       : '';
     const contactPredicate = opts.contactId
-      ? `AND c."contactId" = $${(params.push(opts.contactId), params.length)}::uuid`
+      ? `AND c.contact_id = $${(params.push(opts.contactId), params.length)}::uuid`
       : '';
 
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `WITH matches AS (
-         SELECT m.id AS message_id, m."conversationId", m.channel, m."createdAt",
-                COALESCE(m."payloadJson" ->> 'text', m."payloadJson" ->> 'body', m.subject) AS body_preview
+         SELECT m.id AS message_id, m.conversation_id, m.channel, m.created_at,
+                COALESCE(m.payload_json ->> 'text', m.payload_json ->> 'body', m.subject) AS body_preview
          FROM messages m
-         WHERE m."tenantId" = $1::uuid AND m."projectId" = $2::uuid
-           AND m."createdAt" >= $3::timestamptz
+         WHERE m.tenant_id = $1::uuid AND m.project_id = $2::uuid
+           AND m.created_at >= $3::timestamptz
            ${textPredicate}
            ${channelPredicate}
        )
        SELECT
          c.id AS conversation_id,
-         c."contactId" AS contact_id,
-         c."primaryChannel" AS primary_channel,
+         c.contact_id AS contact_id,
+         c.primary_channel AS primary_channel,
          c.state AS state,
-         (SELECT MAX(m2."createdAt") FROM messages m2 WHERE m2."conversationId" = c.id) AS last_message_at,
-         m.message_id, m.channel, m.body_preview, m."createdAt" AS created_at
+         (SELECT MAX(m2.created_at) FROM messages m2 WHERE m2.conversation_id = c.id) AS last_message_at,
+         m.message_id, m.channel, m.body_preview, m.created_at AS created_at
        FROM matches m
-       JOIN conversations c ON c.id = m."conversationId"
-       WHERE c."tenantId" = $1::uuid
+       JOIN conversations c ON c.id = m.conversation_id
+       WHERE c.tenant_id = $1::uuid
          ${statePredicate}
          ${contactPredicate}
-       ORDER BY m."createdAt" DESC
+       ORDER BY m.created_at DESC
        LIMIT $4`,
       ...params,
     );

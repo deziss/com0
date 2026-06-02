@@ -1,10 +1,40 @@
-import { Project, SyntaxKind, CallExpression } from 'ts-morph';
+import { Project, SyntaxKind, CallExpression, Node } from 'ts-morph';
 import { Client } from 'pg';
 import path from 'path';
 import fs from 'fs';
 
 // Database connection URL from environment or hardcoded for local testing
 const DB_URL = process.env.DATABASE_URL || 'postgresql://com0:com0@localhost:5435/com0';
+
+function extractSqlStrings(node: Node): string[] {
+  if (node.isKind(SyntaxKind.ParenthesizedExpression)) {
+    return extractSqlStrings(node.getExpression());
+  }
+  if (node.isKind(SyntaxKind.ConditionalExpression)) {
+    return [
+      ...extractSqlStrings(node.getWhenTrue()),
+      ...extractSqlStrings(node.getWhenFalse()),
+    ];
+  }
+  if (node.isKind(SyntaxKind.Identifier)) {
+    const definitions = node.getSymbol()?.getDeclarations() ?? [];
+    const varDecl = definitions.find(d => d.isKind(SyntaxKind.VariableDeclaration));
+    if (varDecl && varDecl.isKind(SyntaxKind.VariableDeclaration)) {
+      const initializer = varDecl.getInitializer();
+      if (initializer) {
+        return extractSqlStrings(initializer);
+      }
+    }
+  }
+  if (node.isKind(SyntaxKind.StringLiteral) || node.isKind(SyntaxKind.NoSubstitutionTemplateLiteral)) {
+    return [node.getLiteralText()];
+  }
+  if (node.isKind(SyntaxKind.TemplateExpression)) {
+    // Replace template literal interpolation with spaces to preserve syntax validity
+    return [node.getText().slice(1, -1).replace(/\$\{.*?\}/g, ' ')];
+  }
+  return [];
+}
 
 async function main() {
   console.log(`[Audit] Initializing database connection...`);
@@ -36,37 +66,29 @@ async function main() {
       const methodName = expr.getLastChild()?.getText();
 
       if (methodName === '$queryRawUnsafe' || methodName === '$executeRawUnsafe') {
-        totalQueries++;
-        
-        // Extract the SQL string
         const args = callExpr.getArguments();
         if (args.length === 0) continue;
 
-        let sqlString = '';
-        const firstArg = args[0];
-
-        if (firstArg.isKind(SyntaxKind.StringLiteral) || firstArg.isKind(SyntaxKind.NoSubstitutionTemplateLiteral)) {
-          sqlString = firstArg.getLiteralText();
-        } else if (firstArg.isKind(SyntaxKind.TemplateExpression)) {
-          // Replace template literal interpolation with spaces to preserve syntax validity
-          sqlString = firstArg.getText().slice(1, -1).replace(/\$\{.*?\}/g, ' ');
-        } else {
+        const sqlStrings = extractSqlStrings(args[0]);
+        if (sqlStrings.length === 0) {
           console.warn(`[Warning] Could not parse SQL argument dynamically at ${sourceFile.getFilePath()}:${callExpr.getStartLineNumber()}`);
           continue;
         }
 
-        // Replace positional parameters like $1, $2 with NULL for the EXPLAIN test
-        let explainSql = sqlString.replace(/\$\d+/g, 'null');
-        // If it's doing casting like $1::uuid, NULL::uuid works fine in postgres!
-        
-        try {
-          await client.query(`EXPLAIN ${explainSql}`);
-        } catch (err: any) {
-          failedQueries++;
-          console.log('\n----------------------------------------');
-          console.error(`❌ ERROR in ${path.relative(process.cwd(), sourceFile.getFilePath())}:${callExpr.getStartLineNumber()}`);
-          console.error(`   Message: ${err.message}`);
-          console.error(`   Query:   ${sqlString.substring(0, 200).replace(/\n/g, ' ')}...`);
+        for (const sqlString of sqlStrings) {
+          totalQueries++;
+          // Replace positional parameters like $1, $2 with NULL for the EXPLAIN test
+          let explainSql = sqlString.replace(/\$\d+/g, 'null');
+          
+          try {
+            await client.query(`EXPLAIN ${explainSql}`);
+          } catch (err: any) {
+            failedQueries++;
+            console.log('\n----------------------------------------');
+            console.log(`❌ ERROR in ${path.relative(process.cwd(), sourceFile.getFilePath())}:${callExpr.getStartLineNumber()}`);
+            console.log(`   Message: ${err.message}`);
+            console.log(`   Query:   ${sqlString.substring(0, 200).replace(/\n/g, ' ')}...`);
+          }
         }
       }
     }

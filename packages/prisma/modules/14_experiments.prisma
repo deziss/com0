@@ -89,6 +89,7 @@ model ab_variants {
   revenue_cents                                                BigInt           @default(0)
   win_probability                                              Decimal?         @db.Decimal(6, 5)
   created_at                                                   DateTime         @default(now()) @db.Timestamptz(6)
+  ab_assignments                                               ab_assignments[]
   ab_enrollments                                               ab_enrollments[]
   ab_experiments_ab_experiments_winner_variant_idToab_variants ab_experiments[] @relation("ab_experiments_winner_variant_idToab_variants")
   ab_experiments_ab_variants_experiment_idToab_experiments     ab_experiments   @relation("ab_variants_experiment_idToab_experiments", fields: [experiment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -97,11 +98,15 @@ model ab_variants {
 }
 
 model ab_assignments {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String?      @db.Uuid
+  project_id  String?      @db.Uuid
+  variant_id  String?      @db.Uuid
+  assigned_at DateTime?    @default(now()) @db.Timestamptz(6)
+  outcomes    Json?        @default("{}")
+  created_at  DateTime?    @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime?    @default(now()) @db.Timestamptz(6)
+  ab_variants ab_variants? @relation(fields: [variant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 
@@ -157,11 +162,18 @@ model conversion_funnels {
 
 
 model short_link_clicks {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  link_id      String   @db.Uuid
+  contact_id   String?  @db.Uuid
+  country_code String?
+  region_code  String?
+  ip_prefix    String?
+  client_type  String   @default("UNKNOWN")
+  is_unique    Boolean  @default(false)
+  clicked_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([link_id, ip_prefix, clicked_at(sort: Desc)])
+  @@index([link_id, clicked_at(sort: Desc)], map: "short_link_clicks_link_idx")
 }
 
 

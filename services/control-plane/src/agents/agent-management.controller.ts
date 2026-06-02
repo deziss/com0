@@ -134,21 +134,21 @@ export class AgentManagementController {
       const [agent] = await tx.$queryRawUnsafe<{ id: string }[]>(
         `INSERT INTO ai_agents
            (tenant_id, project_id, name, description, model, system_prompt,
-            tools_json, guardrails_json)
-         VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::jsonb, $8::jsonb)
+            allowed_tools, guardrail_json)
+         VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::text[], $8::jsonb)
          RETURNING id`,
         tenantId, projectId, dto.name, dto.description ?? null,
         dto.modelRef, dto.systemPrompt,
-        JSON.stringify(dto.allowedTools ?? []),
+        dto.allowedTools ?? [],
         JSON.stringify(guardrailsBlob),
       );
       const [version] = await tx.$queryRawUnsafe<{ id: string }[]>(
         `INSERT INTO agent_versions
-           (agent_id, version, system_prompt, model, tools_json, guardrails_json)
-         VALUES ($1::uuid, 1, $2, $3, $4::jsonb, $5::jsonb)
+           (agent_id, version, system_prompt, model, allowed_tools, guardrail_json)
+         VALUES ($1::uuid, 1, $2, $3, $4::text[], $5::jsonb)
          RETURNING id`,
         agent!.id, dto.systemPrompt, dto.modelRef,
-        JSON.stringify(dto.allowedTools ?? []),
+        dto.allowedTools ?? [],
         JSON.stringify(guardrailsBlob),
       );
       await tx.$executeRawUnsafe(
@@ -215,13 +215,13 @@ export class AgentManagementController {
     type ExistingRow = {
       id: string; name: string; description: string | null;
       model: string; system_prompt: string;
-      tools_json: unknown; guardrails_json: unknown;
+      allowed_tools: string[]; guardrail_json: unknown;
       active_version_id: string | null; enabled: boolean;
       latest_version: number | null;
     };
     const existingRows = await this.prisma.$queryRawUnsafe<ExistingRow[]>(
       `SELECT a.id, a.name, a.description, a.model, a.system_prompt,
-              a.tools_json, a.guardrails_json, a.active_version_id, a.enabled,
+              a.allowed_tools, a.guardrail_json, a.active_version_id, a.enabled,
               (SELECT MAX(version) FROM agent_versions WHERE agent_id = a.id) AS latest_version
        FROM ai_agents a
        WHERE a.id = $1::uuid AND a.tenant_id = $2::uuid AND a.project_id = $3::uuid LIMIT 1`,
@@ -230,8 +230,8 @@ export class AgentManagementController {
     const existing = existingRows[0];
     if (!existing) throw new BadRequestException('agent not found');
 
-    const prevGuard = (existing.guardrails_json ?? {}) as Record<string, unknown>;
-    const prevTools = (existing.tools_json ?? []) as string[];
+    const prevGuard = (existing.guardrail_json ?? {}) as Record<string, unknown>;
+    const prevTools = existing.allowed_tools ?? [];
     const versionedFieldsChanged =
       (dto.systemPrompt !== undefined && dto.systemPrompt !== existing.system_prompt) ||
       (dto.modelRef !== undefined && dto.modelRef !== existing.model) ||
@@ -270,8 +270,8 @@ export class AgentManagementController {
             description: existing.description,
             systemPrompt: existing.system_prompt,
             model: existing.model,
-            tools: existing.tools_json,
-            guardrails: existing.guardrails_json,
+            tools: existing.allowed_tools,
+            guardrails: existing.guardrail_json,
             enabled: existing.enabled,
           },
           reason: 'PRE_EDIT',
@@ -286,11 +286,11 @@ export class AgentManagementController {
         const next = (existing.latest_version ?? 0) + 1;
         const [version] = await tx.$queryRawUnsafe<{ id: string }[]>(
           `INSERT INTO agent_versions
-             (agent_id, version, system_prompt, model, tools_json, guardrails_json)
-           VALUES ($1::uuid, $2, $3, $4, $5::jsonb, $6::jsonb)
+             (agent_id, version, system_prompt, model, allowed_tools, guardrail_json)
+           VALUES ($1::uuid, $2, $3, $4, $5::text[], $6::jsonb)
            RETURNING id`,
           existing.id, next, nextSystemPrompt, nextModel,
-          JSON.stringify(nextTools), JSON.stringify(nextGuard),
+          nextTools, JSON.stringify(nextGuard),
         );
         activeVersionId = version!.id;
       }
@@ -300,8 +300,8 @@ export class AgentManagementController {
              description = COALESCE($3, description),
              system_prompt = $4,
              model = $5,
-             tools_json = $6::jsonb,
-             guardrails_json = $7::jsonb,
+             allowed_tools = $6::text[],
+             guardrail_json = $7::jsonb,
              enabled = COALESCE($8, enabled),
              active_version_id = $9::uuid,
              updated_at = now()
@@ -312,7 +312,7 @@ export class AgentManagementController {
         dto.description ?? null,
         nextSystemPrompt,
         nextModel,
-        JSON.stringify(nextTools),
+        nextTools,
         JSON.stringify(nextGuard),
         dto.enabled ?? null,
         activeVersionId,
