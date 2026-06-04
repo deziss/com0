@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS provider_health (
   tenant_id       UUID,                 -- NULL = global / platform-level
   project_id      UUID,
   created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
-  updated_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS provider_health_tenant_provider_channel_ux

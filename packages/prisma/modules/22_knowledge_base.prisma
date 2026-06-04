@@ -1,9 +1,16 @@
 model knowledge_search_logs {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id                String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  knowledge_base_id String   @db.Uuid
+  query_text        String
+  top_k             Int      @default(5) @db.SmallInt
+  result_count      Int      @default(0) @db.SmallInt
+  latency_ms        Int?
+  caller_type       String?  @db.VarChar(40)
+  searched_at       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([id, searched_at])
+  @@index([knowledge_base_id, searched_at(sort: Desc)])
+  @@index([searched_at(sort: Desc)])
 }
 
 
@@ -105,6 +112,30 @@ model kb_sources {
   @@index([knowledge_base_id], map: "kbs_kb_idx")
   @@index([project_id], map: "kbs_project_idx")
 }
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 

@@ -1,6 +1,6 @@
 -- Outbound webhook delivery attempts (per event per endpoint)
 CREATE TABLE IF NOT EXISTS webhook_deliveries (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id              UUID DEFAULT gen_random_uuid(),
   webhook_id      UUID NOT NULL,     -- FK to webhooks table
   project_id      UUID NOT NULL,
   tenant_id       UUID NOT NULL,
@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
   next_retry_at   TIMESTAMPTZ,
   delivered_at    TIMESTAMPTZ,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT wd_status_ck CHECK (status IN ('PENDING','SENDING','DELIVERED','FAILED','EXHAUSTED','DISCARDED'))
+  CONSTRAINT wd_status_ck CHECK (status IN ('PENDING','SENDING','DELIVERED','FAILED','EXHAUSTED','DISCARDED')),
+  PRIMARY KEY (id, created_at)
 ) PARTITION BY RANGE (created_at);
 CREATE TABLE IF NOT EXISTS webhook_deliveries_default PARTITION OF webhook_deliveries DEFAULT;
 CREATE INDEX IF NOT EXISTS wd_webhook_idx      ON webhook_deliveries(webhook_id, created_at DESC);
@@ -26,7 +27,7 @@ CREATE INDEX IF NOT EXISTS wd_next_retry_idx   ON webhook_deliveries(next_retry_
 -- Delivery events log (one row per HTTP attempt)
 CREATE TABLE IF NOT EXISTS webhook_delivery_attempts (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  delivery_id  UUID NOT NULL REFERENCES webhook_deliveries(id) ON DELETE CASCADE,
+  delivery_id  UUID NOT NULL, -- references webhook_deliveries(id) logically
   attempt_num  INTEGER NOT NULL,
   endpoint_url TEXT NOT NULL,
   request_headers  JSONB NOT NULL DEFAULT '{}',

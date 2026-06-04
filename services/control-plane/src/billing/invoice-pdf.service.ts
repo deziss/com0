@@ -90,7 +90,7 @@ export class InvoicePdfService {
   /** Cron sweep — render the next batch of invoices missing a PDF. */
   async sweep(limit = 25): Promise<{ rendered: number; failed: number }> {
     const query = `SELECT id FROM invoices
-       WHERE status IN ('open','paid')
+       WHERE status IN ('OPEN','PAID')
          AND pdf_url IS NULL
          AND created_at < now() - interval '1 minute'
        ORDER BY created_at ASC
@@ -116,10 +116,7 @@ export class InvoicePdfService {
   // ---------------- internals --------------------------------------------
 
   private async loadInvoice(invoiceId: string): Promise<InvoiceRow> {
-    const query = `SELECT i.*, COALESCE(
-         (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.line_no)
-          FROM   invoice_lines l WHERE l.invoice_id = i.id), '[]'::jsonb
-       ) AS lines
+    const query = `SELECT i.*, COALESCE(i.lines_json, '[]'::jsonb) AS lines
        FROM invoices i
        WHERE i.id = $1::uuid LIMIT 1`;
     const [row] = await this.prisma.$queryRawUnsafe<InvoiceRow[]>(

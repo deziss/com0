@@ -62,7 +62,7 @@ CREATE INDEX IF NOT EXISTS rmr_tenant_idx ON robocall_mitigation_registrations(t
 
 -- Per-call PASSporT token audit log (hash only, never raw token)
 CREATE TABLE IF NOT EXISTS stir_shaken_token_log (
-  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id           UUID DEFAULT gen_random_uuid(),
   tenant_id    UUID NOT NULL,
   message_id   UUID,
   call_id      TEXT,
@@ -71,7 +71,8 @@ CREATE TABLE IF NOT EXISTS stir_shaken_token_log (
   attestation  TEXT NOT NULL,
   token_hash   TEXT NOT NULL,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT ss_log_attest_ck CHECK (attestation IN ('A','B','C'))
+  CONSTRAINT ss_log_attest_ck CHECK (attestation IN ('A','B','C')),
+  PRIMARY KEY (id, created_at)
 ) PARTITION BY RANGE (created_at);
 CREATE TABLE IF NOT EXISTS stir_shaken_token_log_default PARTITION OF stir_shaken_token_log DEFAULT;
 CREATE INDEX IF NOT EXISTS ss_token_log_tenant_idx ON stir_shaken_token_log(tenant_id, created_at);

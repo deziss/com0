@@ -42,7 +42,7 @@ export class ProjectService {
     const secret = randomBytes(32).toString('base64url');
     const [row] = await this.prisma.$queryRawUnsafe<ProjectRow[]>(
       `INSERT INTO projects (tenant_id, slug, name, description, env, webhook_secret)
-       VALUES ($1::uuid, $2, $3, $4, $5, $6)
+       VALUES ($1::uuid, $2, $3, $4, $5::"ProjectEnv", $6)
        RETURNING *`,
       tenantId,
       dto.slug,

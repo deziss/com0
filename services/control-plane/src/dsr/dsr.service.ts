@@ -158,17 +158,20 @@ export class DsrService {
   private async execute(
     input: DsrCreateInput,
   ): Promise<{ counts: Record<string, number>; bundle?: Record<string, unknown> }> {
-    const { sql: cWhere, params: cParams } = this.contactWhereSql(input);
-    const { sql: mWhere, params: mParams } = this.messageWhereSql(input);
+    const cParams = [input.tenantId, input.projectId ?? null, input.subjectKind, input.subjectId];
+    const cWhere = `tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`;
+    
+    const mParams = [input.tenantId, input.projectId ?? null, input.subjectKind, input.subjectId];
+    const mWhere = `tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND to_identifier = $4`;
 
     if (input.kind === 'EXPORT') {
       const [contacts, messages, suppression] = await Promise.all([
         this.prisma.$queryRawUnsafe<unknown[]>(
-          `SELECT * FROM contacts WHERE ${cWhere}`,
+          `SELECT * FROM contacts WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`,
           ...cParams,
         ),
         this.prisma.$queryRawUnsafe<unknown[]>(
-          `SELECT * FROM messages WHERE ${mWhere} ORDER BY created_at DESC LIMIT 5000`,
+          `SELECT * FROM messages WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND to_identifier = $4 ORDER BY created_at DESC LIMIT 5000`,
           ...mParams,
         ),
         this.prisma.$queryRawUnsafe<unknown[]>(
@@ -195,7 +198,7 @@ export class DsrService {
 
       // Resolve contact ids matching the subject before deleting them
       const contactRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-        `SELECT id FROM contacts WHERE ${cWhere}`,
+        `SELECT id FROM contacts WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`,
         ...cParams,
       ).catch(() => [] as { id: string }[]);
       const contactIds = contactRows.map((r) => r.id);
@@ -208,13 +211,13 @@ export class DsrService {
              to_identifier   = NULL,
              from_identifier = NULL,
              updated_at      = now()
-         WHERE ${mWhere}`,
+         WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND to_identifier = $4`,
         ...mParams,
       );
       counts.messages = msgResult;
 
       const contactResult = await this.prisma.$executeRawUnsafe(
-        `DELETE FROM contacts WHERE ${cWhere}`,
+        `DELETE FROM contacts WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`,
         ...cParams,
       );
       counts.contacts = contactResult;
@@ -245,19 +248,23 @@ export class DsrService {
     if (input.kind === 'RECTIFY') {
       if (!input.rectifyPatch) throw new BadRequestException('rectifyPatch is required for RECTIFY');
       const p = input.rectifyPatch;
-      const sets: string[] = ['updated_at = now()'];
-      const params: unknown[] = [...cParams];
-      const push = (col: string, val: unknown) => { params.push(val); sets.push(`${col} = $${params.length}`); };
-      if (p.firstName !== undefined) push('first_name', p.firstName);
-      if (p.lastName !== undefined) push('last_name', p.lastName);
-      if (p.email !== undefined) push('email', p.email);
-      if (p.phoneE164 !== undefined) push('phone_e164', p.phoneE164);
-      if (p.locale !== undefined) push('locale', p.locale);
-      if (p.timezone !== undefined) push('timezone', p.timezone);
-
       const result = await this.prisma.$executeRawUnsafe(
-        `UPDATE contacts SET ${sets.join(',')} WHERE ${cWhere}`,
-        ...params,
+        `UPDATE contacts 
+         SET updated_at = now(),
+             first_name = COALESCE($5, first_name),
+             last_name = COALESCE($6, last_name),
+             email = COALESCE($7, email),
+             phone_e164 = COALESCE($8, phone_e164),
+             locale = COALESCE($9, locale),
+             timezone = COALESCE($10, timezone)
+         WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`,
+        ...cParams,
+        p.firstName ?? null,
+        p.lastName ?? null,
+        p.email ?? null,
+        p.phoneE164 ?? null,
+        p.locale ?? null,
+        p.timezone ?? null,
       );
       return { counts: { contacts: result } };
     }
@@ -270,11 +277,11 @@ export class DsrService {
              consent_whatsapp = false,
              consent_push = false,
              consent_voice = false,
-             opt_out_reason = $${cParams.length + 1},
+             opt_out_reason = $5,
              opt_out_at = COALESCE(opt_out_at, now()),
-             attributes_json = COALESCE(attributes_json, '{}'::jsonb) || $${cParams.length + 2}::jsonb,
+             attributes_json = COALESCE(attributes_json, '{}'::jsonb) || $6::jsonb,
              updated_at = now()
-         WHERE ${cWhere}`,
+         WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`,
         ...cParams,
         input.kind,
         JSON.stringify({ optOutReason: input.kind }),
@@ -282,7 +289,7 @@ export class DsrService {
 
       // Resolve contact ids matching the subject for consent revocation
       const contactRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-        `SELECT id FROM contacts WHERE ${cWhere}`,
+        `SELECT id FROM contacts WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`,
         ...cParams,
       ).catch(() => [] as { id: string }[]);
 

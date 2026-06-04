@@ -48,8 +48,8 @@ export class ConversationNotesService {
     const rows = await this.prisma.$queryRawUnsafe<Row[]>(
       `SELECT n.id, n.conversation_id, n.author_id,
               u.email AS author_email,
-              u."firstName" AS author_first_name,
-              u."lastName" AS author_last_name,
+              u.first_name AS author_first_name,
+              u.last_name AS author_last_name,
               n.body, n.mention_user_ids, n.pinned, n.edited_at, n.created_at
        FROM conversation_notes n
        LEFT JOIN users u ON u.id = n.author_id

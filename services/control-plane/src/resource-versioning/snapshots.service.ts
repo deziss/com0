@@ -288,12 +288,12 @@ export class SnapshotsService {
         await this.prisma.$executeRawUnsafe(
           `UPDATE ai_agents SET
             name = $1, system_prompt = $2, model = $3,
-            tools_json = $4::jsonb, guardrails_json = $5::jsonb,
+            allowed_tools = $4::text[], guardrail_json = $5::jsonb,
             updated_at = now()
            WHERE id = $6::uuid`,
           writable.name ?? null, writable.system_prompt ?? null, writable.model ?? null,
-          writable.tools_json ? JSON.stringify(writable.tools_json) : null,
-          writable.guardrails_json ? JSON.stringify(writable.guardrails_json) : null,
+          writable.allowed_tools ? JSON.stringify(writable.allowed_tools) : null,
+          writable.guardrail_json ? JSON.stringify(writable.guardrail_json) : null,
           resourceId
         );
         break;

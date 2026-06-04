@@ -15,6 +15,7 @@ CREATE TABLE email_bounce_events (
   diagnostic_code   VARCHAR(512),
   feedback_type     VARCHAR(60),
   raw_payload       JSONB,
+  processed_at      TIMESTAMPTZ,
   created_at        TIMESTAMPTZ   NOT NULL DEFAULT now(),
   updated_at        TIMESTAMPTZ   NOT NULL DEFAULT now()
 );

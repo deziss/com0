@@ -280,33 +280,24 @@ export class TcrRegistrationsService {
       expiresAt?: string;
     } = {},
   ): Promise<void> {
-    const updates = [`status = '${status}'`, `last_polled_at = now()`, `updated_at = now()`];
-    const params: unknown[] = [];
-    if (extras.tcrCampaignId) {
-      params.push(extras.tcrCampaignId);
-      updates.push(`tcr_campaign_id = $${params.length + 1}`);
-    }
-    if (extras.throughputTier) {
-      params.push(extras.throughputTier);
-      updates.push(`throughput_tier = $${params.length + 1}`);
-    }
-    if (extras.dcaStatus) {
-      params.push(JSON.stringify(extras.dcaStatus));
-      updates.push(`dca_status_json = $${params.length + 1}::jsonb`);
-    }
-    if (extras.rejectionReason !== undefined) {
-      params.push(extras.rejectionReason);
-      updates.push(`rejection_reason = $${params.length + 1}`);
-    }
-    if (extras.expiresAt) {
-      params.push(new Date(extras.expiresAt));
-      updates.push(`expires_at = $${params.length + 1}`);
-    }
-    if (status === 'ACTIVE') updates.push(`activated_at = COALESCE(activated_at, now())`);
-    const query = `UPDATE tcr_campaigns SET ${updates.join(',')} WHERE id = $1::uuid`;
     await this.prisma.$executeRawUnsafe(
-      query,
-      id, ...params,
+      `UPDATE tcr_campaigns SET
+         status = $2,
+         last_polled_at = now(),
+         updated_at = now(),
+         tcr_campaign_id = CASE WHEN $3::boolean THEN $4 ELSE tcr_campaign_id END,
+         throughput_tier = CASE WHEN $5::boolean THEN $6 ELSE throughput_tier END,
+         dca_status_json = CASE WHEN $7::boolean THEN $8::jsonb ELSE dca_status_json END,
+         rejection_reason = CASE WHEN $9::boolean THEN $10 ELSE rejection_reason END,
+         expires_at = CASE WHEN $11::boolean THEN $12::timestamptz ELSE expires_at END,
+         activated_at = CASE WHEN $2 = 'ACTIVE' THEN COALESCE(activated_at, now()) ELSE activated_at END
+       WHERE id = $1::uuid`,
+       id, status,
+       'tcrCampaignId' in extras, extras.tcrCampaignId ?? null,
+       'throughputTier' in extras, extras.throughputTier ?? null,
+       'dcaStatus' in extras, extras.dcaStatus ? JSON.stringify(extras.dcaStatus) : null,
+       'rejectionReason' in extras, extras.rejectionReason ?? null,
+       'expiresAt' in extras, extras.expiresAt ? new Date(extras.expiresAt) : null
     );
   }
 

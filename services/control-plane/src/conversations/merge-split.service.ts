@@ -54,12 +54,12 @@ export class ConversationMergeService {
 
     const [primary, secondary] = await Promise.all([
       this.prisma.$queryRawUnsafe<ConvRow[]>(
-        `SELECT id, contact_id, channel, status, metadata_json FROM conversations
+        `SELECT id, contact_id, primary_channel AS channel, state AS status, metadata_json FROM conversations
          WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1`,
         input.primaryId, input.tenantId, input.projectId,
       ).then((rows) => rows[0] ?? null),
       this.prisma.$queryRawUnsafe<ConvRow[]>(
-        `SELECT id, contact_id, channel, status, metadata_json FROM conversations
+        `SELECT id, contact_id, primary_channel AS channel, state AS status, metadata_json FROM conversations
          WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1`,
         input.secondaryId, input.tenantId, input.projectId,
       ).then((rows) => rows[0] ?? null),
@@ -106,7 +106,7 @@ export class ConversationMergeService {
       // Archive the secondary + record redirect.
       this.prisma.$executeRawUnsafe(
         `UPDATE conversations
-         SET status = 'ARCHIVED',
+         SET state = 'ARCHIVED',
              metadata_json = jsonb_set(COALESCE(metadata_json, '{}'::jsonb),
                                        '{merge}', $1::jsonb, true),
              updated_at = now()
@@ -158,7 +158,7 @@ export class ConversationMergeService {
     }
 
     const [source] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
-      `SELECT id, contact_id, channel, status, metadata_json FROM conversations
+      `SELECT id, contact_id, primary_channel AS channel, state AS status, metadata_json FROM conversations
        WHERE id = $1 AND tenant_id = $2 AND project_id = $3 LIMIT 1`,
       input.sourceId, input.tenantId, input.projectId,
     );
@@ -191,7 +191,7 @@ export class ConversationMergeService {
       // Create new conversation.
       this.prisma.$executeRawUnsafe(
         `INSERT INTO conversations
-           (id, tenant_id, project_id, contact_id, channel, status, metadata_json)
+           (id, tenant_id, project_id, contact_id, primary_channel, state, metadata_json)
          VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, 'OPEN', $6::jsonb)`,
         newId,
         input.tenantId,

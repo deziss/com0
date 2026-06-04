@@ -60,12 +60,13 @@ CREATE INDEX IF NOT EXISTS email_dkim_keys_domain_idx ON email_dkim_keys(domain_
 
 -- Verification check log
 CREATE TABLE IF NOT EXISTS email_domain_check_log (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id          UUID DEFAULT gen_random_uuid(),
   domain_id   UUID NOT NULL REFERENCES email_sender_domains(id) ON DELETE CASCADE,
   record_id   UUID NOT NULL REFERENCES email_dns_records(id) ON DELETE CASCADE,
   passed      BOOLEAN NOT NULL,
   actual_value TEXT,
-  checked_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+  checked_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id, checked_at)
 ) PARTITION BY RANGE (checked_at);
 CREATE TABLE IF NOT EXISTS email_domain_check_log_default PARTITION OF email_domain_check_log DEFAULT;
 CREATE INDEX IF NOT EXISTS email_domain_check_log_domain_idx

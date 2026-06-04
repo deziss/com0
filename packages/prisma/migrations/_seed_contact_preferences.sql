@@ -29,7 +29,7 @@ CREATE INDEX ON contact_channel_preferences (tenant_id, project_id, channel, opt
 -- ------------------------------------------------------------------ --
 
 CREATE TABLE contact_preference_history (
-  id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID DEFAULT gen_random_uuid(),
   tenant_id     UUID        NOT NULL,
   preference_id UUID        NOT NULL
                             REFERENCES contact_channel_preferences(id)
@@ -38,7 +38,8 @@ CREATE TABLE contact_preference_history (
   old_value     TEXT,
   new_value     TEXT,
   changed_by    VARCHAR(60),
-  changed_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  changed_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id, changed_at)
 ) PARTITION BY RANGE (changed_at);
 
 CREATE TABLE contact_preference_history_default

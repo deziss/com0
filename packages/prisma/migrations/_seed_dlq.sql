@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS dlq_messages (
     discarded_at    TIMESTAMPTZ,
     discarded_by    UUID,
     discard_reason  TEXT,
-    enqueued_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    enqueued_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, idempotency_key)
 );
 
 CREATE INDEX IF NOT EXISTS dlq_messages_tenant_pending_idx

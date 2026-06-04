@@ -73,15 +73,16 @@ CREATE INDEX ON conversation_messages (tenant_id, sent_at DESC);
 -- Status audit trail for compliance and SLA evidence.
 
 CREATE TABLE conversation_status_log (
-  id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  conversation_id UUID        NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-  tenant_id       UUID        NOT NULL,
+  id              UUID DEFAULT gen_random_uuid(),
+  conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  tenant_id       UUID NOT NULL,
   old_status      VARCHAR(20),
   new_status      VARCHAR(20) NOT NULL,
   changed_by_id   UUID,
   changed_by_type VARCHAR(20) NOT NULL DEFAULT 'AGENT',
   reason          VARCHAR(280),
-  changed_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+  changed_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id, changed_at)
 ) PARTITION BY RANGE (changed_at);
 
 CREATE TABLE conversation_status_log_default

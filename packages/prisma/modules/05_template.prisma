@@ -17,30 +17,29 @@ enum TemplateEngine {
 }
 
 model MessageTemplate {
-  id                                                                       String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId                                                                 String            @map("tenant_id") @db.Uuid
-  projectId                                                                String            @map("project_id") @db.Uuid
-  slug                                                                     String
-  name                                                                     String
+  id                                                                       String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                                                                 String           @map("tenant_id") @db.Uuid
+  projectId                                                                String           @map("project_id") @db.Uuid
+  name                                                                     String           @db.VarChar(120)
+  slug                                                                     String?          @db.VarChar(80)
   description                                                              String?
-  status                                                                   TemplateStatus    @default(DRAFT)
-  category                                                                 String?
-  tags                                                                     String[]          @default([])
+  category                                                                 String?          @db.VarChar(40)
+  tags                                                                     String[]         @default([])
+  activeVersionId                                                          String?          @map("active_version_id") @db.Uuid
+  created_by                                                               String?          @db.Uuid
+  createdAt                                                                DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                                                DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                                                                DateTime?        @map("deleted_at") @db.Timestamptz(6)
   channel                                                                  String?
-  locale                                                                   String?           @default("en")
-  activeVersionId                                                          String?           @map("active_version_id") @db.Uuid
-  metadataJson                                                             Json?             @default("{}") @map("metadata_json")
-  createdAt                                                                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                                                                DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt                                                                DateTime?         @map("deleted_at") @db.Timestamptz(6)
-  template_versions_message_templates_active_version_idTotemplate_versions TemplateVersion?  @relation("message_templates_active_version_idTotemplate_versions", fields: [activeVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_active_version")
-  project                                                                  Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tenant                                                                   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  versions                                                                 TemplateVersion[]
+  locale                                                                   String?
+  subject                                                                  String?
+  body_text                                                                String?
+  body_html                                                                String?
+  push_title                                                               String?
+  push_body                                                                String?
+  metadata_json                                                            Json?
+  template_versions_message_templates_active_version_idTotemplate_versions TemplateVersion? @relation("message_templates_active_version_idTotemplate_versions", fields: [activeVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_active_version")
 
-  @@unique([projectId, slug])
-  @@index([tenantId])
-  @@index([status])
   @@map("message_templates")
 }
 
@@ -64,7 +63,6 @@ model TemplateVersion {
   metadataJson                                                             Json?             @map("metadata_json")
   createdAt                                                                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   message_templates_message_templates_active_version_idTotemplate_versions MessageTemplate[] @relation("message_templates_active_version_idTotemplate_versions")
-  template                                                                 MessageTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
 
   @@unique([templateId, version])
   @@index([templateId])
@@ -92,6 +90,30 @@ model TemplateVersion {
   @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx10")
   @@index([templateId, status], map: "template_versions_template_id_status_idx11")
   @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx11")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx12")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx12")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx13")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx13")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx14")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx14")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx15")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx15")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx16")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx16")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx17")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx17")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx18")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx18")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx19")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx19")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx20")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx20")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx21")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx21")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx22")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx22")
+  @@index([templateId, status], map: "template_versions_template_id_status_idx23")
+  @@index([templateId, version(sort: Desc)], map: "template_versions_template_id_version_idx23")
   @@map("template_versions")
 }
 

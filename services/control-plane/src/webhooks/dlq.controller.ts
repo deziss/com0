@@ -51,21 +51,23 @@ export class WebhookDlqController {
       last_response_body: string | null; next_attempt_at: Date | null; created_at: Date;
       webhook_name: string; webhook_url: string;
     };
-    const params: unknown[] = [tenantId, limit + 1];
-    const where: string[] = ['w.tenant_id = $1::uuid'];
-    if (status)    { params.push(status);    where.push(`d.status = $${params.length}`); }
-    if (topic)     { params.push(topic);     where.push(`d.topic = $${params.length}`); }
-    if (webhookId) { params.push(webhookId); where.push(`d.webhook_id = $${params.length}::uuid`); }
-    if (cursorAt)  { params.push(cursorAt);  where.push(`d.created_at < $${params.length}::timestamptz`); }
-    const query = `SELECT d.*, w.name AS webhook_name, w.url AS webhook_url
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT d.*, w.name AS webhook_name, w.url AS webhook_url
        FROM webhook_deliveries d
        JOIN webhooks w ON w.id = d.webhook_id
-       WHERE ${where.join(' AND ')}
+       WHERE w.tenant_id = $1::uuid
+         AND ($3::text IS NULL OR d.status = $3)
+         AND ($4::text IS NULL OR d.topic = $4)
+         AND ($5::uuid IS NULL OR d.webhook_id = $5)
+         AND ($6::timestamptz IS NULL OR d.created_at < $6)
        ORDER BY d.created_at DESC
-       LIMIT $2`;
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      query,
-      ...params,
+       LIMIT $2`,
+      tenantId,
+      limit + 1,
+      status ?? null,
+      topic ?? null,
+      webhookId ?? null,
+      cursorAt ?? null,
     );
 
     const hasMore = rows.length > limit;
@@ -149,19 +151,20 @@ export class WebhookDlqController {
     @Param('tenantId') tenantId: string,
     @Body() dto: ReplayTopicDto,
   ): Promise<{ requeued: number }> {
-    const params: unknown[] = [tenantId];
-    const where: string[] = [`w.tenant_id = $1::uuid`, `d.status = 'DEAD_LETTER'`];
-    if (dto.topic)     { params.push(dto.topic);     where.push(`d.topic = $${params.length}`); }
-    if (dto.webhookId) { params.push(dto.webhookId); where.push(`d.webhook_id = $${params.length}::uuid`); }
-    const query = `UPDATE webhook_deliveries d
+    const requeued = await this.prisma.$executeRawUnsafe(
+      `UPDATE webhook_deliveries d
        SET status = 'PENDING', attempts = 0, next_attempt_at = now(),
            last_status_code = NULL, last_response_ms = NULL, last_response_body = NULL,
            updated_at = now()
        FROM webhooks w
-       WHERE d.webhook_id = w.id AND ${where.join(' AND ')}`;
-    const requeued = await this.prisma.$executeRawUnsafe(
-      query,
-      ...params,
+       WHERE d.webhook_id = w.id
+         AND w.tenant_id = $1::uuid
+         AND d.status = 'DEAD_LETTER'
+         AND ($2::text IS NULL OR d.topic = $2)
+         AND ($3::uuid IS NULL OR d.webhook_id = $3)`,
+      tenantId,
+      dto.topic ?? null,
+      dto.webhookId ?? null,
     );
     return { requeued: Number(requeued) };
   }

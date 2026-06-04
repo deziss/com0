@@ -57,7 +57,7 @@ export class UsageRecordService {
     const query = `INSERT INTO usage_records
          (tenant_id, project_id, subscription_id, metric, quantity, unit,
           charged_micros_usd, provider, message_id, idempotency_key)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10)
        ON CONFLICT (tenant_id, idempotency_key)
          WHERE idempotency_key IS NOT NULL
        DO NOTHING
@@ -97,10 +97,11 @@ export class UsageRecordService {
     }>,
   ) {
     if (!records.length) return;
+
     const placeholders = records
       .map(
         (_, i) =>
-          `($${i * 10 + 1},$${i * 10 + 2},$${i * 10 + 3},$${i * 10 + 4},$${i * 10 + 5},$${i * 10 + 6},$${i * 10 + 7},$${i * 10 + 8},$${i * 10 + 9},$${i * 10 + 10})`,
+          `($${i * 10 + 1}::uuid,$${i * 10 + 2}::uuid,$${i * 10 + 3}::uuid,$${i * 10 + 4},$${i * 10 + 5},$${i * 10 + 6},$${i * 10 + 7},$${i * 10 + 8},$${i * 10 + 9},$${i * 10 + 10})`,
       )
       .join(',');
     const params = records.flatMap((r) => [
@@ -134,7 +135,7 @@ export class UsageRecordService {
     const query = `SELECT SUM(quantity)::bigint           AS quantity,
               SUM(charged_micros_usd)::bigint AS charged
        FROM   usage_records
-       WHERE  tenant_id   = $1
+       WHERE  tenant_id   = $1::uuid
          AND  metric      = $2
          AND  occurred_at >= $3
          AND  ($4::uuid IS NULL OR subscription_id = $4::uuid)`;
@@ -163,7 +164,7 @@ export class UsageRecordService {
     const query = `SELECT COALESCE(SUM(quantity),0)::bigint           AS quantity,
               COALESCE(SUM(charged_micros_usd),0)::bigint AS charged
        FROM   usage_records
-       WHERE  tenant_id   = $1
+       WHERE  tenant_id   = $1::uuid
          AND  metric      = $2
          AND  occurred_at >= $3
          AND  occurred_at <  $4`;
@@ -180,7 +181,7 @@ export class UsageRecordService {
     const aggQuery = `INSERT INTO usage_aggregates
          (tenant_id, project_id, subscription_id, metric,
           period_start, period_end, quantity, charged_micros_usd)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8)
        ON CONFLICT (tenant_id, metric, period_start, period_end)
        DO UPDATE SET
          quantity           = EXCLUDED.quantity,
@@ -216,7 +217,7 @@ export class UsageRecordService {
   async markBilled(aggregateId: string, stripeUsageRecordId: string) {
     const query = `UPDATE usage_aggregates
        SET stripe_usage_record_id = $2, flushed_at = now(), updated_at = now()
-       WHERE id = $1`;
+       WHERE id = $1::uuid`;
     await this.prisma.$executeRawUnsafe(
       query,
       aggregateId,
@@ -230,7 +231,7 @@ export class UsageRecordService {
               SUM(quantity)::bigint           AS quantity,
               SUM(charged_micros_usd)::bigint AS charged
        FROM   usage_records
-       WHERE  tenant_id = $1 AND occurred_at >= $2
+       WHERE  tenant_id = $1::uuid AND occurred_at >= $2
        GROUP  BY metric
        ORDER  BY metric`;
     const rows = await this.prisma.$queryRawUnsafe<
@@ -256,7 +257,7 @@ export class UsageRecordService {
     const since = new Date(Date.now() - windowDays * 86_400_000);
     const query = `SELECT project_id, SUM(quantity)::bigint AS quantity
        FROM   usage_records
-       WHERE  tenant_id   = $1
+       WHERE  tenant_id   = $1::uuid
          AND  metric      = $2
          AND  occurred_at >= $3
          AND  project_id IS NOT NULL

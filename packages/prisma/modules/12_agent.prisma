@@ -11,35 +11,24 @@ enum AgentKind {
 }
 
 model AIAgent {
-  id                                                         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId                                                   String         @map("tenant_id") @db.Uuid
-  projectId                                                  String         @map("project_id") @db.Uuid
-  slug                                                       String
-  name                                                       String
-  kind                                                       AgentKind
+  id                                                         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                                                   String        @map("tenant_id") @db.Uuid
+  projectId                                                  String        @map("project_id") @db.Uuid
+  name                                                       String        @db.VarChar(120)
   description                                                String?
-  systemPrompt                                               String         @map("system_prompt")
-  modelRef                                                   String         @map("model")
-  modelParamsJson                                            Json?          @map("model_params_json")
-  allowedTools                                               String[]       @default([]) @map("allowed_tools")
-  channels                                                   ChannelKind[]  @default([])
-  knowledgeBaseIds                                           String[]       @default([]) @map("knowledge_base_ids")
-  guardrailJson                                              Json?          @map("guardrail_json")
-  byoKeyEnvVar                                               String?        @map("byo_key_env_var")
-  enabled                                                    Boolean        @default(true)
-  activeVersionId                                            String?        @map("active_version_id") @db.Uuid
-  createdAt                                                  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                                                  DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt                                                  DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  modelRef                                                   String        @default("claude-sonnet-4-6") @map("model") @db.VarChar(80)
+  systemPrompt                                               String?       @map("system_prompt")
+  allowed_tools                                              String[]      @default([])
+  guardrail_json                                             Json          @default("{}")
   graph_json                                                 Json?
-  runs                                                       AgentRun[]
-  versions                                                   AgentVersion[]
-  project                                                    Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tenant                                                     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  agent_versions_ai_agents_active_version_idToagent_versions AgentVersion?  @relation("ai_agents_active_version_idToagent_versions", fields: [activeVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_active_version")
+  activeVersionId                                            String?       @map("active_version_id") @db.Uuid
+  enabled                                                    Boolean       @default(true)
+  createdAt                                                  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                                  DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                                                  DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  tools_json                                                 Json?
+  agent_versions_ai_agents_active_version_idToagent_versions AgentVersion? @relation("ai_agents_active_version_idToagent_versions", fields: [activeVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_active_version")
 
-  @@unique([projectId, slug])
-  @@index([tenantId])
   @@map("ai_agents")
 }
 
@@ -55,7 +44,6 @@ model AgentVersion {
   evalSummaryJson                                       Json?     @map("eval_summary_json")
   createdById                                           String?   @map("created_by_id") @db.Uuid
   createdAt                                             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  agent                                                 AIAgent   @relation(fields: [agentId], references: [id], onDelete: Cascade)
   ai_agents_ai_agents_active_version_idToagent_versions AIAgent[] @relation("ai_agents_active_version_idToagent_versions")
 
   @@unique([agentId, version])
@@ -117,7 +105,6 @@ model AgentRun {
   errorMessage    String?           @map("error_message")
   outputJson      Json?             @map("output_json")
   agent_run_steps agent_run_steps[]
-  agent           AIAgent           @relation(fields: [agentId], references: [id], onDelete: Cascade)
   conversation    Conversation?     @relation(fields: [conversationId], references: [id])
   steps           AgentStep[]
 
@@ -200,25 +187,23 @@ enum KnowledgeBaseStatus {
 }
 
 model KnowledgeBase {
-  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String              @map("tenant_id") @db.Uuid
-  projectId     String              @map("project_id") @db.Uuid
-  name          String
-  description   String?
-  status        KnowledgeBaseStatus @default(PROVISIONING)
-  embedModel    String              @default("bge-large-en-v1.5") @map("embed_model")
-  embedDims     Int                 @default(1024) @map("embed_dims")
-  vectorStore   String              @default("qdrant") @map("vector_store")
-  vectorRef     String?             @map("vector_ref")
-  documentCount Int                 @default(0) @map("document_count")
-  chunkCount    Int                 @default(0) @map("chunk_count")
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  documents     KnowledgeDocument[]
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
+  name           String    @db.VarChar(80)
+  description    String?   @db.VarChar(280)
+  embedModel     String    @default("bge-large-en-v1.5") @map("embed_model") @db.VarChar(80)
+  embedDims      Int       @default(1024) @map("embed_dims")
+  vectorStore    String    @default("qdrant") @map("vector_store") @db.VarChar(40)
+  status         String    @default("PROVISIONING") @db.VarChar(20)
+  doc_count      Int       @default(0)
+  chunkCount     Int       @default(0) @map("chunk_count")
+  last_ingest_at DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deleted_at     DateTime? @db.Timestamptz(6)
+  document_count Int       @default(0)
 
-  @@index([projectId])
   @@map("knowledge_bases")
 }
 
@@ -248,7 +233,6 @@ model KnowledgeDocument {
   metadataJson    Json?          @map("metadata_json")
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  knowledgeBase   KnowledgeBase  @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
 
   @@index([knowledgeBaseId])
   @@index([hashSha256])
@@ -276,6 +260,30 @@ model KnowledgeDocument {
   @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx10")
   @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx11")
   @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx11")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx12")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx12")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx13")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx13")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx14")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx14")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx15")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx15")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx16")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx16")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx17")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx17")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx18")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx18")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx19")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx19")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx20")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx20")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx21")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx21")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx22")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx22")
+  @@index([knowledgeBaseId, createdAt(sort: Desc)], map: "knowledge_documents_knowledge_base_id_created_at_idx23")
+  @@index([knowledgeBaseId, ingestStatus], map: "knowledge_documents_knowledge_base_id_ingest_status_idx23")
   @@map("knowledge_documents")
 }
 
@@ -492,6 +500,18 @@ model agent_team_members {
   @@index([user_id], map: "agent_team_members_user_id_idx10")
   @@index([user_id], map: "agent_team_members_user_id_idx11")
   @@index([user_id], map: "agent_team_members_user_id_idx12")
+  @@index([user_id], map: "agent_team_members_user_id_idx13")
+  @@index([user_id], map: "agent_team_members_user_id_idx14")
+  @@index([user_id], map: "agent_team_members_user_id_idx15")
+  @@index([user_id], map: "agent_team_members_user_id_idx16")
+  @@index([user_id], map: "agent_team_members_user_id_idx17")
+  @@index([user_id], map: "agent_team_members_user_id_idx18")
+  @@index([user_id], map: "agent_team_members_user_id_idx19")
+  @@index([user_id], map: "agent_team_members_user_id_idx20")
+  @@index([user_id], map: "agent_team_members_user_id_idx21")
+  @@index([user_id], map: "agent_team_members_user_id_idx22")
+  @@index([user_id], map: "agent_team_members_user_id_idx23")
+  @@index([user_id], map: "agent_team_members_user_id_idx24")
 }
 
 model agent_teams {

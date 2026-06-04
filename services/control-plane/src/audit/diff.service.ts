@@ -64,7 +64,7 @@ export class AuditDiffService {
        FROM audit_events
        WHERE "tenantId" = $1::uuid
          AND "resourceType" = $2
-         AND "resourceId" = $3::uuid
+         AND "resourceId" = $3
        ORDER BY "createdAt" DESC
        LIMIT $4`,
       input.tenantId,
@@ -143,7 +143,7 @@ export class AuditDiffService {
        FROM audit_events
        WHERE "tenantId" = $1::uuid
          AND "resourceType" = $2
-         AND "resourceId" = $3::uuid
+         AND "resourceId" = $3
        ORDER BY "createdAt" DESC LIMIT 1`,
       input.tenantId,
       input.resourceType,

@@ -67,14 +67,15 @@ CREATE TABLE IF NOT EXISTS voice_quality_metrics (
 
 -- IVR node execution trace (full audit trail per session)
 CREATE TABLE IF NOT EXISTS voice_ivr_trace (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id          UUID DEFAULT gen_random_uuid(),
   session_id  UUID NOT NULL REFERENCES voice_sessions(id) ON DELETE CASCADE,
   node_id     TEXT NOT NULL,
   node_type   TEXT NOT NULL,    -- play | gather | record | transfer | say | recognize | agent | webhook
   input       JSONB NOT NULL DEFAULT '{}',
   output      JSONB NOT NULL DEFAULT '{}',
   entered_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  exited_at   TIMESTAMPTZ
+  exited_at   TIMESTAMPTZ,
+  PRIMARY KEY (id, entered_at)
 ) PARTITION BY RANGE (entered_at);
 CREATE TABLE IF NOT EXISTS voice_ivr_trace_default PARTITION OF voice_ivr_trace DEFAULT;
 CREATE INDEX IF NOT EXISTS voice_ivr_trace_session_idx ON voice_ivr_trace(session_id, entered_at);

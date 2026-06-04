@@ -21,6 +21,7 @@ model User {
   deletedAt             DateTime?               @map("deleted_at") @db.Timestamptz(6)
   failedLoginAttempts   Int                     @default(0) @map("failed_login_attempts") @db.SmallInt
   lockedUntil           DateTime?               @map("locked_until") @db.Timestamptz(6)
+  handle                String?
   agent_team_members    agent_team_members[]
   apiKeys               ApiKey[]                @relation("ApiKeyCreator")
   password_reset_tokens password_reset_tokens[]
@@ -57,6 +58,18 @@ model RefreshToken {
   @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx9")
   @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx10")
   @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx11")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx12")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx13")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx14")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx15")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx16")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx17")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx18")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx19")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx20")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx21")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx22")
+  @@index([userId, createdAt(sort: Desc)], map: "refresh_tokens_user_id_created_at_idx23")
   @@map("refresh_tokens")
 }
 
@@ -166,6 +179,18 @@ model custom_role_permissions {
   @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx10")
   @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx11")
   @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx12")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx13")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx14")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx15")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx16")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx17")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx18")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx19")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx20")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx21")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx22")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx23")
+  @@index([tenant_id, role_name], map: "custom_role_permissions_tenant_id_role_name_idx24")
 }
 
 
@@ -273,6 +298,18 @@ model password_reset_tokens {
   @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx10")
   @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx11")
   @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx12")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx13")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx14")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx15")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx16")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx17")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx18")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx19")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx20")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx21")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx22")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx23")
+  @@index([user_id, created_at(sort: Desc)], map: "password_reset_tokens_user_id_created_at_idx24")
 }
 
 

@@ -16,10 +16,8 @@ CREATE TABLE IF NOT EXISTS deflection_daily (
   avg_handle_time_ms  INT,
   created_at          TIMESTAMPTZ  NOT NULL DEFAULT now(),
   updated_at          TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  CONSTRAINT deflection_daily_tenant_project_day_channel_agent_key UNIQUE NULLS NOT DISTINCT (tenant_id, project_id, day, channel, agent_id)
 );
-
-CREATE UNIQUE INDEX IF NOT EXISTS deflection_daily_tenant_project_day_channel_agent_ux
-  ON deflection_daily (tenant_id, project_id, day, COALESCE(channel,''), COALESCE(agent_id,'00000000-0000-0000-0000-000000000000'::uuid));
 
 CREATE INDEX IF NOT EXISTS deflection_daily_tenant_day_idx
   ON deflection_daily (tenant_id, project_id, day DESC);

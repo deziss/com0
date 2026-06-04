@@ -3,7 +3,7 @@
 -- rolls them up into email_heatmap_* aggregates.
 
 CREATE TABLE IF NOT EXISTS email_tracking_events (
-  id             UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+  id             UUID         DEFAULT gen_random_uuid(),
   tenant_id      UUID         NOT NULL,
   project_id     UUID,
   message_id     UUID,                    -- FK to messages (soft ref for speed)
@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS email_tracking_events (
   ip_address     INET,
   user_agent     TEXT,
   occurred_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
-  created_at     TIMESTAMPTZ  NOT NULL DEFAULT now()
+  created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  PRIMARY KEY (id, occurred_at)
 ) PARTITION BY RANGE (occurred_at);
 
 CREATE TABLE IF NOT EXISTS email_tracking_events_default

@@ -23,85 +23,42 @@ enum MessageStatus {
 }
 
 model Message {
-  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId            String                @map("tenant_id") @db.Uuid
-  projectId           String                @map("project_id") @db.Uuid
-  conversationId      String?               @map("conversation_id") @db.Uuid
-  channel             ChannelKind
-  direction           MessageDirection
-  status              MessageStatus         @default(QUEUED)
-  idempotencyKey      String?               @map("idempotency_key")
-  contactId           String?               @map("contact_id") @db.Uuid
-  templateVersionId   String?               @map("template_version_id") @db.Uuid
-  senderIdentityId    String?               @map("sender_identity_id") @db.Uuid
-  providerKind        ProviderKind?         @map("provider_kind")
-  providerMessageId   String?               @map("provider_message_id")
-  payloadJson         Json                  @map("payload_json")
-  renderedJson        Json?                 @map("rendered_json")
-  toIdentifier        String?               @map("to_identifier")
-  fromIdentifier      String?               @map("from_identifier")
-  subject             String?
-  scheduledFor        DateTime?             @map("scheduled_for") @db.Timestamptz(6)
-  sentAt              DateTime?             @map("sent_at") @db.Timestamptz(6)
-  deliveredAt         DateTime?             @map("delivered_at") @db.Timestamptz(6)
-  readAt              DateTime?             @map("read_at") @db.Timestamptz(6)
-  failedAt            DateTime?             @map("failed_at") @db.Timestamptz(6)
-  failureCode         String?               @map("failure_code")
-  failureMessage      String?               @map("failure_message")
-  costMicrosUsd       BigInt?               @map("cost_micros_usd")
-  attemptCount        Int                   @default(0) @map("attempt_count")
-  bodyDigest          String?               @map("body_digest")
-  bodyLength          Int?                  @map("body_length")
-  bodyEncryptedRef    String?               @map("body_encrypted_ref")
-  provider            String?
-  campaignId          String?               @map("campaign_id") @db.Uuid
-  bodyPreview         String?               @map("body_preview")
-  metadataJson        Json?                 @map("metadata_json")
-  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  message_attachments message_attachments[]
-  messageEvents       MessageEvent[]        @relation("MessageToMessageEvent")
-  conversation        Conversation?         @relation(fields: [conversationId], references: [id])
-  project             Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tenant              Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String         @map("tenant_id") @db.Uuid
+  projectId         String         @map("project_id") @db.Uuid
+  channel           String         @db.VarChar(20)
+  direction         String         @db.VarChar(10)
+  status            String         @default("QUEUED") @db.VarChar(20)
+  idempotencyKey    String?        @map("idempotency_key") @db.VarChar(255)
+  toIdentifier      String?        @map("to_identifier") @db.VarChar(320)
+  fromIdentifier    String?        @map("from_identifier") @db.VarChar(320)
+  subject           String?        @db.VarChar(998)
+  bodyPreview       String?        @map("body_preview") @db.VarChar(255)
+  provider          String?        @db.VarChar(40)
+  providerMessageId String?        @map("provider_message_id") @db.VarChar(255)
+  templateId        String?        @map("template_id") @db.Uuid
+  campaignId        String?        @map("campaign_id") @db.Uuid
+  contactId         String?        @map("contact_id") @db.Uuid
+  costMicrosUsd     BigInt?        @map("cost_micros_usd")
+  metadataJson      Json?          @map("metadata_json")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  failureCode       String?        @map("failure_code")
+  deliveredAt       DateTime?      @map("delivered_at") @db.Timestamptz(6)
+  failedAt          DateTime?      @map("failed_at") @db.Timestamptz(6)
+  conversationId    String?        @map("conversation_id") @db.Uuid
+  providerKind      String?        @map("provider_kind")
+  payloadJson       Json?          @map("payload_json")
+  renderedJson      Json?          @map("rendered_json")
+  senderIdentityId  String?        @map("sender_identity_id") @db.Uuid
+  readAt            DateTime?      @map("read_at") @db.Timestamptz(6)
+  templateVersionId String?        @map("template_version_id") @db.Uuid
+  scheduledFor      DateTime?      @map("scheduled_for") @db.Timestamptz(6)
+  messageEvents     MessageEvent[] @relation("MessageToMessageEvent")
 
-  @@unique([projectId, idempotencyKey])
-  @@index([tenantId, channel, status])
-  @@index([projectId, createdAt(sort: Desc)])
-  @@index([conversationId])
-  @@index([providerMessageId])
-  @@index([contactId])
-  @@index([status, scheduledFor])
   @@index([tenantId, projectId, channel, createdAt(sort: Desc)])
   @@index([tenantId, projectId, contactId, createdAt(sort: Desc)])
   @@index([tenantId, projectId, createdAt(sort: Desc)])
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx1")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx1")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx1")
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx2")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx2")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx2")
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx3")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx3")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx3")
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx4")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx4")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx4")
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx5")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx5")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx5")
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx6")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx6")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx6")
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx7")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx7")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx7")
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx8")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx8")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx8")
-  @@index([tenantId, projectId, channel, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_channel_created_at_idx9")
-  @@index([tenantId, projectId, contactId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_contact_id_created_at_idx9")
-  @@index([tenantId, projectId, createdAt(sort: Desc)], map: "messages_tenant_id_project_id_created_at_idx9")
   @@map("messages")
 }
 
@@ -292,7 +249,6 @@ model message_attachments {
   scan_detail  String?
   scanned_at   DateTime? @db.Timestamptz(6)
   created_at   DateTime  @default(now()) @db.Timestamptz(6)
-  messages     Message   @relation(fields: [message_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   projects     Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   tenants      Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 

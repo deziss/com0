@@ -55,14 +55,15 @@ CREATE INDEX ON knowledge_documents (knowledge_base_id, created_at DESC);
 -- ------------------------------------------------------------------ --
 
 CREATE TABLE knowledge_search_logs (
-  id                UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                UUID          DEFAULT gen_random_uuid(),
   knowledge_base_id UUID          NOT NULL,
   query_text        TEXT          NOT NULL,
   top_k             SMALLINT      NOT NULL DEFAULT 5,
   result_count      SMALLINT      NOT NULL DEFAULT 0,
   latency_ms        INT,
   caller_type       VARCHAR(40),  -- 'agent' | 'api' | 'dashboard'
-  searched_at       TIMESTAMPTZ   NOT NULL DEFAULT now()
+  searched_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
+  PRIMARY KEY (id, searched_at)
 ) PARTITION BY RANGE (searched_at);
 
 CREATE TABLE knowledge_search_logs_default

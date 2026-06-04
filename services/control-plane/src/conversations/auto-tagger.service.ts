@@ -56,7 +56,7 @@ export class ConversationAutoTaggerService {
     opts: { force?: boolean } = {},
   ): Promise<AutoTagResult> {
     const [conv] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
-      `SELECT id, channel, metadata_json FROM conversations
+      `SELECT id, primary_channel AS channel, metadata_json FROM conversations
        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
       conversationId, tenantId, projectId,
     );

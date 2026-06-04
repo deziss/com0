@@ -55,7 +55,7 @@ export class SuggestedRepliesService {
     opts: { force?: boolean } = {},
   ): Promise<SuggestedRepliesResult> {
     const [conversation] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
-      `SELECT id, channel, contact_id FROM conversations
+      `SELECT id, primary_channel AS channel, contact_id FROM conversations
        WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid LIMIT 1`,
       conversationId, tenantId, projectId,
     );

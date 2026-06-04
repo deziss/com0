@@ -150,6 +150,18 @@ model ContactListMember {
   @@index([contactId], map: "contact_list_members_contact_id_idx9")
   @@index([contactId], map: "contact_list_members_contact_id_idx10")
   @@index([contactId], map: "contact_list_members_contact_id_idx11")
+  @@index([contactId], map: "contact_list_members_contact_id_idx12")
+  @@index([contactId], map: "contact_list_members_contact_id_idx13")
+  @@index([contactId], map: "contact_list_members_contact_id_idx14")
+  @@index([contactId], map: "contact_list_members_contact_id_idx15")
+  @@index([contactId], map: "contact_list_members_contact_id_idx16")
+  @@index([contactId], map: "contact_list_members_contact_id_idx17")
+  @@index([contactId], map: "contact_list_members_contact_id_idx18")
+  @@index([contactId], map: "contact_list_members_contact_id_idx19")
+  @@index([contactId], map: "contact_list_members_contact_id_idx20")
+  @@index([contactId], map: "contact_list_members_contact_id_idx21")
+  @@index([contactId], map: "contact_list_members_contact_id_idx22")
+  @@index([contactId], map: "contact_list_members_contact_id_idx23")
   @@map("contact_list_members")
 }
 
@@ -198,18 +210,19 @@ model SuppressionEntry {
 
 
 model consent_definitions {
-  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  project_id    String          @db.Uuid
-  name          String
-  channel       String
-  purpose       String
-  description   String
-  legal_basis   String          @default("CONSENT")
-  version       Int             @default(1)
-  is_current    Boolean         @default(true)
-  locale        String          @default("en")
-  created_at    DateTime        @default(now()) @db.Timestamptz(6)
-  consent_state consent_state[]
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id      String            @db.Uuid
+  name            String
+  channel         String
+  purpose         String
+  description     String
+  legal_basis     String            @default("CONSENT")
+  version         Int               @default(1)
+  is_current      Boolean           @default(true)
+  locale          String            @default("en")
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  consent_records consent_records[]
+  consent_state   consent_state[]
 
   @@unique([project_id, name, version], map: "cd_project_name_version_ux")
 }
@@ -249,21 +262,22 @@ model consent_state {
 }
 
 model contact_channel_preferences {
-  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id         String    @db.Uuid
-  project_id        String    @db.Uuid
-  contact_id        String    @db.Uuid
-  channel           String    @db.VarChar(20)
-  opted_in          Boolean   @default(true)
-  frequency_cap_day Int?      @db.SmallInt
-  quiet_start       DateTime? @db.Time(6)
-  quiet_end         DateTime? @db.Time(6)
-  timezone          String?   @db.VarChar(60)
-  opted_in_at       DateTime? @db.Timestamptz(6)
-  opted_out_at      DateTime? @db.Timestamptz(6)
-  source            String?   @db.VarChar(60)
-  metadata_json     Json?
-  updated_at        DateTime  @default(now()) @db.Timestamptz(6)
+  id                         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                  String                       @db.Uuid
+  project_id                 String                       @db.Uuid
+  contact_id                 String                       @db.Uuid
+  channel                    String                       @db.VarChar(20)
+  opted_in                   Boolean                      @default(true)
+  frequency_cap_day          Int?                         @db.SmallInt
+  quiet_start                DateTime?                    @db.Time(6)
+  quiet_end                  DateTime?                    @db.Time(6)
+  timezone                   String?                      @db.VarChar(60)
+  opted_in_at                DateTime?                    @db.Timestamptz(6)
+  opted_out_at               DateTime?                    @db.Timestamptz(6)
+  source                     String?                      @db.VarChar(60)
+  metadata_json              Json?
+  updated_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  contact_preference_history contact_preference_history[]
 
   @@unique([tenant_id, project_id, contact_id, channel])
   @@index([tenant_id, project_id, channel, opted_in])
@@ -292,6 +306,30 @@ model contact_channel_preferences {
   @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx11")
   @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx12")
   @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx12")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx13")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx13")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx14")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx14")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx15")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx15")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx16")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx16")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx17")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx17")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx18")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx18")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx19")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx19")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx20")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx20")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx21")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx21")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx22")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx22")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx23")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx23")
+  @@index([tenant_id, project_id, channel, opted_in], map: "contact_channel_preferences_tenant_id_project_id_channel__idx24")
+  @@index([tenant_id, project_id, contact_id], map: "contact_channel_preferences_tenant_id_project_id_contact__idx24")
 }
 
 model contact_engagement_scores {
@@ -491,27 +529,56 @@ model consent_grants {
 }
 
 model consent_records {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id                  String              @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id          String              @db.Uuid
+  contact_id          String              @db.Uuid
+  definition_id       String              @db.Uuid
+  action              String
+  consent_given       Boolean
+  channel             String?
+  ip_address_enc      Bytes?
+  user_agent          String?
+  capture_url         String?
+  form_id             String?             @db.Uuid
+  proof_hash          String?
+  occurred_at         DateTime            @default(now()) @db.Timestamptz(6)
+  expires_at          DateTime?           @db.Timestamptz(6)
+  consent_definitions consent_definitions @relation(fields: [definition_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([id, occurred_at])
+  @@index([contact_id, definition_id, occurred_at(sort: Desc)], map: "cr_contact_def_idx")
+  @@index([project_id, occurred_at(sort: Desc)], map: "cr_project_occurred_idx")
 }
 
 model contact_timeline_events {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id              String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id      String   @db.Uuid
+  contact_id      String   @db.Uuid
+  event_type      String
+  channel         String?
+  message_id      String?  @db.Uuid
+  conversation_id String?  @db.Uuid
+  actor_type      String   @default("SYSTEM")
+  actor_id        String?  @db.Uuid
+  summary         String
+  metadata_json   Json     @default("{}")
+  occurred_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([id, occurred_at])
+  @@index([contact_id, occurred_at(sort: Desc)], map: "ctl_contact_occurred_idx")
+  @@index([event_type, occurred_at(sort: Desc)], map: "ctl_event_type_idx")
+  @@index([project_id, occurred_at(sort: Desc)], map: "ctl_project_occurred_idx")
 }
 
 model contact_timeline_pins {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  event_id  String   @db.Uuid
+  pinned_by String   @db.Uuid
+  note      String?
+  pinned_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([event_id, pinned_by])
+  @@index([event_id], map: "ctl_pins_event_idx")
 }
 
 
@@ -640,6 +707,18 @@ model preference_page_tokens {
   @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx10")
   @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx11")
   @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx12")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx13")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx14")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx15")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx16")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx17")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx18")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx19")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx20")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx21")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx22")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx23")
+  @@index([tenant_id, contact_id], map: "preference_page_tokens_tenant_id_contact_id_idx24")
 }
 
 

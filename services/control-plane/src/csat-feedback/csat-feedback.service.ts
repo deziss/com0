@@ -252,7 +252,7 @@ export class CsatFeedbackService {
         `INSERT INTO csat_daily
            (tenant_id, project_id, agent_id, day, csat_responses, csat_score_avg)
          VALUES ($1::uuid, $2::uuid, $3::uuid, CURRENT_DATE, 1, $4)
-         ON CONFLICT (tenant_id, project_id, COALESCE(agent_id, '00000000-0000-0000-0000-000000000000'::uuid), day)
+          ON CONFLICT (tenant_id, project_id, day, channel, agent_id)
          DO UPDATE SET
            csat_responses = csat_daily.csat_responses + 1,
            csat_score_avg = (
@@ -305,7 +305,7 @@ export class CsatFeedbackService {
       `INSERT INTO csat_daily
          (tenant_id, project_id, agent_id, day, nps_responses, nps_score)
        VALUES ($1::uuid, $2::uuid, $3::uuid, CURRENT_DATE, $4, $5)
-       ON CONFLICT (tenant_id, project_id, COALESCE(agent_id, '00000000-0000-0000-0000-000000000000'::uuid), day)
+        ON CONFLICT (tenant_id, project_id, day, channel, agent_id)
        DO UPDATE SET
          nps_responses = $4,
          nps_score     = $5`,

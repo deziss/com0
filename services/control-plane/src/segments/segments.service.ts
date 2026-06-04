@@ -237,12 +237,6 @@ export class SegmentsService {
     spec: { kind: string; channel?: string; within: { days: number } },
   ): Promise<string[]> {
     const days = Math.min(Math.max(spec.within.days, 1), 365);
-    const qParams: unknown[] = [tenantId, projectId, spec.kind, days];
-    let channelFilter = '';
-    if (spec.channel) {
-      qParams.push(spec.channel);
-      channelFilter = `AND m.channel = $${qParams.length}`;
-    }
     const rows = await this.prisma.$queryRawUnsafe<{ contact_id: string }[]>(
       `SELECT DISTINCT m.contact_id
        FROM message_events e
@@ -251,9 +245,9 @@ export class SegmentsService {
          AND m.project_id = $2
          AND e.kind = $3
          AND e.occurred_at > now() - ($4::int * interval '1 day')
-         ${channelFilter}
+         AND ($5::text IS NULL OR m.channel = $5)
          AND m.contact_id IS NOT NULL`,
-      ...qParams,
+      tenantId, projectId, spec.kind, days, spec.channel ?? null,
     );
     return rows.map((r) => r.contact_id);
   }

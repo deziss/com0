@@ -143,22 +143,19 @@ export class SuppressionCsvController {
     // hundreds of thousands of opt-outs.
     const PAGE = 1000;
     let cursor: string | null = null;
+    type Row = { id: string; channel: string; identifier: string; reason: string; metadata_json: unknown };
     while (true) {
-      const params: unknown[] = [tenantId, projectId];
-      const where: string[] = ['tenant_id = $1::uuid', 'project_id = $2::uuid'];
-      if (channelFilter) { params.push(channelFilter); where.push(`channel = $${params.length}`); }
-      if (cursor)        { params.push(cursor);        where.push(`id > $${params.length}::uuid`); }
-      params.push(PAGE);
-      type Row = { id: string; channel: string; identifier: string; reason: string; metadata_json: unknown };
-      const query = `SELECT id, channel, identifier, reason, metadata_json
+      const batch = (await this.prisma.$queryRawUnsafe<Row[]>(
+        `SELECT id, channel, identifier, reason, metadata_json
          FROM suppression_entries
-         WHERE ${where.join(' AND ')}
+         WHERE tenant_id = $1::uuid
+           AND project_id = $2::uuid
+           AND ($3::varchar IS NULL OR channel = $3)
+           AND ($4::uuid IS NULL OR id > $4::uuid)
          ORDER BY id ASC
-         LIMIT $${params.length}`;
-      const batch = await this.prisma.$queryRawUnsafe<Row[]>(
-        query,
-        ...params,
-      );
+         LIMIT $5::int`,
+        tenantId, projectId, channelFilter, cursor, PAGE,
+      )) as Row[];
       if (batch.length === 0) break;
       for (const e of batch) {
         const note =

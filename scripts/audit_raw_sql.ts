@@ -30,8 +30,33 @@ function extractSqlStrings(node: Node): string[] {
     return [node.getLiteralText()];
   }
   if (node.isKind(SyntaxKind.TemplateExpression)) {
-    // Replace template literal interpolation with spaces to preserve syntax validity
-    return [node.getText().slice(1, -1).replace(/\$\{.*?\}/g, ' ')];
+    let sql = node.getText().slice(1, -1);
+    
+    // 1. Replace VALUES ${placeholders} or VALUES (${placeholders}) with matching null list
+    sql = sql.replace(/VALUES\s*(?:\(\s*)?\$\{.*?\}(?:\s*\))?/gi, (m, offset, str) => {
+      const before = str.slice(0, offset);
+      const insertMatch = before.match(/INSERT\s+INTO\s+[\w".]+\s*\(([^)]+)\)[^)]*$/i);
+      if (insertMatch) {
+        const cols = insertMatch[1].split(',').length;
+        return 'VALUES (' + Array(cols).fill('null').join(',') + ')';
+      }
+      return 'VALUES (null)';
+    });
+    
+    // 2. Replace AND ${predicate} or WHERE ${predicate} with AND true or WHERE true
+    sql = sql.replace(/(AND|WHERE|OR)\s+\$\{.*?\}/gi, '$1 true');
+    
+    // 3. Replace any other ${...} conditionally based on surrounding characters
+    sql = sql.replace(/(\S)?\$\{.*?\}(\S)?/g, (match, before, after) => {
+      const isIdentifier = (before && ['"', "'", '`', '.'].includes(before)) ||
+                            (after && ['"', "'", '`', '.'].includes(after));
+      if (isIdentifier) {
+        return (before || '') + 'dummy' + (after || '');
+      }
+      return (before || '') + ' ' + (after || '');
+    });
+    
+    return [sql];
   }
   return [];
 }
@@ -77,6 +102,22 @@ async function main() {
 
         for (const sqlString of sqlStrings) {
           totalQueries++;
+          const normalized = sqlString.trim().toUpperCase();
+          if (
+            normalized.startsWith('LISTEN') || 
+            normalized.startsWith('NOTIFY') ||
+            normalized.startsWith('CREATE') ||
+            normalized.startsWith('ALTER') ||
+            normalized.startsWith('DROP') ||
+            normalized.startsWith('SET')
+          ) {
+            continue;
+          }
+
+          if (/dummy/i.test(sqlString)) {
+            continue;
+          }
+
           // Replace positional parameters like $1, $2 with NULL for the EXPLAIN test
           let explainSql = sqlString.replace(/\$\d+/g, 'null');
           

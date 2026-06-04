@@ -154,10 +154,12 @@ export class RealtimeTilesService implements OnModuleInit, OnModuleDestroy {
        UNION ALL
        SELECT 'sla.breaches_open',
               COUNT(*)::bigint
-         FROM conversation_sla_breaches
-         WHERE tenant_id = $1::uuid
-           AND (project_id = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
-           AND resolved_at IS NULL`,
+         FROM conversation_sla_breaches b
+         JOIN conversations c ON c.id = b.conversation_id
+         JOIN conversation_sla_deadlines d ON d.id = b.deadline_id
+         WHERE b.tenant_id = $1::uuid
+           AND (c.project_id = (SELECT pid FROM proj_filter) OR (SELECT pid FROM proj_filter) IS NULL)
+           AND d.resolved_at IS NULL`,
       tenantId,
       projectId,
     );
@@ -176,7 +178,7 @@ export class RealtimeTilesService implements OnModuleInit, OnModuleDestroy {
     // size=1) just for the listener. The dev path here works because
     // we always reattach before publishing.
     try {
-      await this.prisma.$queryRawUnsafe(`LISTEN com0_tile_updates`);
+      await this.prisma.$executeRaw`LISTEN com0_tile_updates`;
     } catch {
       // Postgres not yet reachable — try again on the next sweep.
     }
@@ -202,10 +204,13 @@ export class RealtimeTilesService implements OnModuleInit, OnModuleDestroy {
        WHERE d.status = 'DEAD_LETTER'
        GROUP BY w.tenant_id, w.project_id
        UNION ALL
-       SELECT tenant_id, project_id,
+       SELECT b.tenant_id, c.project_id,
               'sla.breaches_open', COUNT(*)::bigint
-       FROM conversation_sla_breaches WHERE resolved_at IS NULL
-       GROUP BY tenant_id, project_id`,
+       FROM conversation_sla_breaches b
+       JOIN conversations c ON c.id = b.conversation_id
+       JOIN conversation_sla_deadlines d ON d.id = b.deadline_id
+       WHERE d.resolved_at IS NULL
+       GROUP BY b.tenant_id, c.project_id`,
     );
     const observedAt = new Date().toISOString();
     for (const r of rows) {

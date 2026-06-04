@@ -82,15 +82,14 @@ CREATE INDEX IF NOT EXISTS ab_enrollments_variant_idx
 
 DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 
-        FROM pg_constraint 
-        WHERE conname = 'fk_ab_winner_variant'
-    ) THEN
+    BEGIN
         ALTER TABLE ab_experiments
             ADD CONSTRAINT fk_ab_winner_variant
             FOREIGN KEY (winner_variant_id) REFERENCES ab_variants(id)
             DEFERRABLE INITIALLY DEFERRED;
-    END IF;
+    EXCEPTION
+        WHEN duplicate_object THEN
+            NULL;
+    END;
 END
 $$;

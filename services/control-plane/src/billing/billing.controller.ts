@@ -291,7 +291,7 @@ export class BillingController {
   @Get('credits')
   listCredits(@Param('tenantId') tenantId: string) {
     return this.prisma.$queryRawUnsafe(
-      `SELECT * FROM billing_credits WHERE tenant_id = $1::uuid ORDER BY issued_at DESC LIMIT 50`,
+      `SELECT * FROM billing_credits WHERE tenant_id::text = $1 ORDER BY issued_at DESC LIMIT 50`,
       tenantId
     );
   }
@@ -301,15 +301,15 @@ export class BillingController {
   @ApiOperation({ summary: 'Request a refund on a paid invoice.' })
   async requestRefund(@Param('tenantId') tenantId: string, @Body() dto: RefundDto) {
     const invoiceRows = await this.prisma.$queryRawUnsafe<
-      { id: string; status: string; total_micros: bigint; provider: string; provider_payment_id: string | null }[]
+      { id: string; status: string; }[]
     >(
-      `SELECT id, status, total_micros, provider, provider_payment_id
+      `SELECT id, status
        FROM invoices WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1`,
       dto.invoiceId, tenantId,
     );
     const invoice = invoiceRows[0];
     if (!invoice) throw new NotFoundException('invoice not found');
-    if (invoice.status !== 'paid') throw new BadRequestException('can only refund paid invoices');
+    if (invoice.status !== 'PAID') throw new BadRequestException('can only refund paid invoices');
 
     const rows = await this.prisma.$queryRawUnsafe<Record<string, unknown>[]>(
       `INSERT INTO billing_refunds

@@ -111,6 +111,7 @@ model dnc_entries {
   dnc_registries dnc_registries @relation(fields: [registry_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([registry_id, phone_number])
+  @@unique([registry_id, phone_number], map: "dnc_entries_registry_phone_key")
   @@index([phone_number], map: "dnc_entries_number_idx")
 }
 
@@ -123,6 +124,7 @@ model dnc_entries_hashed {
   dnc_registries dnc_registries @relation(fields: [registry_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([registry_id, hash_full])
+  @@unique([registry_id, hash_full], map: "dnc_entries_hashed_registry_hash_key")
   @@index([hash_prefix], map: "dnc_entries_hashed_prefix_idx")
 }
 
@@ -370,16 +372,17 @@ model link_policies {
 
 
 model stir_shaken_token_log {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id          String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id   String   @db.Uuid
   message_id  String?  @db.Uuid
-  call_id     String?  @db.Uuid
+  call_id     String?
   from_number String
   to_number   String
-  attestation String   @db.VarChar(1)
+  attestation String
   token_hash  String
   created_at  DateTime @default(now()) @db.Timestamptz(6)
-  updated_at  DateTime @default(now()) @db.Timestamptz(6)
 
+  @@id([id, created_at])
   @@index([tenant_id, created_at(sort: Desc)], map: "stir_shaken_token_log_tenant_created_idx")
+  @@index([tenant_id, created_at], map: "ss_token_log_tenant_idx")
 }

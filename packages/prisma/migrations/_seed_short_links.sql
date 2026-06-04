@@ -57,7 +57,7 @@ CREATE INDEX IF NOT EXISTS short_links_expiry_idx
 -- Per-click events. Kept for 90 days then purged (configurable via
 -- per-project retention policy).
 CREATE TABLE IF NOT EXISTS short_link_clicks (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id              UUID DEFAULT gen_random_uuid(),
     link_id         UUID NOT NULL REFERENCES short_links(id) ON DELETE CASCADE,
     contact_id      UUID,
     -- Coarse geo only (country + region code). No city.
@@ -69,7 +69,8 @@ CREATE TABLE IF NOT EXISTS short_link_clicks (
     client_type     TEXT NOT NULL DEFAULT 'UNKNOWN',
     -- Whether this was the first click from this ip_prefix+link combo.
     is_unique       BOOLEAN NOT NULL DEFAULT FALSE,
-    clicked_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    clicked_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (id, clicked_at)
 ) PARTITION BY RANGE (clicked_at);
 -- Monthly partitions created by the maintenance worker.
 CREATE TABLE IF NOT EXISTS short_link_clicks_default

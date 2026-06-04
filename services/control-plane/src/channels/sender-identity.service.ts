@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
 
-import type { SenderKind } from '@com0/prisma';
+export type SenderKind = 'PHONE_LONG_CODE' | 'PHONE_SHORT_CODE' | 'PHONE_TOLL_FREE' | 'ALPHANUMERIC_SENDER_ID' | 'EMAIL_DOMAIN' | 'EMAIL_ADDRESS' | 'WHATSAPP_BUSINESS_NUMBER' | 'RCS_AGENT' | 'PUSH_BUNDLE_IOS' | 'PUSH_PROJECT_ANDROID' | 'SOCIAL_ACCOUNT';
 
 export type SenderStatus = 'PENDING' | 'VERIFYING' | 'VERIFIED' | 'ACTIVE' | 'SUSPENDED' | 'RETIRED' | 'REJECTED';
 

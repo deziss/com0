@@ -232,7 +232,7 @@ export class ContactTagsService {
         (contact_id, tag_id, applied_by_kind, applied_by_id)
        SELECT id, $1::uuid, $2, $3::uuid
        FROM contacts
-       WHERE id = ANY($4::uuid[]) AND "tenantId" = $5::uuid AND "projectId" = $6::uuid
+       WHERE id = ANY($4::uuid[]) AND tenant_id = $5::uuid AND project_id = $6::uuid
        ON CONFLICT (contact_id, tag_id) DO NOTHING`,
       tagRows[0].id,
       input.appliedByKind ?? 'OPERATOR',

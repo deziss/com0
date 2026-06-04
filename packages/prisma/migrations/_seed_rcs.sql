@@ -54,7 +54,7 @@ CREATE INDEX IF NOT EXISTS rcs_capability_expires_idx ON rcs_capability_cache(ex
 
 -- RCS send events for analytics
 CREATE TABLE IF NOT EXISTS rcs_send_events (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id          UUID DEFAULT gen_random_uuid(),
   project_id  UUID NOT NULL,
   account_id  UUID NOT NULL,
   message_id  UUID,
@@ -63,7 +63,8 @@ CREATE TABLE IF NOT EXISTS rcs_send_events (
   status      TEXT NOT NULL,
   fallback_to TEXT,
   provider_event_id TEXT,
-  sent_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+  sent_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id, sent_at)
 ) PARTITION BY RANGE (sent_at);
 CREATE TABLE IF NOT EXISTS rcs_send_events_default PARTITION OF rcs_send_events DEFAULT;
 CREATE INDEX IF NOT EXISTS rcs_send_events_project_idx ON rcs_send_events(project_id, sent_at);

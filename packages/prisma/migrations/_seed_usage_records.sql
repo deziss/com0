@@ -3,7 +3,7 @@
 -- Partitioned monthly for cheap aggregation queries and retention control.
 
 CREATE TABLE IF NOT EXISTS usage_records (
-  id               UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  id               UUID          DEFAULT gen_random_uuid(),
   tenant_id        UUID          NOT NULL,
   project_id       UUID,
   subscription_id  UUID,
@@ -15,10 +15,9 @@ CREATE TABLE IF NOT EXISTS usage_records (
   provider         VARCHAR(40),
   message_id       UUID,
   idempotency_key  VARCHAR(255),
-  occurred_at      TIMESTAMPTZ   NOT NULL DEFAULT now()
-) PARTITION BY RANGE (occurred_at);
-
-CREATE TABLE IF NOT EXISTS usage_records_default PARTITION OF usage_records DEFAULT;
+  occurred_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+  PRIMARY KEY (id)
+);
 
 CREATE UNIQUE INDEX IF NOT EXISTS usage_records_idempotency
   ON usage_records (tenant_id, idempotency_key)

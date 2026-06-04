@@ -18,8 +18,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS cd_project_name_version_ux ON consent_definiti
 CREATE INDEX IF NOT EXISTS cd_project_current_idx ON consent_definitions(project_id) WHERE is_current = true;
 
 -- Contact consent records (one row per contact × definition × grant/revoke)
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' 
+          AND c.relname = 'consent_records'
+          AND c.relkind <> 'p'
+    ) THEN
+        DROP TABLE public.consent_records CASCADE;
+    END IF;
+END
+$$;
+
 CREATE TABLE IF NOT EXISTS consent_records (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id              UUID DEFAULT gen_random_uuid(),
   project_id      UUID NOT NULL,
   contact_id      UUID NOT NULL,
   definition_id   UUID NOT NULL REFERENCES consent_definitions(id),
@@ -33,6 +48,7 @@ CREATE TABLE IF NOT EXISTS consent_records (
   proof_hash      TEXT,            -- SHA-256 of (contactId+definitionId+timestamp+ip)
   occurred_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   expires_at      TIMESTAMPTZ,
+  PRIMARY KEY (id, occurred_at),
   CONSTRAINT cr_action_ck CHECK (action IN ('GRANT','REVOKE','WITHDRAW','EXPIRE'))
 ) PARTITION BY RANGE (occurred_at);
 CREATE TABLE IF NOT EXISTS consent_records_default PARTITION OF consent_records DEFAULT;

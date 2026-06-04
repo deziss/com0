@@ -53,7 +53,6 @@ model Tenant {
   agent_eval_suites                                                       agent_eval_suites[]
   agent_skill_installs                                                    agent_skill_installs[]
   agent_tool_calls                                                        agent_tool_calls[]
-  agents                                                                  AIAgent[]
   api_key_rotations                                                       api_key_rotations[]
   apiKeys                                                                 ApiKey[]
   api_recording_config                                                    api_recording_config?
@@ -100,14 +99,11 @@ model Tenant {
   impersonation_sessions                                                  impersonation_sessions[]
   journey_events                                                          journey_events[]
   kb_ingestion_jobs                                                       kb_ingestion_jobs[]
-  knowledgeBases                                                          KnowledgeBase[]
   lookup_cache                                                            lookup_cache[]
   media_library_folders                                                   media_library_folders[]
   media_library_items                                                     media_library_items[]
   media_transcode_jobs                                                    media_transcode_jobs[]
   message_attachments                                                     message_attachments[]
-  templates                                                               MessageTemplate[]
-  messages                                                                Message[]
   oauth_apps                                                              oauth_apps[]
   oauth_grants                                                            oauth_grants[]
   onboarding_enrollments                                                  onboarding_enrollments?
@@ -212,6 +208,30 @@ model TenantMember {
   @@index([userId], map: "tenant_members_user_id_idx11")
   @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx11")
   @@index([userId], map: "tenant_members_user_id_idx12")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx12")
+  @@index([userId], map: "tenant_members_user_id_idx13")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx13")
+  @@index([userId], map: "tenant_members_user_id_idx14")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx14")
+  @@index([userId], map: "tenant_members_user_id_idx15")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx15")
+  @@index([userId], map: "tenant_members_user_id_idx16")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx16")
+  @@index([userId], map: "tenant_members_user_id_idx17")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx17")
+  @@index([userId], map: "tenant_members_user_id_idx18")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx18")
+  @@index([userId], map: "tenant_members_user_id_idx19")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx19")
+  @@index([userId], map: "tenant_members_user_id_idx20")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx20")
+  @@index([userId], map: "tenant_members_user_id_idx21")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx21")
+  @@index([userId], map: "tenant_members_user_id_idx22")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx22")
+  @@index([userId], map: "tenant_members_user_id_idx23")
+  @@index([tenantId, role], map: "tenant_members_tenant_id_role_idx23")
+  @@index([userId], map: "tenant_members_user_id_idx24")
   @@map("tenant_members")
 }
 
@@ -250,6 +270,7 @@ model SsoConfig {
   createdBy            String?     @map("created_by") @db.Uuid
   createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  enabled              Boolean?
   tenant               Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
@@ -327,6 +348,30 @@ model tenant_locale_settings {
   updated_at                 DateTime @default(now()) @db.Timestamptz(6)
   tenants                    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 

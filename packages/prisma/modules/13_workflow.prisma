@@ -56,6 +56,18 @@ model WorkflowVersion {
   @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx9")
   @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx10")
   @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx11")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx12")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx13")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx14")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx15")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx16")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx17")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx18")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx19")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx20")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx21")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx22")
+  @@index([workflowId, version(sort: Desc)], map: "workflow_versions_workflow_id_version_idx23")
   @@map("workflow_versions")
 }
 
@@ -147,17 +159,34 @@ model workflow_run_steps {
 }
 
 model cascade_executions {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id     String?   @db.Uuid
+  rule_set_id    String?   @db.Uuid
+  contact_id     String?   @db.Uuid
+  trigger_event  String?   @db.VarChar(255)
+  payload_json   Json?
+  status         String?   @default("PENDING") @db.VarChar(50)
+  stopped_reason String?   @db.VarChar(255)
+  completed_at   DateTime? @db.Timestamptz(6)
+  steps_sent     Int?      @default(0)
+  started_at     DateTime? @default(now()) @db.Timestamptz(6)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([project_id, contact_id, started_at], map: "cascade_exec_project_contact_idx")
 }
 
 model cascade_step_executions {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  execution_id String?   @db.Uuid
+  step_id      String?   @db.Uuid
+  channel      String?   @db.VarChar(50)
+  message_id   String?   @db.Uuid
+  status       String?   @db.VarChar(50)
+  skip_reason  String?   @db.VarChar(255)
+  sent_at      DateTime? @db.Timestamptz(6)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([execution_id], map: "cascade_step_exec_exec_idx")
 }

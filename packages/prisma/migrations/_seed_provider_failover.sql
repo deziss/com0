@@ -50,7 +50,7 @@ CREATE INDEX IF NOT EXISTS pcb_state_idx ON provider_circuit_breakers(state) WHE
 
 -- Provider switch events (for audit + cost attribution)
 CREATE TABLE IF NOT EXISTS provider_switch_events (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id              UUID DEFAULT gen_random_uuid(),
   project_id      UUID NOT NULL,
   channel         TEXT NOT NULL,
   message_id      UUID,
@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS provider_switch_events (
   to_provider     TEXT NOT NULL,
   reason          TEXT NOT NULL,   -- CIRCUIT_OPEN | RATE_LIMITED | ERROR | MANUAL | LCR
   slot_order      INTEGER,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id, created_at)
 ) PARTITION BY RANGE (created_at);
 CREATE TABLE IF NOT EXISTS provider_switch_events_default PARTITION OF provider_switch_events DEFAULT;
 CREATE INDEX IF NOT EXISTS pse_project_idx ON provider_switch_events(project_id, created_at DESC);

@@ -104,56 +104,19 @@ enum UsageMetric {
 }
 
 model UsageRecord {
-  id                    String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId              String        @map("tenant_id") @db.Uuid
-  projectId             String        @map("project_id") @db.Uuid
-  metric                UsageMetric
-  quantity              BigInt
-  unit                  String?
-  channel               ChannelKind?
-  subscriptionId        String?       @map("subscription_id") @db.Uuid
-  providerKind          ProviderKind? @map("provider_kind")
-  providerCostMicrosUsd BigInt?       @map("provider_cost_micros_usd")
-  chargedMicrosUsd      BigInt?       @map("charged_micros_usd")
-  currency              String        @default("USD")
-  messageId             String?       @map("message_id") @db.Uuid
-  externalId            String?       @map("external_id")
-  occurredAt            DateTime      @map("occurred_at") @db.Timestamptz(6)
-  aggregatedAt          DateTime?     @map("aggregated_at") @db.Timestamptz(6)
-  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  project               Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  projectId        String?  @map("project_id") @db.Uuid
+  subscriptionId   String?  @map("subscription_id") @db.Uuid
+  metric           String   @db.VarChar(80)
+  quantity         BigInt   @default(1)
+  unit             String   @default("count") @db.VarChar(20)
+  chargedMicrosUsd BigInt?  @map("charged_micros_usd")
+  provider         String?  @db.VarChar(40)
+  messageId        String?  @map("message_id") @db.Uuid
+  idempotency_key  String?  @db.VarChar(255)
+  occurredAt       DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
 
-  @@unique([tenantId, externalId])
-  @@index([tenantId, metric, occurredAt])
-  @@index([projectId, occurredAt])
-  @@index([tenantId, occurredAt(sort: Desc)])
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)])
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx1")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx1")
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx2")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx2")
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx3")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx3")
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx4")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx4")
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx5")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx5")
-  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)])
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx6")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx6")
-  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx1")
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx7")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx7")
-  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx2")
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx8")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx8")
-  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx3")
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx9")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx9")
-  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx4")
-  @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_occurred_at_idx10")
-  @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_id_project_id_metric_occurred_at_idx10")
-  @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_id_subscription_id_occurred_at_idx5")
   @@index([tenantId, occurredAt(sort: Desc)], map: "usage_records_tenant_occurred_idx")
   @@index([tenantId, projectId, metric, occurredAt(sort: Desc)], map: "usage_records_tenant_project_metric_idx")
   @@index([tenantId, subscriptionId, occurredAt(sort: Desc)], map: "usage_records_tenant_sub_idx")
@@ -253,20 +216,32 @@ model usage_alerts {
 }
 
 model billing_credits {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String?   @db.Uuid
+  amount_micros_usd BigInt?
+  reason            String?   @db.VarChar(255)
+  reference_id      String?   @db.VarChar(255)
+  issued_at         DateTime? @db.Timestamptz(6)
+  expires_at        DateTime? @db.Timestamptz(6)
+  created_at        DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime? @default(now()) @db.Timestamptz(6)
 }
 
+
+
+
 model billing_refunds {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoice_id        String?   @db.Uuid
+  tenant_id         String?   @db.Uuid
+  amount_micros_usd BigInt?
+  reason            String?   @db.VarChar(255)
+  status            String?   @db.VarChar(50)
+  requested_at      DateTime? @db.Timestamptz(6)
+  created_at        DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime? @default(now()) @db.Timestamptz(6)
 }
+
 
 
 model cost_anomalies {
@@ -482,11 +457,12 @@ model trial_offers {
 
 
 model fx_rates {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quote_currency String   @db.VarChar(10)
+  rate           Decimal  @db.Decimal(15, 6)
+  recorded_at    DateTime @default(now()) @db.Timestamptz(6)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
 }
 
 

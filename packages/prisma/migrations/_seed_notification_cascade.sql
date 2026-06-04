@@ -52,7 +52,7 @@ CREATE INDEX IF NOT EXISTS cnp_project_idx  ON contact_notification_preferences(
 
 -- Top-level cascade execution (one per notification event + contact)
 CREATE TABLE IF NOT EXISTS cascade_executions (
-  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id             UUID DEFAULT gen_random_uuid(),
   project_id     UUID NOT NULL,
   rule_set_id    UUID NOT NULL,
   contact_id     UUID NOT NULL,
@@ -64,7 +64,8 @@ CREATE TABLE IF NOT EXISTS cascade_executions (
   started_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   completed_at   TIMESTAMPTZ,
   CONSTRAINT cascade_exec_status_ck CHECK (status IN (
-    'RUNNING','COMPLETED','ABORTED','FAILED'))
+    'RUNNING','COMPLETED','ABORTED','FAILED')),
+  PRIMARY KEY (id, started_at)
 ) PARTITION BY RANGE (started_at);
 CREATE TABLE IF NOT EXISTS cascade_executions_default PARTITION OF cascade_executions DEFAULT;
 CREATE INDEX IF NOT EXISTS cascade_exec_project_contact_idx
@@ -73,7 +74,7 @@ CREATE INDEX IF NOT EXISTS cascade_exec_project_contact_idx
 -- Per-step execution rows within a cascade
 CREATE TABLE IF NOT EXISTS cascade_step_executions (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  execution_id UUID NOT NULL REFERENCES cascade_executions(id) ON DELETE CASCADE,
+  execution_id UUID NOT NULL, -- references cascade_executions(id) logically
   step_id      UUID NOT NULL,
   channel      TEXT NOT NULL,
   message_id   UUID,

@@ -71,12 +71,12 @@ export class ConversationExportService {
 
   async export(input: ExportInput): Promise<ExportResult> {
     const [conv] = await this.prisma.$queryRawUnsafe<ConvRow[]>(
-      `SELECT c.id, c.channel, c.status, c.resolved_at, c.created_at, c.metadata_json,
+      `SELECT c.id, c.primary_channel AS channel, c.state AS status, c.resolved_at, c.created_at, c.metadata_json,
               ct.email AS contact_email, ct.phone_e164 AS contact_phone,
               ct.first_name AS contact_first, ct.last_name AS contact_last
        FROM conversations c
        LEFT JOIN contacts ct ON ct.id = c.contact_id
-       WHERE c.id = $1 AND c.tenant_id = $2 AND c.project_id = $3
+       WHERE c.id = $1::uuid AND c.tenant_id = $2::uuid AND c.project_id = $3::uuid
        LIMIT 1`,
       input.conversationId,
       input.tenantId,

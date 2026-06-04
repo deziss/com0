@@ -16,33 +16,33 @@ enum ConversationAssignment {
 }
 
 model Conversation {
-  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId              String                  @map("tenant_id") @db.Uuid
-  projectId             String                  @map("project_id") @db.Uuid
-  contactId             String?                 @map("contact_id") @db.Uuid
-  primaryChannel        ChannelKind             @map("primary_channel")
-  participatingChannels ChannelKind[]           @default([]) @map("participating_channels")
-  state                 ConversationState       @default(OPEN)
-  assignment            ConversationAssignment  @default(UNASSIGNED)
-  assignedUserId        String?                 @map("assigned_user_id") @db.Uuid
-  assignedAgentId       String?                 @map("assigned_agent_id") @db.Uuid
-  aiSummary             String?                 @map("ai_summary")
-  aiSummaryAt           DateTime?               @map("ai_summary_at") @db.Timestamptz(6)
-  sentimentScore        Float?                  @map("sentiment_score")
-  intentLabels          String[]                @default([]) @map("intent_labels")
-  topicLabels           String[]                @default([]) @map("topic_labels")
-  firstResponseAt       DateTime?               @map("first_response_at") @db.Timestamptz(6)
-  resolvedAt            DateTime?               @map("resolved_at") @db.Timestamptz(6)
-  metadataJson          Json?                   @map("metadata_json")
-  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  agentRuns             AgentRun[]
-  conversation_messages conversation_messages[]
-  notes                 ConversationNote[]
-  contact               Contact?                @relation(fields: [contactId], references: [id])
-  project               Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tenant                Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  messages              Message[]
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                String                    @map("tenant_id") @db.Uuid
+  projectId               String                    @map("project_id") @db.Uuid
+  contactId               String?                   @map("contact_id") @db.Uuid
+  primaryChannel          ChannelKind               @map("primary_channel")
+  participatingChannels   ChannelKind[]             @default([]) @map("participating_channels")
+  state                   ConversationState         @default(OPEN)
+  assignment              ConversationAssignment    @default(UNASSIGNED)
+  assignedUserId          String?                   @map("assigned_user_id") @db.Uuid
+  assignedAgentId         String?                   @map("assigned_agent_id") @db.Uuid
+  aiSummary               String?                   @map("ai_summary")
+  aiSummaryAt             DateTime?                 @map("ai_summary_at") @db.Timestamptz(6)
+  sentimentScore          Float?                    @map("sentiment_score")
+  intentLabels            String[]                  @default([]) @map("intent_labels")
+  topicLabels             String[]                  @default([]) @map("topic_labels")
+  firstResponseAt         DateTime?                 @map("first_response_at") @db.Timestamptz(6)
+  resolvedAt              DateTime?                 @map("resolved_at") @db.Timestamptz(6)
+  metadataJson            Json?                     @map("metadata_json")
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  agentRuns               AgentRun[]
+  conversation_messages   conversation_messages[]
+  notes                   ConversationNote[]
+  conversation_status_log conversation_status_log[]
+  contact                 Contact?                  @relation(fields: [contactId], references: [id])
+  project                 Project                   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant                  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, state])
   @@index([projectId, updatedAt(sort: Desc)])
@@ -130,6 +130,30 @@ model conversation_messages {
   @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx11")
   @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx12")
   @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx12")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx13")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx13")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx14")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx14")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx15")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx15")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx16")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx16")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx17")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx17")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx18")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx18")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx19")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx19")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx20")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx20")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx21")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx21")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx22")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx22")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx23")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx23")
+  @@index([conversation_id, sent_at], map: "conversation_messages_conversation_id_sent_at_idx24")
+  @@index([tenant_id, sent_at(sort: Desc)], map: "conversation_messages_tenant_id_sent_at_idx24")
 }
 
 model conversation_reassignments {
@@ -163,6 +187,7 @@ model conversation_sla_breaches {
   overdue_ms                 BigInt                     @default(0)
   agent_id                   String?                    @db.Uuid
   breached_at                DateTime                   @default(now()) @db.Timestamptz(6)
+  project_id                 String?                    @db.Uuid
   conversation_sla_deadlines conversation_sla_deadlines @relation(fields: [deadline_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([tenant_id, breached_at(sort: Desc)], map: "conversation_sla_breaches_tenant_idx")
@@ -311,39 +336,65 @@ model deflection_events {
   @@index([tenant_id, recorded_at(sort: Desc)], map: "deflection_events_tenant_idx")
 }
 
-model csat_daily {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id       String    @db.Uuid
-  project_id      String    @db.Uuid
-  day             DateTime  @db.Date
-  channel         String?   @db.VarChar(20)
-  agent_id        String?   @db.Uuid
-  csat_responses  Int       @default(0)
-  csat_score_avg  Decimal?  @db.Decimal(5, 2)
-  nps_responses   Int       @default(0)
-  nps_score       Decimal?  @db.Decimal(5, 2)
-  created_at      DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+model csat_daily {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String   @db.Uuid
+  project_id     String   @db.Uuid
+  day            DateTime @db.Date
+  channel        String?  @db.VarChar(20)
+  agent_id       String?  @db.Uuid
+  csat_responses Int      @default(0)
+  csat_score_avg Decimal? @db.Decimal(5, 2)
+  nps_responses  Int      @default(0)
+  nps_score      Decimal? @db.Decimal(5, 2)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, project_id, day, channel, agent_id], map: "csat_daily_tenant_project_day_channel_agent_key")
   @@index([tenant_id, project_id, day(sort: Desc)], map: "csat_daily_tenant_day_idx")
 }
 
-model deflection_daily {
-  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id          String    @db.Uuid
-  project_id         String    @db.Uuid
-  day                DateTime  @db.Date
-  channel            String?   @db.VarChar(20)
-  agent_id           String?   @db.Uuid
-  auto_resolved      Int       @default(0)
-  handed_off         Int       @default(0)
-  abandoned          Int       @default(0)
-  total_handled      Int       @default(0)
-  cost_cents         BigInt    @default(0)
-  avg_handle_time_ms Int?
-  created_at         DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at         DateTime  @default(now()) @db.Timestamptz(6)
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+model deflection_daily {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String   @db.Uuid
+  project_id         String   @db.Uuid
+  day                DateTime @db.Date
+  channel            String?  @db.VarChar(20)
+  agent_id           String?  @db.Uuid
+  auto_resolved      Int      @default(0)
+  handed_off         Int      @default(0)
+  abandoned          Int      @default(0)
+  total_handled      Int      @default(0)
+  cost_cents         BigInt   @default(0)
+  avg_handle_time_ms Int?
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, project_id, day, channel, agent_id], map: "deflection_daily_tenant_project_day_channel_agent_key")
   @@index([tenant_id, project_id, day(sort: Desc)], map: "deflection_daily_tenant_day_idx")
 }
 
@@ -397,6 +448,30 @@ model presence_heartbeats {
   @@index([tenant_id, actor_id, recorded_at(sort: Desc)], map: "presence_heartbeats_actor_idx")
   @@index([recorded_at], map: "presence_heartbeats_sweep_idx")
 }
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 

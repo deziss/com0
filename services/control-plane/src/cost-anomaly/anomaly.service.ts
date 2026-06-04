@@ -69,15 +69,23 @@ export class CostAnomalyService {
          GROUP BY project_id, channel, hour
        ),
        baseline AS (
-         SELECT project_id, channel,
-                EXTRACT(HOUR FROM hour) AS hod,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY micros) AS median,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY ABS(micros -
-                  percentile_cont(0.5) WITHIN GROUP (ORDER BY micros) OVER (PARTITION BY project_id, channel, EXTRACT(HOUR FROM hour))
-                )) AS mad
-         FROM hourly
-         WHERE hour < $2::timestamptz
-         GROUP BY project_id, channel, hod
+         SELECT h.project_id, h.channel,
+                EXTRACT(HOUR FROM h.hour) AS hod,
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY h.micros) AS median,
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY ABS(h.micros - med.hod_median)) AS mad
+         FROM hourly h
+         JOIN (
+           SELECT project_id, channel,
+                  EXTRACT(HOUR FROM hour) AS hod,
+                  percentile_cont(0.5) WITHIN GROUP (ORDER BY micros) AS hod_median
+           FROM hourly
+           WHERE hour < $2::timestamptz
+           GROUP BY project_id, channel, EXTRACT(HOUR FROM hour)
+         ) med ON med.project_id = h.project_id
+               AND med.channel   = h.channel
+               AND med.hod       = EXTRACT(HOUR FROM h.hour)
+         WHERE h.hour < $2::timestamptz
+         GROUP BY h.project_id, h.channel, EXTRACT(HOUR FROM h.hour)
        ),
        observed AS (
          SELECT project_id, channel, micros AS observed

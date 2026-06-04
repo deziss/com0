@@ -24,7 +24,8 @@ import {
 } from 'class-validator';
 import { SenderIdentityService } from './sender-identity.service.js';
 import { PrismaService } from '../common/prisma.service.js';
-import type { ChannelKind as PrismaChannelKind, SenderKind as PrismaSenderKind } from '@com0/prisma';
+import type { ChannelKind as PrismaChannelKind } from '@com0/prisma';
+import type { SenderKind } from './sender-identity.service.js';
 
 const CHANNELS = [
   'EMAIL', 'SMS', 'WHATSAPP', 'RCS', 'VOICE', 'PUSH', 'IN_APP',
@@ -40,7 +41,7 @@ const SENDER_KINDS = [
 
 class CreateSenderDto {
   @IsIn(CHANNELS) channel!: PrismaChannelKind;
-  @IsIn(SENDER_KINDS) kind!: PrismaSenderKind;
+  @IsIn(SENDER_KINDS) kind!: SenderKind;
   @IsString() @MinLength(1) identifier!: string;
   @IsOptional() @IsString() displayName?: string;
   @IsOptional() @IsString() @Length(2, 2) countryCode?: string;

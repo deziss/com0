@@ -176,7 +176,7 @@ model dlq_messages {
   tenant_id           String    @db.Uuid
   project_id          String    @db.Uuid
   channel             String
-  message_id          String?   @db.Uuid
+  message_id          String?   @unique(map: "dlq_messages_message_id_unique") @db.Uuid
   idempotency_key     String?
   failure_reason      String
   attempt_log         Json      @default("[]")
@@ -194,6 +194,7 @@ model dlq_messages {
   projects            Project   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   tenants             Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
+  @@unique([tenant_id, idempotency_key])
   @@index([tenant_id, channel, status], map: "dlq_messages_channel_idx")
   @@index([enqueued_at], map: "dlq_messages_sweep_idx")
   @@index([tenant_id, status, enqueued_at(sort: Desc)], map: "dlq_messages_tenant_pending_idx")
@@ -619,30 +620,53 @@ model stream_topics {
   @@unique([tenant_id, topic])
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+
 
 
 model provider_health {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String?   @db.VarChar(255)
-  project_id String?   @db.VarChar(255)
-  created_at DateTime? @db.Timestamptz(6)
-  updated_at DateTime? @db.Timestamptz(6)
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider        String   @db.VarChar(40)
+  channel         String   @db.VarChar(20)
+  status          String   @default("UNKNOWN") @db.VarChar(20)
+  latency_ms      Int?
+  error_rate      Decimal? @db.Decimal(5, 4)
+  last_checked_at DateTime @default(now()) @db.Timestamptz(6)
+  raw_json        Json?
+  tenant_id       String?  @db.Uuid
+  project_id      String?  @db.Uuid
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([provider, channel, last_checked_at(sort: Desc)], map: "ph_provider_channel_idx")
 }
 
 
 
 model provider_switch_events {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id     String?  @db.Uuid
-  project_id    String?  @db.Uuid
-  channel       String   @db.VarChar(50)
+  id            String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id    String   @db.Uuid
+  channel       String
   message_id    String?  @db.Uuid
-  from_provider String   @db.VarChar(50)
-  to_provider   String   @db.VarChar(50)
-  reason        String   @db.VarChar(255)
+  from_provider String?
+  to_provider   String
+  reason        String
   slot_order    Int?
   created_at    DateTime @default(now()) @db.Timestamptz(6)
-  updated_at    DateTime @default(now()) @db.Timestamptz(6)
 
+  @@id([id, created_at])
   @@index([project_id, channel, created_at(sort: Desc)])
+  @@index([project_id, created_at(sort: Desc)], map: "pse_project_idx")
 }

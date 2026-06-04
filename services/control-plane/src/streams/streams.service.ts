@@ -117,7 +117,7 @@ export class StreamsService {
         id: string; kind: string; message_id: string; source: string | null;
         details_json: unknown; occurred_at: Date;
         msg_id: string; channel: string; direction: string; status: string;
-        provider_kind: string | null; provider_message_id: string | null;
+        provider: string | null; provider_message_id: string | null;
         to_identifier: string | null; from_identifier: string | null;
         template_version_id: string | null;
       };
@@ -135,7 +135,7 @@ export class StreamsService {
       }
       const rows = await this.prisma.$queryRawUnsafe<MeRow[]>(
         `SELECT me.id, me.kind, me.message_id, me.source, me.details_json, me.occurred_at,
-                m.id AS msg_id, m.channel, m.direction, m.status, m.provider_kind,
+                m.id AS msg_id, m.channel, m.direction, m.status, m.provider,
                 m.provider_message_id, m.to_identifier, m.from_identifier, m.template_version_id
          FROM message_events me
          JOIN messages m ON m.id = me.message_id
@@ -159,7 +159,7 @@ export class StreamsService {
             channel: e.channel,
             direction: e.direction,
             status: e.status,
-            providerKind: e.provider_kind,
+            providerKind: e.provider,
             providerMessageId: e.provider_message_id,
             toIdentifier: e.to_identifier,
             fromIdentifier: e.from_identifier,
@@ -217,7 +217,8 @@ export class StreamsService {
       const rows = await this.prisma.agentRun
         .findMany({
           where: {
-            agent: { tenantId, projectId },
+            tenantId,
+            projectId,
             ...(cursor
               ? {
                   OR: [

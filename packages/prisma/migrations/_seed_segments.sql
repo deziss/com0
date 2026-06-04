@@ -58,13 +58,14 @@ CREATE INDEX ON segment_membership_cache (contact_id);
 -- ------------------------------------------------------------------ --
 
 CREATE TABLE segment_refresh_log (
-  id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  id              UUID        DEFAULT gen_random_uuid(),
   segment_id      UUID        NOT NULL,
   tenant_id       UUID        NOT NULL,
   contact_count   INT,
   duration_ms     INT,
   triggered_by    VARCHAR(40) NOT NULL DEFAULT 'scheduler',
-  refreshed_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  refreshed_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (id, refreshed_at)
 ) PARTITION BY RANGE (refreshed_at);
 
 CREATE TABLE segment_refresh_log_default

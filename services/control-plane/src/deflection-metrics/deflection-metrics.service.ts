@@ -102,7 +102,7 @@ export class DeflectionMetricsService {
        FROM deflection_events
        WHERE recorded_at >= $1::date AND recorded_at < ($1::date + INTERVAL '1 day')
        GROUP BY tenant_id, project_id, agent_id
-       ON CONFLICT (tenant_id, project_id, COALESCE(agent_id, '00000000-0000-0000-0000-000000000000'::uuid), day)
+       ON CONFLICT (tenant_id, project_id, day, channel, agent_id)
        DO UPDATE SET
          auto_resolved = EXCLUDED.auto_resolved,
          handed_off    = EXCLUDED.handed_off,

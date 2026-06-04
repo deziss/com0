@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS push_topic_subs_project_topic_idx
 
 -- Lightweight send event log (drives unregistered-token cleanup)
 CREATE TABLE IF NOT EXISTS push_send_events (
-  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                UUID DEFAULT gen_random_uuid(),
   project_id        UUID NOT NULL,
   token_id          UUID NOT NULL,
   message_id        UUID,
@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS push_send_events (
   provider_response TEXT,
   sent_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT push_send_status_ck CHECK (status IN (
-    'SENT','DELIVERED','FAILED','UNREGISTERED','RATE_LIMITED'))
+    'SENT','DELIVERED','FAILED','UNREGISTERED','RATE_LIMITED')),
+  PRIMARY KEY (id, sent_at)
 ) PARTITION BY RANGE (sent_at);
 CREATE TABLE IF NOT EXISTS push_send_events_default PARTITION OF push_send_events DEFAULT;
 CREATE INDEX IF NOT EXISTS push_send_events_token_idx ON push_send_events(token_id, sent_at);

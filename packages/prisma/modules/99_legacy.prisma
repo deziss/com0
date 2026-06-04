@@ -9,3 +9,93 @@ model channel_send_limits {
   @@unique([channel_id, window])
   @@index([channel_id])
 }
+
+
+model analytics_events {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String   @db.Uuid
+  project_id    String   @db.Uuid
+  contact_id    String?  @db.Uuid
+  recipient_id  String?  @db.Uuid
+  event         String
+  campaign_id   String?  @db.Uuid
+  link_url      String?
+  channel       String?
+  source        String?
+  metadata_json Json     @default("{}")
+  occurred_at   DateTime @default(now()) @db.Timestamptz(6)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenant_id, project_id, recipient_id, occurred_at(sort: Desc)], map: "analytics_events_recipient")
+  @@index([tenant_id, project_id, occurred_at(sort: Desc)], map: "analytics_events_tenant_project_occurred")
+}
+
+/// This table is a partition table and requires additional setup for migrations. Visit https://pris.ly/d/partition-tables for more info.
+
+
+model contact_preference_history {
+  id                          String                      @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                   String                      @db.Uuid
+  preference_id               String                      @db.Uuid
+  changed_field               String                      @db.VarChar(40)
+  old_value                   String?
+  new_value                   String?
+  changed_by                  String?                     @db.VarChar(60)
+  changed_at                  DateTime                    @default(now()) @db.Timestamptz(6)
+  contact_channel_preferences contact_channel_preferences @relation(fields: [preference_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([id, changed_at])
+  @@index([tenant_id, preference_id, changed_at(sort: Desc)])
+  @@index([tenant_id, preference_id, changed_at(sort: Desc)], map: "contact_preference_history_tenant_id_preference_id_changed_idx1")
+}
+
+/// This table is a partition table and requires additional setup for migrations. Visit https://pris.ly/d/partition-tables for more info.
+
+model conversation_status_log {
+  id              String       @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id String       @db.Uuid
+  tenant_id       String       @db.Uuid
+  old_status      String?      @db.VarChar(20)
+  new_status      String       @db.VarChar(20)
+  changed_by_id   String?      @db.Uuid
+  changed_by_type String       @default("AGENT") @db.VarChar(20)
+  reason          String?      @db.VarChar(280)
+  changed_at      DateTime     @default(now()) @db.Timestamptz(6)
+  conversations   Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([id, changed_at])
+  @@index([tenant_id, conversation_id, changed_at(sort: Desc)])
+  @@index([tenant_id, conversation_id, changed_at(sort: Desc)], map: "conversation_status_log_tenant_id_conversation_id_changed__idx1")
+}
+
+/// This table is a partition table and requires additional setup for migrations. Visit https://pris.ly/d/partition-tables for more info.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+
+model push_send_events {
+  id                String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id        String   @db.Uuid
+  token_id          String   @db.Uuid
+  message_id        String?  @db.Uuid
+  status            String
+  provider_response String?
+  sent_at           DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([id, sent_at])
+  @@index([token_id, sent_at], map: "push_send_events_token_idx")
+}
+
+/// This table is a partition table and requires additional setup for migrations. Visit https://pris.ly/d/partition-tables for more info.
+
+model segment_refresh_log {
+  id            String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  segment_id    String   @db.Uuid
+  tenant_id     String   @db.Uuid
+  contact_count Int?
+  duration_ms   Int?
+  triggered_by  String   @default("scheduler") @db.VarChar(40)
+  refreshed_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([id, refreshed_at])
+  @@index([segment_id, refreshed_at(sort: Desc)])
+  @@index([segment_id, refreshed_at(sort: Desc)], map: "segment_refresh_log_segment_id_refreshed_at_idx1")
+}

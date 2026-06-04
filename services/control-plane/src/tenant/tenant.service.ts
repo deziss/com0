@@ -46,7 +46,7 @@ export class TenantService {
   }) {
     const [tenant] = await this.prisma.$queryRawUnsafe<TenantRow[]>(
       `INSERT INTO tenants (name, slug, status, region)
-       VALUES ($1, $2, 'ACTIVE', $3)
+       VALUES ($1, $2, 'ACTIVE'::"TenantStatus", $3)
        RETURNING *`,
       input.name,
       input.slug,
@@ -54,7 +54,7 @@ export class TenantService {
     );
     await this.prisma.$executeRawUnsafe(
       `INSERT INTO tenant_members (tenant_id, user_id, role, accepted_at)
-       VALUES ($1, $2, 'SUPERADMIN', now())`,
+       VALUES ($1::uuid, $2::uuid, 'SUPERADMIN'::"MemberRole", now())`,
       tenant.id,
       input.ownerUserId,
     );
@@ -88,7 +88,7 @@ export class TenantService {
       `SELECT t.*, tm.role
        FROM tenant_members tm
        JOIN tenants t ON t.id = tm.tenant_id
-       WHERE tm.user_id = $1 AND t.deleted_at IS NULL
+       WHERE tm.user_id = $1::uuid AND t.deleted_at IS NULL
        ORDER BY t.created_at ASC`,
       userId,
     );
@@ -96,7 +96,7 @@ export class TenantService {
 
   async get(id: string) {
     const [row] = await this.prisma.$queryRawUnsafe<TenantRow[]>(
-      `SELECT * FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
+      `SELECT * FROM tenants WHERE id = $1::uuid AND deleted_at IS NULL`,
       id,
     );
     if (!row) throw new BadRequestException('tenant not found');
@@ -133,7 +133,7 @@ export class TenantService {
            razorpay_customer_id = COALESCE($6, razorpay_customer_id),
            max_projects         = COALESCE($7::int, max_projects),
            updated_at           = now()
-       WHERE id = $1 AND deleted_at IS NULL
+       WHERE id = $1::uuid AND deleted_at IS NULL
        RETURNING *`,
       id,
       patch.name ?? null,
@@ -150,7 +150,7 @@ export class TenantService {
   @Audit('tenant.suspend', { resourceType: 'Tenant' })
   async suspend(id: string) {
     await this.prisma.$executeRawUnsafe(
-      `UPDATE tenants SET status = 'SUSPENDED', updated_at = now() WHERE id = $1`,
+      `UPDATE tenants SET status = 'SUSPENDED'::"TenantStatus", updated_at = now() WHERE id = $1::uuid`,
       id,
     );
   }
@@ -158,8 +158,8 @@ export class TenantService {
   @Audit('tenant.delete', { resourceType: 'Tenant' })
   async softDelete(id: string) {
     await this.prisma.$executeRawUnsafe(
-      `UPDATE tenants SET status = 'DELETED', deleted_at = now(), updated_at = now()
-       WHERE id = $1`,
+      `UPDATE tenants SET status = 'DELETED'::"TenantStatus", deleted_at = now(), updated_at = now()
+       WHERE id = $1::uuid`,
       id,
     );
   }
