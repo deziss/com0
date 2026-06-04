@@ -4,10 +4,11 @@ import {
   TrialConversionController,
   TrialConversionAdminController,
 } from './trial-conversion.controller.js';
+import { TrialConversionWorker } from './trial-conversion.worker.js';
 
 @Module({
   controllers: [TrialConversionController, TrialConversionAdminController],
-  providers: [TrialConversionService],
+  providers: [TrialConversionService, TrialConversionWorker],
   exports: [TrialConversionService],
 })
 export class TrialConversionModule {}

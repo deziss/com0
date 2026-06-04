@@ -115,8 +115,16 @@ export class ScheduledMessagesService {
     );
   }
 
+  async getById(id: string): Promise<any | null> {
+    const [row] = await this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT * FROM scheduled_messages WHERE id = $1`, id,
+    );
+    return row ?? null;
+  }
+
   async markSent(id: string, messageId: string) {
-    const msg = await this.get(id, '');
+    const msg = await this.getById(id);
+    if (!msg) return;
     const nextSendAt = this._nextOccurrence(msg);
     const exhausted = msg.max_occurrences && (msg.sent_count + 1) >= msg.max_occurrences;
 
