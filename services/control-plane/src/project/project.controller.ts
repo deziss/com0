@@ -1,13 +1,50 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { ProjectService } from './project.service.js';
 
 class CreateProjectDto {
   @IsString() @MinLength(2) @MaxLength(60) name!: string;
   @IsString() @Matches(/^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/) slug!: string;
   @IsOptional() @IsIn(['DEVELOPMENT', 'STAGING', 'PRODUCTION']) env?: 'DEVELOPMENT' | 'STAGING' | 'PRODUCTION';
+}
+
+class UpdateProjectDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(60) name?: string;
+  @IsOptional() @IsString() @MaxLength(280) description?: string;
+}
+
+class UpdateProjectSettingsDto {
+  @IsOptional() @IsInt() @Min(1) @Max(3650) messageRetentionDays?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(3650) piiRetentionDays?: number;
+  @IsOptional() @IsInt() @Min(0) dailySendCap?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(1) bounceRateThreshold?: number;
+  @IsOptional() @IsString() @Matches(/^\d{2}:\d{2}(:\d{2})?$/) quietHoursStart?: string;
+  @IsOptional() @IsString() @Matches(/^\d{2}:\d{2}(:\d{2})?$/) quietHoursEnd?: string;
+  @IsOptional() @IsString() @MaxLength(2000) unsubscribeFooter?: string;
 }
 
 @ApiTags('projects')
@@ -30,5 +67,38 @@ export class ProjectController {
   @Get(':id')
   get(@Param('tenantId') tenantId: string, @Param('id') id: string) {
     return this.projects.get(tenantId, id);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('tenantId') tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateProjectDto,
+  ) {
+    return this.projects.update(tenantId, id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async archive(@Param('tenantId') tenantId: string, @Param('id') id: string) {
+    await this.projects.softDelete(tenantId, id);
+  }
+
+  @Get(':id/settings')
+  async getSettings(@Param('tenantId') tenantId: string, @Param('id') id: string) {
+    // Validate the project belongs to the tenant before exposing settings.
+    await this.projects.get(tenantId, id);
+    const [row] = await this.projects.getSettings(id);
+    return row ?? null;
+  }
+
+  @Put(':id/settings')
+  async updateSettings(
+    @Param('tenantId') tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateProjectSettingsDto,
+  ) {
+    await this.projects.get(tenantId, id);
+    return this.projects.upsertSettings(id, dto);
   }
 }

@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 
 const SUB_NAV = [
   { slug: 'general', label: 'General' },
+  { slug: 'appearance', label: 'Appearance' },
   { slug: 'api-keys', label: 'API keys' },
   { slug: 'sso', label: 'SSO' },
-  { slug: 'webhooks', label: 'Webhooks' },
   { slug: 'rate-limits', label: 'Rate limits' },
 ];
 

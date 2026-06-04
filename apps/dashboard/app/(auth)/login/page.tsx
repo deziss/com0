@@ -51,7 +51,8 @@ export default function LoginPage() {
       const data = (await res.json()) as { accessToken: string };
       sessionStorage.setItem('com0_access', data.accessToken);
       toast.success('Signed in successfully!');
-      router.push('/');
+      const next = new URLSearchParams(window.location.search).get('next');
+      router.push(next && next.startsWith('/') ? (next as `/${string}`) : '/');
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -252,11 +253,11 @@ export default function LoginPage() {
 }
 
 function SsoButton({ provider, label }: { provider: 'google' | 'microsoft'; label: string }) {
-  const apiBase =
-    (typeof window !== 'undefined' && (window as { __COM0_API__?: string }).__COM0_API__) ||
-    process.env.NEXT_PUBLIC_API_BASE_URL ||
-    'http://localhost:3000';
-  const href = `${apiBase.replace(/\/$/, '')}/v1/auth/sso/${provider}/start?next=${encodeURIComponent('/')}`;
+  // Honor the same ?next= the AuthGuard appends when bouncing here, so SSO
+  // returns the user to the page they originally asked for.
+  const next =
+    (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('next')) || '/';
+  const href = `${apiBase.replace(/\/$/, '')}/v1/auth/sso/${provider}/start?next=${encodeURIComponent(next)}`;
 
   const iconSvg = provider === 'google' ? (
     <svg className="size-5" viewBox="0 0 24 24" fill="none">

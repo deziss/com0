@@ -1,7 +1,12 @@
 // Lightweight typed REST client used by dashboard pages that don't need
 // GraphQL — primarily the send + idempotency-sensitive flows.
+//
+// On a 401 it transparently refreshes the access token once and retries.
+// If the refresh fails the caller gets the original 401 to handle (the
+// AuthGuard will bounce them to /login on the next render).
 
 import { apiBase } from '@/lib/utils';
+import { getAccessToken, refreshAccessToken } from '@/lib/auth';
 
 export interface Com0RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -24,22 +29,14 @@ export class Com0Error extends Error {
 }
 
 export async function api<T>(opts: Com0RequestOptions): Promise<T> {
-  const url = new URL(opts.path.replace(/^\//, ''), `${apiBase}/`);
-  for (const [k, v] of Object.entries(opts.query ?? {})) {
-    if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+  let res = await send(opts, getAccessToken());
+
+  // Token expired mid-session — refresh once and retry.
+  if (res.status === 401) {
+    const fresh = await refreshAccessToken();
+    if (fresh) res = await send(opts, fresh);
   }
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${getAccessToken()}`,
-  };
-  if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
-  const res = await fetch(url, {
-    method: opts.method ?? 'GET',
-    headers,
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-    credentials: 'include',
-    signal: opts.signal,
-  });
+
   if (!res.ok) {
     const raw = await res.json().catch(() => ({}));
     const message = (raw as { message?: string }).message ?? `request failed (${res.status})`;
@@ -49,7 +46,21 @@ export async function api<T>(opts: Com0RequestOptions): Promise<T> {
   return (await res.json()) as T;
 }
 
-function getAccessToken(): string {
-  if (typeof window === 'undefined') return '';
-  return sessionStorage.getItem('com0_access') ?? '';
+function send(opts: Com0RequestOptions, token: string): Promise<Response> {
+  const url = new URL(opts.path.replace(/^\//, ''), `${apiBase}/`);
+  for (const [k, v] of Object.entries(opts.query ?? {})) {
+    if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+  }
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
+  if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+  return fetch(url, {
+    method: opts.method ?? 'GET',
+    headers,
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    credentials: 'include',
+    signal: opts.signal,
+  });
 }

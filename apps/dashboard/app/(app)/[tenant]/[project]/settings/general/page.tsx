@@ -1,12 +1,23 @@
 'use client';
 
-import { use } from 'react';
-import { useQuery } from '@apollo/client';
+import { use, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
+import { api, Com0Error } from '@/lib/api/client';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
+
+interface ProjectRow {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  env: string;
+}
 
 export default function GeneralSettingsPage({
   params,
@@ -14,11 +25,62 @@ export default function GeneralSettingsPage({
   params: Promise<{ tenant: string; project: string }>;
 }) {
   const { tenant, project } = use(params);
+  const router = useRouter();
+  const qc = useQueryClient();
 
-  const { data: projectData } = useQuery<{
+  const { data: projectData } = useApolloQuery<{
     project: { id: string; slug: string; name: string; env: string } | null;
   }>(PROJECT_BY_SLUG, { variables: { tenantId: tenant, slug: project } });
-  const p = projectData?.project;
+  const projectId = projectData?.project?.id;
+
+  // Full row (incl. description) from REST — single source for the editable
+  // fields. Seeded once it lands.
+  const detail = useQuery<ProjectRow>({
+    queryKey: ['project', tenant, projectId],
+    enabled: Boolean(projectId),
+    queryFn: () =>
+      api<ProjectRow>({ method: 'GET', path: `/v1/tenants/${tenant}/projects/${projectId}` }),
+  });
+
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  useEffect(() => {
+    if (detail.data) {
+      setName(detail.data.name ?? '');
+      setDescription(detail.data.description ?? '');
+    }
+  }, [detail.data]);
+
+  const dirty =
+    detail.data != null &&
+    (name.trim() !== (detail.data.name ?? '') ||
+      description.trim() !== (detail.data.description ?? ''));
+
+  const save = useMutation({
+    mutationFn: () =>
+      api<ProjectRow>({
+        method: 'PATCH',
+        path: `/v1/tenants/${tenant}/projects/${projectId}`,
+        body: { name: name.trim(), description: description.trim() },
+      }),
+    onSuccess: () => {
+      toast.success('Project updated');
+      qc.invalidateQueries({ queryKey: ['project', tenant, projectId] });
+    },
+    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
+  });
+
+  const archive = useMutation({
+    mutationFn: () =>
+      api<void>({ method: 'DELETE', path: `/v1/tenants/${tenant}/projects/${projectId}` }),
+    onSuccess: () => {
+      toast.success('Project archived');
+      router.push('/');
+    },
+    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
+  });
+
+  const p = detail.data ?? projectData?.project ?? null;
 
   function copy(s: string) {
     void navigator.clipboard.writeText(s);
@@ -36,11 +98,26 @@ export default function GeneralSettingsPage({
         <div className="grid grid-cols-2 gap-4">
           <div>
             <Label htmlFor="pname">Name</Label>
-            <Input id="pname" value={p?.name ?? ''} disabled />
+            <Input
+              id="pname"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={!detail.data}
+            />
           </div>
           <div>
             <Label htmlFor="pslug">Slug</Label>
             <Input id="pslug" value={p?.slug ?? ''} disabled />
+          </div>
+          <div className="col-span-2">
+            <Label htmlFor="pdesc">Description</Label>
+            <Input
+              id="pdesc"
+              value={description}
+              placeholder="What this project is for"
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={!detail.data}
+            />
           </div>
           <div>
             <Label htmlFor="penv">Environment</Label>
@@ -55,6 +132,11 @@ export default function GeneralSettingsPage({
               </Button>
             </div>
           </div>
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
+            {save.isPending ? 'Saving…' : 'Save changes'}
+          </Button>
         </div>
       </section>
 
@@ -81,8 +163,20 @@ export default function GeneralSettingsPage({
               Sends will fail; data stays addressable for 30 days then is purged.
             </p>
           </div>
-          <Button variant="destructive" disabled>
-            Archive
+          <Button
+            variant="destructive"
+            disabled={!projectId || archive.isPending}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Archive "${p?.name ?? project}"? Sends will stop immediately. This can't be undone from the dashboard.`,
+                )
+              ) {
+                archive.mutate();
+              }
+            }}
+          >
+            {archive.isPending ? 'Archiving…' : 'Archive'}
           </Button>
         </div>
       </section>
