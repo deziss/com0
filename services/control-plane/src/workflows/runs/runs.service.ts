@@ -188,6 +188,67 @@ export class WorkflowRunsService {
     return this.get(input.tenantId, newId);
   }
 
+  // ---------- Event fan-out ---------------------------------------------
+  //
+  // Producers (bounce-handler, inbound-observer, tracking, etc.) call this
+  // best-effort when a domain event fires. We find every PUBLISHED workflow
+  // in the (tenant, project) whose triggers match `eventKind` and create a
+  // RUNNING WorkflowRun for each — the workflow-runtime worker (Temporal in
+  // prod) then drives execution. One bad workflow can't block the others;
+  // callers wrap this in `.catch(() => undefined)` so the fan-out never
+  // breaks the underlying operation.
+  //
+  // Trigger-match is intentionally permissive about the triggers_json shape
+  // because the DSL stores it as free-form jsonb. A workflow matches when
+  // its triggers_json:
+  //   • is a string equal to eventKind, or
+  //   • is an array containing that string, or an object with
+  //     event|kind|type|on === eventKind, or
+  //   • is an object with an `events`/`triggers` array matching by string or
+  //     by event|kind|type|on, or a top-level event|kind|type|on field.
+  // A `"*"` wildcard in any of those positions matches every event.
+  async fireForEvent(input: {
+    tenantId: string;
+    projectId: string;
+    eventKind: string;
+    payload?: Record<string, unknown>;
+  }): Promise<{ runId: string; workflowId: string }[]> {
+    type Row = { id: string; active_version_id: string | null; triggers_json: unknown };
+    const candidates = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT id, active_version_id, triggers_json
+         FROM workflows
+        WHERE tenant_id = $1::uuid AND project_id = $2::uuid
+          AND status = 'PUBLISHED' AND deleted_at IS NULL`,
+      input.tenantId,
+      input.projectId,
+    );
+
+    const matched = candidates.filter((w) => triggerMatches(w.triggers_json, input.eventKind));
+    const out: { runId: string; workflowId: string }[] = [];
+    const payloadJson = JSON.stringify(input.payload ?? {});
+
+    for (const wf of matched) {
+      const runId = crypto.randomUUID();
+      const temporalWorkflowId = `evt-${wf.id}-${runId}`;
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO workflow_runs
+           (id, tenant_id, project_id, workflow_id, workflow_version_id,
+            temporal_workflow_id, status, trigger_kind, trigger_json, input_json)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, 'RUNNING', $7, $8::jsonb, $8::jsonb)`,
+        runId,
+        input.tenantId,
+        input.projectId,
+        wf.id,
+        wf.active_version_id,
+        temporalWorkflowId,
+        input.eventKind,
+        payloadJson,
+      );
+      out.push({ runId, workflowId: wf.id });
+    }
+    return out;
+  }
+
   // ---------- Worker ingest ---------------------------------------------
   //
   // The runtime calls these from inside an activity to attach a step
@@ -231,6 +292,35 @@ export class WorkflowRunsService {
       input.stepRowId,
     );
   }
+}
+
+// Permissive matcher over the free-form triggers_json. See fireForEvent.
+function triggerMatches(triggers: unknown, eventKind: string): boolean {
+  if (triggers == null) return false;
+
+  const matchesAtom = (atom: unknown): boolean => {
+    if (typeof atom === 'string') return atom === eventKind || atom === '*';
+    if (atom && typeof atom === 'object') {
+      const o = atom as Record<string, unknown>;
+      return [o.event, o.kind, o.type, o.on].some(
+        (v) => typeof v === 'string' && (v === eventKind || v === '*'),
+      );
+    }
+    return false;
+  };
+
+  if (typeof triggers === 'string') return matchesAtom(triggers);
+  if (Array.isArray(triggers)) return triggers.some(matchesAtom);
+
+  if (typeof triggers === 'object') {
+    const o = triggers as Record<string, unknown>;
+    if (matchesAtom(o)) return true;
+    for (const key of ['events', 'triggers'] as const) {
+      const arr = o[key];
+      if (Array.isArray(arr) && arr.some(matchesAtom)) return true;
+    }
+  }
+  return false;
 }
 
 interface RawRun {

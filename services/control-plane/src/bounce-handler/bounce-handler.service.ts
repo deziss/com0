@@ -6,6 +6,7 @@ import {
   type EngagementEvent,
 } from '../engagement-score/engagement-score.service.js';
 import { JourneyTimelineService } from '../journey-timeline/journey-timeline.service.js';
+import { WorkflowRunsService } from '../workflows/runs/runs.service.js';
 
 const HARD_BOUNCE_SUBTYPES = ['GENERAL', 'NOEMAIL', 'SUPPRESSED'];
 const AUTO_SUPPRESS_ON = new Set(['HARD_BOUNCE', 'COMPLAINT', 'SPAM_REPORT']);
@@ -38,6 +39,7 @@ export class BounceHandlerService {
     private readonly prisma: PrismaService,
     private readonly engagement: EngagementScoreService,
     private readonly journey: JourneyTimelineService,
+    private readonly workflows: WorkflowRunsService,
   ) {}
 
   // ── Ingest ────────────────────────────────────────────────────────────────
@@ -314,6 +316,24 @@ export class BounceHandlerService {
         eventType: input.eventType,
       },
     });
+
+    // Fan the same event into any PUBLISHED workflow that subscribes to it.
+    // Best-effort: a workflow-fire failure must never break bounce ingest.
+    await this.workflows
+      .fireForEvent({
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        eventKind: kind,
+        payload: {
+          contactId,
+          channel: channel ?? 'email',
+          messageId: input.messageId ?? null,
+          recipient: input.recipient,
+          eventType: input.eventType,
+          bounceCode: input.bounceCode ?? null,
+        },
+      })
+      .catch(() => undefined);
   }
 
   async recordSends(tenantId: string, domain: string, count: number) {
