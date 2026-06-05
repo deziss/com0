@@ -32,7 +32,7 @@ export class SendMessageDto {
   @IsOptional() @IsObject() metadata?: Record<string, unknown>;
 }
 
-class BatchSendDto {
+export class BatchSendDto {
   @ValidateNested({ each: true }) @Type(() => SendMessageDto) messages!: SendMessageDto[];
 }
 
