@@ -64,7 +64,7 @@ export default function NewAgentPage({
         <Button variant="outline" onClick={() => router.push(`/${tenant}/${project}/agents`)}>
           Cancel
         </Button>
-        <Button onClick={() => create.mutate()} disabled={!valid || create.isPending}>
+        <Button onClick={() => create.mutate()} disabled={!valid || create.isPending || !projectId}>
           {create.isPending ? 'Creating…' : 'Create agent'}
         </Button>
       </footer>

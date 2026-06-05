@@ -105,7 +105,7 @@ export default function BulkComposePage({
         const messages = slice.map((row) => buildMessage(channel, row, toColumn, textColumn, templateId, templateVarMap));
         const out = await api<RawBatchOutput>({
           method: 'POST',
-          path: '/v1/messages/batch',
+          path: `/v1/tenants/${tenant}/projects/${projectId}/messages/batch`,
           body: { messages },
         });
         let succeeded = 0;

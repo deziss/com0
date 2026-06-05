@@ -37,10 +37,15 @@ COPY turbo.json turbo.json
 COPY tsconfig.base.json tsconfig.base.json
 COPY biome.json biome.json
 
-# Generate Prisma client if it's in the workspace
-RUN if [ -d "packages/prisma" ]; then \
+RUN --mount=type=cache,target=/root/.cache/prisma \
+    --mount=type=cache,target=/root/.local/share/pnpm/store \
+    if [ -d "packages/prisma" ]; then \
       pnpm turbo run build --filter=@com0/prisma && \
-      DATABASE_URL="postgresql://postgres:postgres@localhost:5432/com0" pnpm --filter @com0/prisma exec prisma generate --schema=schema.prisma; \
+      for i in 1 2 3 4 5; do \
+        echo "Attempting prisma generate (attempt $$i)..." && \
+        DATABASE_URL="postgresql://postgres:postgres@localhost:5432/com0" pnpm --filter @com0/prisma exec prisma generate --schema=schema.prisma && break || \
+        (echo "Prisma generate failed, retrying in 5s..." && sleep 5); \
+      done; \
     fi
 
 # Build the app

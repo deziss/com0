@@ -2,11 +2,13 @@
 
 import { use, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { Calculator, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { MessageCostDrilldown } from '@/components/cost/message-cost-drilldown';
 import { api } from '@/lib/api/client';
+import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 import { cn } from '@/lib/utils';
 
 type Channel = 'EMAIL' | 'SMS' | 'WHATSAPP' | 'PUSH' | 'VOICE' | 'RCS';
@@ -44,6 +46,12 @@ export default function CostCalculatorPage({
 }) {
   const { tenant, project } = use(params);
   const tenantId = tenant;
+
+  const { data: projectData } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
+    variables: { tenantId, slug: project },
+  });
+  const projectId = projectData?.project?.id;
+
   const [channel, setChannel] = useState<Channel>('SMS');
   const [countryCode, setCountryCode] = useState('US');
   const [volume, setVolume] = useState(10000);
@@ -205,7 +213,7 @@ export default function CostCalculatorPage({
         </section>
       ) : null}
 
-      <MessageCostDrilldown tenantId={tenant} projectId={project} />
+      <MessageCostDrilldown tenantId={tenant} projectId={projectId || ''} />
     </div>
   );
 }

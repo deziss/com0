@@ -120,6 +120,8 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
           }
         }
       }
+    } catch (err) {
+      this.logger.error(`failed to publish outbox batch: ${(err as Error).message}`, (err as Error).stack);
     } finally {
       this.running = false;
     }

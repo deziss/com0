@@ -2,6 +2,7 @@
 
 import { use, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { toast } from 'sonner';
 import { Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import { AgentForm, emptyValues, type AgentFormValues } from '@/components/compo
 import { AgentGraphCanvas } from '@/components/workflow/agent-graph-canvas';
 import { EvalSuitePanel } from '@/components/evals/eval-suite-panel';
 import { api, Com0Error } from '@/lib/api/client';
+import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 interface AgentRow {
   id: string;
@@ -33,12 +35,18 @@ export default function EditAgentPage({
   const { tenant, project, id } = use(params);
   const qc = useQueryClient();
 
+  const { data: projectData } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
+    variables: { tenantId: tenant, slug: project },
+  });
+  const projectId = projectData?.project?.id;
+
   const agent = useQuery<AgentRow>({
-    queryKey: ['agent', tenant, project, id],
+    queryKey: ['agent', tenant, projectId, id],
+    enabled: Boolean(projectId),
     queryFn: () =>
       api<AgentRow>({
         method: 'GET',
-        path: `/v1/tenants/${tenant}/projects/${project}/agents/${id}`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/agents/${id}`,
       }),
   });
 
@@ -60,10 +68,11 @@ export default function EditAgentPage({
     : undefined;
 
   const save = useMutation({
-    mutationFn: (v: AgentFormValues) =>
-      api<AgentRow>({
+    mutationFn: (v: AgentFormValues) => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api<AgentRow>({
         method: 'PATCH',
-        path: `/v1/tenants/${tenant}/projects/${project}/agents/${id}`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/agents/${id}`,
         body: {
           name: v.name,
           description: v.description || undefined,
@@ -73,23 +82,26 @@ export default function EditAgentPage({
           allowedTools: v.allowedTools,
           channels: v.channels,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Agent saved');
-      qc.invalidateQueries({ queryKey: ['agent', tenant, project, id] });
+      qc.invalidateQueries({ queryKey: ['agent', tenant, projectId, id] });
     },
     onError: (err) =>
       toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });
 
   const toggleEnabled = useMutation({
-    mutationFn: () =>
-      api<AgentRow>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api<AgentRow>({
         method: 'PATCH',
-        path: `/v1/tenants/${tenant}/projects/${project}/agents/${id}`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/agents/${id}`,
         body: { enabled: !agent.data?.enabled },
-      }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['agent', tenant, project, id] }),
+      });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['agent', tenant, projectId, id] }),
   });
 
   if (agent.isLoading || !agent.data) {
@@ -135,10 +147,10 @@ export default function EditAgentPage({
             to mark it as the entry point.
           </p>
         </header>
-        <AgentGraphCanvas tenantId={tenant} projectId={project} agentId={id} />
+        <AgentGraphCanvas tenantId={tenant} projectId={projectId || ''} agentId={id} />
       </section>
 
-      <EvalSuitePanel tenantId={tenant} projectId={project} agentId={id} />
+      <EvalSuitePanel tenantId={tenant} projectId={projectId || ''} agentId={id} />
     </div>
   );
 }

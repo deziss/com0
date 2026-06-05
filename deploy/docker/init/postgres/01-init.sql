@@ -5,6 +5,7 @@
 CREATE DATABASE com0_shadow;
 CREATE DATABASE langfuse;
 CREATE DATABASE temporal;
+CREATE DATABASE keycloak;
 
 \c com0;
 

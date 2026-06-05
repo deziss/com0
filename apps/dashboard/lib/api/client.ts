@@ -47,7 +47,9 @@ export async function api<T>(opts: Com0RequestOptions): Promise<T> {
 }
 
 function send(opts: Com0RequestOptions, token: string): Promise<Response> {
-  const url = new URL(opts.path.replace(/^\//, ''), `${apiBase}/`);
+  const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+  const base = apiBase.startsWith('http') ? apiBase : `${baseOrigin}${apiBase}`;
+  const url = new URL(opts.path.replace(/^\//, ''), base.endsWith('/') ? base : `${base}/`);
   for (const [k, v] of Object.entries(opts.query ?? {})) {
     if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
   }

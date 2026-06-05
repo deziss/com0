@@ -1,9 +1,10 @@
 'use client';
 
-import { use, useMemo } from 'react';
+import { use, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
@@ -21,6 +22,7 @@ import {
   WhatsAppFields,
 } from '@/components/compose/channel-fields';
 import { api, Com0Error } from '@/lib/api/client';
+import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 interface SendResponse {
   id: string;
@@ -34,9 +36,13 @@ export default function ComposePage({
 }) {
   const { tenant, project } = use(params);
 
-  const idempotencyKey = useMemo(
-    () => (typeof crypto !== 'undefined' ? crypto.randomUUID() : `idem_${Date.now()}`),
-    [],
+  const { data: projectData } = useApolloQuery<{
+    project: { id: string; slug: string; name: string; env: string } | null;
+  }>(PROJECT_BY_SLUG, { variables: { tenantId: tenant, slug: project } });
+  const projectId = projectData?.project?.id;
+
+  const [idempotencyKey, setIdempotencyKey] = useState(() =>
+    typeof crypto !== 'undefined' ? crypto.randomUUID() : `idem_${Date.now()}`,
   );
 
   const {
@@ -54,16 +60,21 @@ export default function ComposePage({
   const channel = watch('channel') as ChannelOption;
 
   const send = useMutation({
-    mutationFn: (values: ComposeFormValues) =>
-      api<SendResponse>({
+    mutationFn: (values: ComposeFormValues) => {
+      if (!projectId) {
+        throw new Error('Project ID not resolved yet');
+      }
+      return api<SendResponse>({
         method: 'POST',
-        path: '/v1/messages',
+        path: `/v1/tenants/${tenant}/projects/${projectId}/messages`,
         body: toApiPayload(values),
         idempotencyKey,
-      }),
+      });
+    },
     onSuccess: (m) => {
       toast.success(`Message ${m.id} queued`);
       reset({ channel, to: '' });
+      setIdempotencyKey(typeof crypto !== 'undefined' ? crypto.randomUUID() : `idem_${Date.now()}`);
     },
     onError: (err) => {
       const message = err instanceof Com0Error ? err.message : (err as Error).message;
@@ -137,7 +148,7 @@ export default function ComposePage({
           <p className="text-xs text-(--color-fg-muted) font-mono">
             Idempotency-Key: <span className="text-(--color-fg)">{idempotencyKey.slice(0, 18)}…</span>
           </p>
-          <Button type="submit" disabled={isSubmitting || send.isPending}>
+          <Button type="submit" disabled={isSubmitting || send.isPending || !projectId}>
             {send.isPending ? 'Sending…' : 'Send'}
           </Button>
         </footer>

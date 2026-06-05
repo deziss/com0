@@ -20,7 +20,7 @@ const CHANNELS = [
   'INSTAGRAM', 'MESSENGER', 'TELEGRAM', 'LINE', 'X_DM', 'DISCORD', 'SLACK_DM',
 ] as const;
 
-class SendMessageDto {
+export class SendMessageDto {
   @IsEnum(CHANNELS) channel!: ChannelKind;
   @IsString() to!: string;
   @IsOptional() @IsString() from?: string;

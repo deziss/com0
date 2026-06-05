@@ -69,7 +69,7 @@ export class SsoController {
     summary: 'Begin an OAuth flow. Redirects the browser to the provider.',
   })
   start(
-    @Param('provider') provider: 'google' | 'microsoft',
+    @Param('provider') provider: 'google' | 'microsoft' | 'keycloak',
     @Query('next') next: string | undefined,
     @Res({ passthrough: false }) res: Response,
   ) {
@@ -106,7 +106,7 @@ export class SsoController {
 
   @Get(':provider/callback')
   async callback(
-    @Param('provider') provider: 'google' | 'microsoft',
+    @Param('provider') provider: 'google' | 'microsoft' | 'keycloak',
     @Query('code') code: string,
     @Query('state') state: string,
     @Req() req: Request,
@@ -161,7 +161,7 @@ export class SsoController {
 
   // ------------------------------------------------------------------ helpers
 
-  private providerCfg(provider: 'google' | 'microsoft'): OAuthProviderCfg {
+  private providerCfg(provider: 'google' | 'microsoft' | 'keycloak'): OAuthProviderCfg {
     if (provider === 'google') {
       return {
         authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -180,6 +180,17 @@ export class SsoController {
         scope: 'openid email profile User.Read',
         clientId: this.cfg.get<string>('MICROSOFT_OAUTH_CLIENT_ID'),
         clientSecret: this.cfg.get<string>('MICROSOFT_OAUTH_CLIENT_SECRET'),
+      };
+    }
+    if (provider === 'keycloak') {
+      const realmUrl = this.cfg.get<string>('KEYCLOAK_OAUTH_REALM_URL');
+      return {
+        authorize: `${realmUrl}/protocol/openid-connect/auth`,
+        token: `${realmUrl}/protocol/openid-connect/token`,
+        userInfo: `${realmUrl}/protocol/openid-connect/userinfo`,
+        scope: 'openid email profile',
+        clientId: this.cfg.get<string>('KEYCLOAK_OAUTH_CLIENT_ID'),
+        clientSecret: this.cfg.get<string>('KEYCLOAK_OAUTH_CLIENT_SECRET'),
       };
     }
     throw new BadRequestException(`unknown provider: ${provider}`);
@@ -224,7 +235,7 @@ export class SsoController {
   }
 
   private async fetchProfile(
-    provider: 'google' | 'microsoft',
+    provider: 'google' | 'microsoft' | 'keycloak',
     accessToken: string,
     cfg: OAuthProviderCfg,
   ): Promise<ProviderProfile> {
@@ -233,7 +244,7 @@ export class SsoController {
     });
     if (!res.ok) throw new BadRequestException(`profile fetch failed: ${res.status}`);
     const raw = (await res.json()) as Record<string, unknown>;
-    if (provider === 'google') {
+    if (provider === 'google' || provider === 'keycloak') {
       return {
         email: String(raw.email ?? ''),
         emailVerified: Boolean(raw.email_verified),
@@ -252,11 +263,11 @@ export class SsoController {
     };
   }
 
-  private async upsertUser(provider: 'google' | 'microsoft', p: ProviderProfile) {
+  private async upsertUser(provider: 'google' | 'microsoft' | 'keycloak', p: ProviderProfile) {
     if (!p.email) throw new BadRequestException('provider returned no email');
 
     return this.prisma.$transaction(async (tx) => {
-      const idpProvider = provider === 'google' ? 'GOOGLE' : 'MICROSOFT';
+      const idpProvider = provider === 'google' ? 'GOOGLE' : provider === 'microsoft' ? 'MICROSOFT' : 'CUSTOM_OIDC';
       const [userRow] = await tx.$queryRawUnsafe<{ id: string; email: string }[]>(
         `INSERT INTO users (email, full_name, avatar_url, email_verified, last_login_at)
          VALUES ($1, $2, $3, $4, now())

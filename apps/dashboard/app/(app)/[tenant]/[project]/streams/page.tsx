@@ -2,12 +2,14 @@
 
 import { use, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { Activity, Copy, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { StreamTokensPanel } from '@/components/streams/stream-tokens-panel';
 import { ReplicationStatusCard } from '@/components/streams/replication-status-card';
+import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 type Topic = 'messages' | 'audit' | 'agent-runs';
 
@@ -46,30 +48,38 @@ export default function StreamsPage({
   const [topic, setTopic] = useState<Topic>('messages');
   const [cursor, setCursor] = useState<string | null>(null);
 
+  const { data: projectData } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
+    variables: { tenantId: tenant, slug: project },
+  });
+  const projectId = projectData?.project?.id;
+
   const topics = useQuery<TopicInfo[]>({
-    queryKey: ['streams.topics', tenant, project],
+    queryKey: ['streams.topics', tenant, projectId],
+    enabled: Boolean(projectId),
     queryFn: () =>
       api<TopicInfo[]>({
         method: 'GET',
-        path: `/v1/tenants/${tenant}/projects/${project}/streams/topics`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/streams/topics`,
       }),
   });
 
   const connection = useQuery<Connection>({
-    queryKey: ['streams.connection', tenant, project],
+    queryKey: ['streams.connection', tenant, projectId],
+    enabled: Boolean(projectId),
     queryFn: () =>
       api<Connection>({
         method: 'GET',
-        path: `/v1/tenants/${tenant}/projects/${project}/streams/connection`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/streams/connection`,
       }),
   });
 
   const events = useQuery<EventsPage>({
-    queryKey: ['streams.events', tenant, project, topic, cursor],
+    queryKey: ['streams.events', tenant, projectId, topic, cursor],
+    enabled: Boolean(projectId),
     queryFn: () =>
       api<EventsPage>({
         method: 'GET',
-        path: `/v1/tenants/${tenant}/projects/${project}/streams/events`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/streams/events`,
         query: { topic, ...(cursor ? { cursor } : {}) },
       }),
   });

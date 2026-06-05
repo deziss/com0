@@ -14,6 +14,7 @@
 
 import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { toast } from 'sonner';
 import { Plus, Save } from 'lucide-react';
 import {
@@ -37,6 +38,7 @@ import {
   type IVRNode as IVRNodeType,
 } from '@/components/ivr/dsl';
 import { api, Com0Error } from '@/lib/api/client';
+import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 interface TemplateVersion {
   id: string;
@@ -74,13 +76,19 @@ export default function IVREditorPage({
   const { tenant, project, flowId } = use(params);
   const qc = useQueryClient();
 
+  const { data: projectData } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
+    variables: { tenantId: tenant, slug: project },
+  });
+  const projectId = projectData?.project?.id;
+
   // The flowId param is a MessageTemplate id whose channel is VOICE.
   const tpl = useQuery<MessageTemplate>({
-    queryKey: ['ivr-template', tenant, project, flowId],
+    queryKey: ['ivr-template', tenant, projectId, flowId],
+    enabled: Boolean(projectId),
     queryFn: () =>
       api<MessageTemplate>({
         method: 'GET',
-        path: `/v1/tenants/${tenant}/projects/${project}/templates/${flowId}`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/templates/${flowId}`,
       }),
   });
 
@@ -146,18 +154,20 @@ export default function IVREditorPage({
   }
 
   const save = useMutation({
-    mutationFn: () =>
-      api<TemplateVersion>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api<TemplateVersion>({
         method: 'POST',
-        path: `/v1/tenants/${tenant}/projects/${project}/templates/${flowId}/versions`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/templates/${flowId}/versions`,
         body: {
           variants: { VOICE: { flow: nodesToFlow(nodes) } },
           activate: true,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('IVR flow saved + activated');
-      qc.invalidateQueries({ queryKey: ['ivr-template', tenant, project, flowId] });
+      qc.invalidateQueries({ queryKey: ['ivr-template', tenant, projectId, flowId] });
     },
     onError: (err) =>
       toast.error(err instanceof Com0Error ? err.message : (err as Error).message),

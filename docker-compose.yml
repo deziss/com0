@@ -107,7 +107,12 @@ services:
       ENCRYPTION_KEY: "1234567890123456789012345678901212345678901234567890123456789012"
       API_PORT: 4000
       NODE_ENV: development
+      KEYCLOAK_OAUTH_REALM_URL: http://localhost:8080/realms/com0
+      KEYCLOAK_OAUTH_CLIENT_ID: com0-client
+      KEYCLOAK_OAUTH_CLIENT_SECRET: com0-client-secret
     ports: ["4000:4000"]
+    extra_hosts:
+      - "localhost:host-gateway"
     networks: ["com0"]
     restart: on-failure
     depends_on:
@@ -137,6 +142,30 @@ services:
     depends_on:
       - control-plane
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.1
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: com0
+      KC_DB_PASSWORD: com0
+      KC_HEALTH_ENABLED: "true"
+    ports: ["8080:8080"]
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+    networks: ["com0"]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep 'HTTP/1.1 200 OK'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 #  realtime-hub:
 #    build:
 #      context: .
@@ -158,3 +187,4 @@ networks:
 volumes:
   postgres-data:
   redis-data:
+  keycloak-data:

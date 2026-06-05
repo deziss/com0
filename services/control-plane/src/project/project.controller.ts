@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Put,
+  Headers,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -25,6 +26,8 @@ import {
   MinLength,
 } from 'class-validator';
 import { ProjectService } from './project.service.js';
+import { MessageService } from '../messaging/message.service.js';
+import { SendMessageDto, BatchSendDto } from '../messaging/message.controller.js';
 
 class CreateProjectDto {
   @IsString() @MinLength(2) @MaxLength(60) name!: string;
@@ -52,7 +55,66 @@ class UpdateProjectSettingsDto {
 @UseGuards(AuthGuard('jwt'))
 @Controller('tenants/:tenantId/projects')
 export class ProjectController {
-  constructor(private readonly projects: ProjectService) {}
+  constructor(
+    private readonly projects: ProjectService,
+    private readonly messages: MessageService,
+  ) {}
+
+  @Post(':id/messages')
+  async sendMessage(
+    @Param('tenantId') tenantId: string,
+    @Param('id') projectId: string,
+    @Body() dto: SendMessageDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    // Validate that the project belongs to the tenant.
+    await this.projects.get(tenantId, projectId);
+    return this.messages.enqueue({
+      tenantId,
+      projectId,
+      channel: dto.channel,
+      to: dto.to,
+      from: dto.from,
+      templateId: dto.templateId,
+      templateVariables: dto.templateVariables,
+      body: dto.body,
+      scheduledFor: dto.scheduledFor ? new Date(dto.scheduledFor) : undefined,
+      idempotencyKey,
+      contactId: dto.contactId,
+      metadata: dto.metadata,
+    });
+  }
+
+  @Post(':id/messages/batch')
+  async sendMessagesBatch(
+    @Param('tenantId') tenantId: string,
+    @Param('id') projectId: string,
+    @Body() dto: BatchSendDto,
+  ) {
+    await this.projects.get(tenantId, projectId);
+    const results: Array<{ ok: boolean; id?: string; error?: string }> = [];
+    for (const m of dto.messages) {
+      try {
+        const created = await this.messages.enqueue({
+          tenantId,
+          projectId,
+          channel: m.channel,
+          to: m.to,
+          from: m.from,
+          templateId: m.templateId,
+          templateVariables: m.templateVariables,
+          body: m.body,
+          scheduledFor: m.scheduledFor ? new Date(m.scheduledFor) : undefined,
+          contactId: m.contactId,
+          metadata: m.metadata,
+        });
+        results.push({ ok: true, id: created.id });
+      } catch (e) {
+        results.push({ ok: false, error: (e as Error).message });
+      }
+    }
+    return { count: results.length, results };
+  }
 
   @Post()
   create(@Param('tenantId') tenantId: string, @Body() dto: CreateProjectDto) {

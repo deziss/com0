@@ -2,6 +2,7 @@
 
 import { use, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { toast } from 'sonner';
 import { Eye, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { JsonEditor } from '@/components/compose/json-editor';
 import { HSMStatusPanel } from '@/components/templates/hsm-status-panel';
 import { api, Com0Error } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
+import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 interface TemplateVersion {
   id: string;
@@ -39,12 +41,18 @@ export default function TemplateEditorPage({
   const { tenant, project, id } = use(params);
   const qc = useQueryClient();
 
+  const { data: projectData } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
+    variables: { tenantId: tenant, slug: project },
+  });
+  const projectId = projectData?.project?.id;
+
   const tpl = useQuery<Template>({
-    queryKey: ['template', tenant, project, id],
+    queryKey: ['template', tenant, projectId, id],
+    enabled: Boolean(projectId),
     queryFn: () =>
       api<Template>({
         method: 'GET',
-        path: `/v1/tenants/${tenant}/projects/${project}/templates/${id}`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/templates/${id}`,
       }),
   });
 
@@ -65,29 +73,33 @@ export default function TemplateEditorPage({
   }, [active]);
 
   const saveAndActivate = useMutation({
-    mutationFn: () =>
-      api<TemplateVersion>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api<TemplateVersion>({
         method: 'POST',
-        path: `/v1/tenants/${tenant}/projects/${project}/templates/${id}/versions`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/templates/${id}/versions`,
         body: { variants, activate: true },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Saved as new version + activated');
-      qc.invalidateQueries({ queryKey: ['template', tenant, project, id] });
+      qc.invalidateQueries({ queryKey: ['template', tenant, projectId, id] });
     },
     onError: (err) =>
       toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });
 
   const activateExisting = useMutation({
-    mutationFn: (versionId: string) =>
-      api({
+    mutationFn: (versionId: string) => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api({
         method: 'POST',
-        path: `/v1/tenants/${tenant}/projects/${project}/templates/${id}/versions/${versionId}/activate`,
-      }),
+        path: `/v1/tenants/${tenant}/projects/${projectId}/templates/${id}/versions/${versionId}/activate`,
+      });
+    },
     onSuccess: () => {
       toast.success('Version activated');
-      qc.invalidateQueries({ queryKey: ['template', tenant, project, id] });
+      qc.invalidateQueries({ queryKey: ['template', tenant, projectId, id] });
     },
   });
 
@@ -96,36 +108,40 @@ export default function TemplateEditorPage({
   // let the server reject if it's not applicable, since that error is the
   // most useful prod feedback when someone forgot to add the variant.
   const submitWA = useMutation({
-    mutationFn: () =>
-      api<{ status: string; metaTemplateId: string | null }>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api<{ status: string; metaTemplateId: string | null }>({
         method: 'POST',
-        path: `/v1/tenants/${tenant}/projects/${project}/templates/${id}/whatsapp/submit`,
-      }),
+        path: `/v1/tenants/${tenant}/projects/${projectId}/templates/${id}/whatsapp/submit`,
+      });
+    },
     onSuccess: (out) => {
       toast.success(
         out.metaTemplateId
           ? `Submitted to Meta (${out.metaTemplateId.slice(0, 12)}…)`
           : 'Marked PENDING locally — connect Meta credentials to submit upstream',
       );
-      qc.invalidateQueries({ queryKey: ['template', tenant, project, id] });
+      qc.invalidateQueries({ queryKey: ['template', tenant, projectId, id] });
     },
     onError: (err) =>
       toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });
 
   const pollWA = useMutation({
-    mutationFn: () =>
-      api<{ status: string; metaTemplateId: string | null; rejectedReason?: string }>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api<{ status: string; metaTemplateId: string | null; rejectedReason?: string }>({
         method: 'GET',
-        path: `/v1/tenants/${tenant}/projects/${project}/templates/${id}/whatsapp/status`,
-      }),
+        path: `/v1/tenants/${tenant}/projects/${projectId}/templates/${id}/whatsapp/status`,
+      });
+    },
     onSuccess: (out) => {
       if (out.rejectedReason) {
         toast.error(`Rejected: ${out.rejectedReason}`);
       } else {
         toast.success(`Status: ${out.status}`);
       }
-      qc.invalidateQueries({ queryKey: ['template', tenant, project, id] });
+      qc.invalidateQueries({ queryKey: ['template', tenant, projectId, id] });
     },
   });
 
@@ -134,15 +150,17 @@ export default function TemplateEditorPage({
   const [preview, setPreview] = useState<unknown>(null);
 
   const renderPreview = useMutation({
-    mutationFn: () =>
-      api<unknown>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api<unknown>({
         method: 'POST',
-        path: `/v1/tenants/${tenant}/projects/${project}/templates/${id}/render`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/templates/${id}/render`,
         body: {
           channel: previewChannel,
           variables: JSON.parse(previewVarsText) as Record<string, unknown>,
         },
-      }),
+      });
+    },
     onSuccess: (result) => setPreview(result),
     onError: (err) =>
       toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
@@ -234,7 +252,7 @@ export default function TemplateEditorPage({
 
         <aside className="space-y-4">
           {tpl.data && hasWhatsAppVariant(active?.variantsJson ?? {}) ? (
-            <HSMStatusPanel tenantId={tenant} projectId={project} templateId={id} />
+            <HSMStatusPanel tenantId={tenant} projectId={projectId || ''} templateId={id} />
           ) : null}
 
           <section className="rounded-xl border border-(--color-border) bg-(--color-bg-elevated) p-4 space-y-3">

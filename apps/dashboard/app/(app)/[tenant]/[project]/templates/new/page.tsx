@@ -69,7 +69,7 @@ export default function NewTemplatePage({
       api<{ id: string; slug: string }>({
         method: 'POST',
         path: `/v1/tenants/${tenant}/projects/${projectId}/templates`,
-        body: { name, slug, description: description || undefined, category, variants },
+        body: { name, slug: slug.trim() || slugSuggested, description: description || undefined, category, variants },
       }),
     onSuccess: (tpl) => {
       toast.success(`Template ${tpl.slug} created`);
@@ -158,7 +158,8 @@ export default function NewTemplatePage({
             !name.trim() ||
             !(slug.trim() || slugSuggested.trim()) ||
             !variantsValid ||
-            create.isPending
+            create.isPending ||
+            !projectId
           }
         >
           {create.isPending ? 'Creating…' : 'Create template'}

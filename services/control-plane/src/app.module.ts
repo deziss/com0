@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { GqlThrottlerGuard } from './common/gql-throttler.guard.js';
 import { APP_GUARD } from '@nestjs/core';
+import { TenantResolutionGuard } from './common/tenant-resolution.guard.js';
+
 
 import { PrometheusModule } from '@willsoto/nestjs-prometheus';
 import { join } from 'node:path';
@@ -372,7 +375,9 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     ContactImportsModule,
     Com0GraphQLModule,
   ],
-  controllers: [HealthController],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: TenantResolutionGuard },
+    { provide: APP_GUARD, useClass: GqlThrottlerGuard },
+  ],
 })
 export class AppModule {}

@@ -18,6 +18,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { GqlExecutionContext } from '@nestjs/graphql';
 import { Observable, tap } from 'rxjs';
 import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -49,7 +50,13 @@ export class AuditInterceptor implements NestInterceptor {
 
   intercept(execCtx: ExecutionContext, next: CallHandler): Observable<unknown> {
     const meta = this.reflector.get<AuditMeta | undefined>(META_AUDIT, execCtx.getHandler());
-    const req = execCtx.switchToHttp().getRequest<Request>();
+    let req: any;
+    if ((execCtx.getType() as string) === 'graphql') {
+      const gqlCtx = GqlExecutionContext.create(execCtx);
+      req = gqlCtx.getContext()?.req;
+    } else {
+      req = execCtx.switchToHttp().getRequest<Request>();
+    }
     const ctx = buildContext(req);
 
     return new Observable((subscriber) => {
@@ -60,11 +67,11 @@ export class AuditInterceptor implements NestInterceptor {
             tap({
               next: (result: unknown) => {
                 if (!meta) return;
-                const tenantId = (req.params as Record<string, string> | undefined)?.tenantId;
-                const projectId = (req.params as Record<string, string> | undefined)?.projectId;
+                const tenantId = (req?.params as Record<string, string> | undefined)?.tenantId;
+                const projectId = (req?.params as Record<string, string> | undefined)?.projectId;
                 const resourceId =
                   (meta.resourceIdParam &&
-                    (req.params as Record<string, string> | undefined)?.[meta.resourceIdParam]) ??
+                    (req?.params as Record<string, string> | undefined)?.[meta.resourceIdParam]) ??
                   pickId(result) ??
                   null;
                 if (!tenantId) return;
@@ -79,12 +86,12 @@ export class AuditInterceptor implements NestInterceptor {
               },
               error: (err: unknown) => {
                 if (!meta) return;
-                const tenantId = (req.params as Record<string, string> | undefined)?.tenantId;
+                const tenantId = (req?.params as Record<string, string> | undefined)?.tenantId;
                 if (!tenantId) return;
                 void this.audit.record({
                   tenantId,
                   projectId:
-                    (req.params as Record<string, string> | undefined)?.projectId ?? null,
+                    (req?.params as Record<string, string> | undefined)?.projectId ?? null,
                   action: meta.action,
                   resourceType: meta.resourceType,
                   outcome: 'FAILURE',
@@ -99,14 +106,14 @@ export class AuditInterceptor implements NestInterceptor {
   }
 }
 
-function buildContext(req: Request): RequestContext {
-  const reqId = (req.headers['x-request-id'] as string | undefined) ?? randomUUID();
-  const ip = (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ?? req.ip;
-  const ua = req.headers['user-agent'] as string | undefined;
+function buildContext(req?: Request): RequestContext {
+  const reqId = (req?.headers?.['x-request-id'] as string | undefined) ?? randomUUID();
+  const ip = (req?.headers?.['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ?? req?.ip;
+  const ua = req?.headers?.['user-agent'] as string | undefined;
 
   // Auth strategies attach to req.user. JWT users have an email; API keys
   // expose tenantId + projectId via ApiKeyPrincipal.
-  const user = req.user as { id?: string; email?: string } | undefined;
+  const user = req?.user as { id?: string; email?: string } | undefined;
   if (user?.id) {
     return {
       requestId: reqId,
@@ -117,7 +124,7 @@ function buildContext(req: Request): RequestContext {
       actorUa: ua,
     };
   }
-  const key = req.user as ApiKeyPrincipal | undefined;
+  const key = req?.user as ApiKeyPrincipal | undefined;
   if (key && 'apiKeyId' in key) {
     return {
       requestId: reqId,

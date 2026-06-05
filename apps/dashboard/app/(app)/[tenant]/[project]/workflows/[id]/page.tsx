@@ -12,6 +12,7 @@
 
 import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { toast } from 'sonner';
 import { Plus, Save, PlayCircle } from 'lucide-react';
 import {
@@ -34,6 +35,7 @@ import { WfNode } from '@/components/workflow/wf-node';
 import { Inspector } from '@/components/workflow/inspector';
 import { dslToFlow, flowToDsl, type FlowEdge, type FlowNode, type WorkflowDSL } from '@/components/workflow/dsl';
 import { api, Com0Error } from '@/lib/api/client';
+import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 interface WorkflowVersion {
   id: string;
@@ -69,12 +71,18 @@ export default function WorkflowEditorPage({
   const { tenant, project, id } = use(params);
   const qc = useQueryClient();
 
+  const { data: projectData } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
+    variables: { tenantId: tenant, slug: project },
+  });
+  const projectId = projectData?.project?.id;
+
   const wf = useQuery<Workflow>({
-    queryKey: ['workflow', tenant, project, id],
+    queryKey: ['workflow', tenant, projectId, id],
+    enabled: Boolean(projectId),
     queryFn: () =>
       api<Workflow>({
         method: 'GET',
-        path: `/v1/tenants/${tenant}/projects/${project}/workflows/${id}`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/workflows/${id}`,
       }),
   });
 
@@ -145,43 +153,49 @@ export default function WorkflowEditorPage({
   }
 
   const save = useMutation({
-    mutationFn: () =>
-      api<Workflow>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api<Workflow>({
         method: 'PATCH',
-        path: `/v1/tenants/${tenant}/projects/${project}/workflows/${id}`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/workflows/${id}`,
         body: {
           name,
           dsl: flowToDsl(nodes, edges),
           activate: true,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Workflow saved');
-      qc.invalidateQueries({ queryKey: ['workflow', tenant, project, id] });
+      qc.invalidateQueries({ queryKey: ['workflow', tenant, projectId, id] });
     },
     onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });
 
   const publish = useMutation({
-    mutationFn: () =>
-      api({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api({
         method: 'PATCH',
-        path: `/v1/tenants/${tenant}/projects/${project}/workflows/${id}`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/workflows/${id}`,
         body: { status: 'PUBLISHED' },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Workflow published');
-      qc.invalidateQueries({ queryKey: ['workflow', tenant, project, id] });
+      qc.invalidateQueries({ queryKey: ['workflow', tenant, projectId, id] });
     },
   });
 
   const trigger = useMutation({
-    mutationFn: () =>
-      api({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project ID not resolved yet');
+      return api({
         method: 'POST',
-        path: `/v1/tenants/${tenant}/projects/${project}/workflows/${id}/trigger`,
+        path: `/v1/tenants/${tenant}/projects/${projectId}/workflows/${id}/trigger`,
         body: { input: { source: 'editor-test' }, triggerSource: 'editor-test' },
-      }),
+      });
+    },
     onSuccess: () => toast.success('Test run started'),
   });
 

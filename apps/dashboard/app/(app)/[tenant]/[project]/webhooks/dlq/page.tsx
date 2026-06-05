@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { api, Com0Error } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
-type Status = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'DEAD';
+type Status = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'DEAD' | 'DEAD_LETTER';
 
 interface Delivery {
   id: string;
@@ -68,7 +68,7 @@ export default function DlqPage({
       api<ListResp>({
         method: 'GET',
         path: `/v1/tenants/${tenantId}/webhook-deliveries`,
-        query: { ...(filter !== 'ALL' ? { status: filter } : {}), limit: 50 },
+        query: { ...(filter !== 'ALL' ? { status: filter === 'DEAD' ? 'DEAD_LETTER' : filter } : {}), limit: 50 },
       }),
   });
 
@@ -352,14 +352,14 @@ function StatusPill({ status }: { status: Status }) {
         'rounded-full px-2 py-0.5 text-[11px] font-medium',
         status === 'SUCCEEDED'
           ? 'bg-(--color-success)/15 text-(--color-success)'
-          : status === 'DEAD'
+          : (status === 'DEAD' || status === 'DEAD_LETTER')
             ? 'bg-(--color-danger)/15 text-(--color-danger)'
             : status === 'FAILED'
               ? 'bg-(--color-warning)/15'
               : 'bg-(--color-bg-muted)',
       )}
     >
-      {status}
+      {status === 'DEAD_LETTER' ? 'DEAD' : status}
     </span>
   );
 }

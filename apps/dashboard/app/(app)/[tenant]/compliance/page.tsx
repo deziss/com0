@@ -9,7 +9,7 @@ interface TenantInfo {
 }
 
 async function getTenant(tenantId: string): Promise<TenantInfo | null> {
-  const baseUrl = process.env.INTERNAL_API_URL ?? 'http://localhost:3000';
+  const baseUrl = process.env.INTERNAL_API_URL ?? process.env.API_BASE_URL ?? 'http://localhost:3000';
   try {
     const res = await fetch(`${baseUrl}/v1/tenants/${tenantId}`, {
       headers: { 'x-internal-service': 'dashboard' },

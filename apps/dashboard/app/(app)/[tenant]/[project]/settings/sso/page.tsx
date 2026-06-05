@@ -16,22 +16,32 @@ import { cn } from '@/lib/utils';
 
 interface SsoConfig {
   id: string;
-  kind: 'SAML' | 'OIDC' | 'GOOGLE' | 'MICROSOFT' | 'KEYCLOAK' | 'AUTH0' | 'LDAP';
-  enabled: boolean;
-  domainHints: string[];
-  configJson: Record<string, unknown>;
+  tenantId: string;
+  name: string;
+  protocol: 'SAML' | 'OIDC';
+  status: 'ACTIVE' | 'TESTING' | 'DISABLED';
+  defaultConfig: boolean;
+  idpMetadataUrl: string | null;
+  spEntityId: string | null;
+  assertionConsumerUrl: string | null;
+  attributeMap: Record<string, string>;
+  issuerUrl: string | null;
+  clientId: string | null;
+  hasClientSecret: boolean;
+  scopes: string[];
+  jitProvisioning: boolean;
+  jitDefaultRole: string;
+  domainHint: string | null;
+  enforced: boolean;
+  enforcedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-const KIND_LABELS: Record<SsoConfig['kind'], string> = {
-  SAML: 'SAML 2.0',
-  OIDC: 'OIDC (custom issuer)',
-  GOOGLE: 'Google Workspace',
-  MICROSOFT: 'Microsoft Entra ID',
-  KEYCLOAK: 'Keycloak',
-  AUTH0: 'Auth0',
-  LDAP: 'LDAP',
+const STATUS_LABELS: Record<SsoConfig['status'], string> = {
+  ACTIVE: 'Active',
+  TESTING: 'Testing',
+  DISABLED: 'Disabled',
 };
 
 export default function SsoSettingsPage({
@@ -47,23 +57,41 @@ export default function SsoSettingsPage({
   const list = useQuery<SsoConfig[]>({
     queryKey: ['sso', tenantId],
     queryFn: () =>
-      api<SsoConfig[]>({ method: 'GET', path: `/v1/tenants/${tenantId}/sso-configs` }),
+      api<SsoConfig[]>({ method: 'GET', path: `/v1/tenants/${tenantId}/sso` }),
   });
 
   const remove = useMutation({
     mutationFn: (id: string) =>
-      api({ method: 'DELETE', path: `/v1/tenants/${tenantId}/sso-configs/${id}` }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['sso', tenantId] }),
+      api({ method: 'DELETE', path: `/v1/tenants/${tenantId}/sso/${id}` }),
+    onSuccess: () => {
+      toast.success('SSO connection removed');
+      qc.invalidateQueries({ queryKey: ['sso', tenantId] });
+    },
+    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });
 
-  const toggle = useMutation({
-    mutationFn: (s: SsoConfig) =>
+  const updateStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: SsoConfig['status'] }) =>
       api({
         method: 'PATCH',
-        path: `/v1/tenants/${tenantId}/sso-configs/${s.id}`,
-        body: { enabled: !s.enabled },
+        path: `/v1/tenants/${tenantId}/sso/${id}`,
+        body: { status },
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sso', tenantId] }),
+    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
+  });
+
+  const enforceSso = useMutation({
+    mutationFn: ({ id, enforce }: { id: string; enforce: boolean }) =>
+      api({
+        method: 'POST',
+        path: `/v1/tenants/${tenantId}/sso/${id}/${enforce ? 'enforce' : 'unenforce'}`,
+      }),
+    onSuccess: () => {
+      toast.success('SSO enforcement updated');
+      qc.invalidateQueries({ queryKey: ['sso', tenantId] });
+    },
+    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });
 
   return (
@@ -107,14 +135,14 @@ export default function SsoSettingsPage({
             {list.data!.map((s) => (
               <article
                 key={s.id}
-                className="px-5 py-4 grid grid-cols-[1fr_auto_auto_auto] gap-4 items-center"
+                className="px-5 py-4 grid grid-cols-[1fr_auto_auto_auto_auto] gap-4 items-center"
               >
                 <div className="min-w-0">
-                  <p className="font-medium">{KIND_LABELS[s.kind]}</p>
+                  <p className="font-medium">{s.name} <span className="text-xs text-(--color-fg-muted)">({s.protocol})</span></p>
                   <p className="text-xs text-(--color-fg-muted)">
-                    Domains:{' '}
-                    {s.domainHints.length > 0 ? (
-                      <code className="font-mono">{s.domainHints.join(', ')}</code>
+                    Domain hint:{' '}
+                    {s.domainHint ? (
+                      <code className="font-mono">{s.domainHint}</code>
                     ) : (
                       <span>not set</span>
                     )}
@@ -123,16 +151,45 @@ export default function SsoSettingsPage({
                 <span
                   className={cn(
                     'rounded-full px-2 py-0.5 text-[11px] font-medium',
-                    s.enabled
+                    s.status === 'ACTIVE'
                       ? 'bg-(--color-success)/15 text-(--color-success)'
+                      : s.status === 'TESTING'
+                      ? 'bg-(--color-brand-500)/15 text-(--color-brand-500)'
                       : 'bg-(--color-bg-muted)',
                   )}
                 >
-                  {s.enabled ? 'enabled' : 'disabled'}
+                  {STATUS_LABELS[s.status]}
                 </span>
-                <Button variant="ghost" size="sm" onClick={() => toggle.mutate(s)}>
-                  {s.enabled ? 'Disable' : 'Enable'}
-                </Button>
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[11px] font-medium',
+                    s.enforced
+                      ? 'bg-(--color-danger)/15 text-(--color-danger)'
+                      : 'bg-(--color-bg-muted)',
+                  )}
+                >
+                  {s.enforced ? 'enforced' : 'not enforced'}
+                </span>
+                <div className="flex gap-2">
+                  <select
+                    value={s.status}
+                    onChange={(e) => updateStatus.mutate({ id: s.id, status: e.target.value as SsoConfig['status'] })}
+                    className="h-8 rounded-md border border-(--color-border) bg-(--color-bg) px-2 text-xs"
+                  >
+                    <option value="TESTING">Testing</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="DISABLED">Disabled</option>
+                  </select>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={s.status !== 'ACTIVE'}
+                    onClick={() => enforceSso.mutate({ id: s.id, enforce: !s.enforced })}
+                  >
+                    {s.enforced ? 'Unenforce' : 'Enforce'}
+                  </Button>
+                </div>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -161,32 +218,49 @@ function AddSsoCard({
   onClose: () => void;
   onAdded: () => void;
 }) {
-  const [kind, setKind] = useState<SsoConfig['kind']>('SAML');
-  const [domains, setDomains] = useState('');
-  const [config, setConfig] = useState('');
+  const [name, setName] = useState('');
+  const [protocol, setProtocol] = useState<'SAML' | 'OIDC'>('SAML');
+  const [domainHint, setDomainHint] = useState('');
+  
+  // SAML fields
+  const [idpMetadataUrl, setIdpMetadataUrl] = useState('');
+  const [idpMetadataXml, setIdpMetadataXml] = useState('');
+  const [assertionConsumerUrl, setAssertionConsumerUrl] = useState('');
+
+  // OIDC fields
+  const [issuerUrl, setIssuerUrl] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
+
   const [error, setError] = useState<string | null>(null);
 
   const create = useMutation({
     mutationFn: () => {
-      let parsed: Record<string, unknown> = {};
-      try {
-        parsed = config.trim() ? (JSON.parse(config) as Record<string, unknown>) : {};
-      } catch (e) {
-        setError((e as Error).message);
-        throw e;
+      if (!name.trim()) {
+        const err = 'Name is required';
+        setError(err);
+        throw new Error(err);
       }
       setError(null);
+      const payload: Record<string, any> = {
+        name: name.trim(),
+        protocol,
+        domainHint: domainHint.trim() || undefined,
+      };
+      if (protocol === 'SAML') {
+        if (idpMetadataUrl.trim()) payload.idpMetadataUrl = idpMetadataUrl.trim();
+        if (idpMetadataXml.trim()) payload.idpMetadataXml = idpMetadataXml.trim();
+        if (assertionConsumerUrl.trim()) payload.assertionConsumerUrl = assertionConsumerUrl.trim();
+      } else {
+        if (issuerUrl.trim()) payload.issuerUrl = issuerUrl.trim();
+        if (clientId.trim()) payload.clientId = clientId.trim();
+        if (clientSecret.trim()) payload.clientSecret = clientSecret.trim();
+      }
+
       return api({
         method: 'POST',
-        path: `/v1/tenants/${tenantId}/sso-configs`,
-        body: {
-          kind,
-          domainHints: domains
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-          config: parsed,
-        },
+        path: `/v1/tenants/${tenantId}/sso`,
+        body: payload,
       });
     },
     onSuccess: () => {
@@ -196,8 +270,6 @@ function AddSsoCard({
     },
     onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });
-
-  const placeholder = useSamlPlaceholder(kind);
 
   return (
     <section className="rounded-xl border border-(--color-border) bg-(--color-bg-elevated) p-5 relative space-y-3">
@@ -211,46 +283,111 @@ function AddSsoCard({
         <X className="size-4" />
       </Button>
       <h2 className="text-base font-semibold">Add SSO connection</h2>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
+        <div className="col-span-2">
+          <Label htmlFor="sname">Name</Label>
+          <Input
+            id="sname"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Okta or Google Workspace"
+          />
+        </div>
         <div>
-          <Label htmlFor="skind">Kind</Label>
+          <Label htmlFor="sprotocol">Protocol</Label>
           <select
-            id="skind"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as SsoConfig['kind'])}
+            id="sprotocol"
+            value={protocol}
+            onChange={(e) => setProtocol(e.target.value as 'SAML' | 'OIDC')}
             className="h-10 w-full rounded-md border border-(--color-border) bg-(--color-bg) px-3 text-sm"
           >
             <option value="SAML">SAML 2.0</option>
-            <option value="OIDC">OIDC (custom issuer)</option>
-            <option value="KEYCLOAK">Keycloak</option>
-            <option value="AUTH0">Auth0</option>
-            <option value="LDAP">LDAP</option>
+            <option value="OIDC">OIDC (OpenID Connect)</option>
           </select>
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label htmlFor="sdom" hint="Comma-separated. Auto-routes users with these email domains.">
-            Email domains
+          <Label htmlFor="sdom" hint="Auto-routes users with this email domain.">
+            Email domain
           </Label>
           <Input
             id="sdom"
-            value={domains}
-            onChange={(e) => setDomains(e.target.value)}
-            placeholder="acme.com, acme-eu.com"
+            value={domainHint}
+            onChange={(e) => setDomainHint(e.target.value)}
+            placeholder="acme.com"
           />
         </div>
       </div>
-      <div>
-        <Label htmlFor="scfg">Strategy config (JSON)</Label>
-        <Textarea
-          id="scfg"
-          rows={10}
-          className="font-mono text-xs"
-          value={config}
-          onChange={(e) => setConfig(e.target.value)}
-          placeholder={placeholder}
-        />
-        {error ? <p className="text-xs text-(--color-danger) mt-1">{error}</p> : null}
-      </div>
+
+      {protocol === 'SAML' ? (
+        <div className="space-y-3">
+          <div>
+            <Label htmlFor="idpUrl">IdP Metadata URL</Label>
+            <Input
+              id="idpUrl"
+              value={idpMetadataUrl}
+              onChange={(e) => setIdpMetadataUrl(e.target.value)}
+              placeholder="https://example.okta.com/app/.../sso/saml/metadata"
+            />
+          </div>
+          <div>
+            <Label htmlFor="idpXml">IdP Metadata XML (alternative to URL)</Label>
+            <Textarea
+              id="idpXml"
+              value={idpMetadataXml}
+              onChange={(e) => setIdpMetadataXml(e.target.value)}
+              placeholder="<md:EntityDescriptor ..."
+            />
+          </div>
+          <div>
+            <Label htmlFor="acsUrl">Assertion Consumer Service (ACS) URL override</Label>
+            <Input
+              id="acsUrl"
+              value={assertionConsumerUrl}
+              onChange={(e) => setAssertionConsumerUrl(e.target.value)}
+              placeholder="https://api.com0.dev/v1/auth/sso/saml/callback"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div>
+            <Label htmlFor="issUrl">Issuer URL</Label>
+            <Input
+              id="issUrl"
+              value={issuerUrl}
+              onChange={(e) => setIssuerUrl(e.target.value)}
+              placeholder="https://accounts.google.com or https://example.auth0.com"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="cId">Client ID</Label>
+              <Input
+                id="cId"
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+                placeholder="your-client-id"
+              />
+            </div>
+            <div>
+              <Label htmlFor="cSecret">Client Secret</Label>
+              <Input
+                id="cSecret"
+                type="password"
+                value={clientSecret}
+                onChange={(e) => setClientSecret(e.target.value)}
+                placeholder="your-client-secret"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {error ? <p className="text-xs text-(--color-danger) mt-1">{error}</p> : null}
+      
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
         <Button onClick={() => create.mutate()} disabled={create.isPending}>
@@ -259,33 +396,4 @@ function AddSsoCard({
       </div>
     </section>
   );
-}
-
-function useSamlPlaceholder(kind: SsoConfig['kind']): string {
-  switch (kind) {
-    case 'SAML':
-      return JSON.stringify(
-        {
-          entryPoint: 'https://your-idp.example.com/saml/sso',
-          issuer: 'com0:tenant:<tenantId>',
-          cert: '-----BEGIN CERTIFICATE-----\\n...\\n-----END CERTIFICATE-----',
-          attributeMap: { email: 'email', fullName: 'displayName' },
-        },
-        null,
-        2,
-      );
-    case 'OIDC':
-      return JSON.stringify(
-        {
-          issuer: 'https://your-idp.example.com',
-          clientId: 'your-client-id',
-          clientSecret: 'your-client-secret',
-          scope: 'openid email profile',
-        },
-        null,
-        2,
-      );
-    default:
-      return '{}';
-  }
 }
