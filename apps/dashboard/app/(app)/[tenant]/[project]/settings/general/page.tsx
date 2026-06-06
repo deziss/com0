@@ -75,7 +75,7 @@ export default function GeneralSettingsPage({
       api<void>({ method: 'DELETE', path: `/v1/tenants/${tenant}/projects/${projectId}` }),
     onSuccess: () => {
       toast.success('Project archived');
-      router.push('/');
+      router.push(`/${tenant}`);
     },
     onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });

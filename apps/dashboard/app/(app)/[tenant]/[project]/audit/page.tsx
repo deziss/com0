@@ -2,6 +2,7 @@
 
 import { use, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Search, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,6 +58,12 @@ export default function AuditPage({
   const verify = useMutation({
     mutationFn: () =>
       api<VerifyResult>({ method: 'GET', path: `/v1/tenants/${tenantId}/audit/verify` }),
+    onSuccess: (result) => {
+      if (!result.ok) {
+        toast.warning(`Chain broken at event ${result.brokenAt?.slice(0, 8) ?? 'unknown'}`);
+      }
+    },
+    onError: (err) => toast.error((err as Error).message),
   });
 
   const filtered = (list.data ?? []).filter((e) =>

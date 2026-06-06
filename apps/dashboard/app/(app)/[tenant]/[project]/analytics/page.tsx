@@ -59,7 +59,7 @@ export default function AnalyticsPage({
 }) {
   const { tenant, project } = use(params);
   const tenantId = tenant;
-  const [window, setWindow] = useState<Window>('24h');
+  const [timeWindow, setTimeWindow] = useState<Window>('24h');
 
   const { data: projectData } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
     variables: { tenantId, slug: project },
@@ -67,35 +67,36 @@ export default function AnalyticsPage({
   const projectId = projectData?.project?.id;
 
   const volume = useQuery<VolumeRow[]>({
-    queryKey: ['analytics-volume', tenantId, projectId, window],
+    queryKey: ['analytics-volume', tenantId, projectId, timeWindow],
     enabled: Boolean(projectId),
     queryFn: () =>
       api<VolumeRow[]>({
         method: 'GET',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/analytics/volume`,
-        query: { window },
+        query: { window: timeWindow },
       }),
   });
 
   const deliv = useQuery<DeliverabilityRow[]>({
-    queryKey: ['analytics-deliv', tenantId, projectId, window],
+    queryKey: ['analytics-deliv', tenantId, projectId, timeWindow],
     enabled: Boolean(projectId),
     queryFn: () =>
       api<DeliverabilityRow[]>({
         method: 'GET',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/analytics/deliverability`,
-        query: { window },
+        query: { window: timeWindow },
       }),
   });
 
+  const spendWindow = timeWindow === '1h' ? '24h' : timeWindow;
   const spend = useQuery<SpendRow[]>({
-    queryKey: ['analytics-spend', tenantId, projectId, window === '1h' ? '24h' : window],
+    queryKey: ['analytics-spend', tenantId, projectId, spendWindow],
     enabled: Boolean(projectId),
     queryFn: () =>
       api<SpendRow[]>({
         method: 'GET',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/analytics/spend`,
-        query: { window: window === '1h' ? '24h' : window },
+        query: { window: spendWindow },
       }),
   });
 
@@ -119,10 +120,10 @@ export default function AnalyticsPage({
             <button
               type="button"
               key={w}
-              onClick={() => setWindow(w)}
+              onClick={() => setTimeWindow(w)}
               className={cn(
                 'rounded-full px-3 py-1 text-xs font-medium border',
-                window === w
+                timeWindow === w
                   ? 'border-(--color-brand-600) bg-(--color-brand-600) text-white'
                   : 'border-(--color-border) hover:bg-(--color-bg-muted)',
               )}
@@ -135,7 +136,9 @@ export default function AnalyticsPage({
 
       <section className="rounded-xl border border-(--color-border) bg-(--color-bg-elevated) p-5">
         <h2 className="text-base font-semibold mb-4">Volume by channel</h2>
-        {volumeChart.rows.length === 0 ? (
+        {volume.isFetching && volumeChart.rows.length === 0 ? (
+          <div className="h-72 animate-pulse rounded-lg bg-(--color-bg-muted)" />
+        ) : volumeChart.rows.length === 0 ? (
           <p className="text-sm text-(--color-fg-muted) py-12 text-center">No outbound traffic in this window.</p>
         ) : (
           <div className="h-72">
@@ -145,7 +148,7 @@ export default function AnalyticsPage({
                 <XAxis
                   dataKey="bucket"
                   tick={{ fontSize: 11 }}
-                  tickFormatter={(v: string) => formatBucket(v, window)}
+                  tickFormatter={(v: string) => formatBucket(v, timeWindow)}
                 />
                 <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                 <Tooltip
@@ -173,7 +176,11 @@ export default function AnalyticsPage({
 
       <section className="rounded-xl border border-(--color-border) bg-(--color-bg-elevated) p-5">
         <h2 className="text-base font-semibold mb-4">Deliverability</h2>
-        {(deliv.data ?? []).length === 0 ? (
+        {deliv.isFetching && !deliv.data ? (
+          <div className="h-24 animate-pulse rounded-lg bg-(--color-bg-muted)" />
+        ) : deliv.isError ? (
+          <p className="text-sm text-(--color-danger) py-12 text-center">Failed to load deliverability data.</p>
+        ) : (deliv.data ?? []).length === 0 ? (
           <p className="text-sm text-(--color-fg-muted) py-12 text-center">No traffic in this window.</p>
         ) : (
           <table className="w-full text-sm">
@@ -205,7 +212,9 @@ export default function AnalyticsPage({
 
       <section className="rounded-xl border border-(--color-border) bg-(--color-bg-elevated) p-5">
         <h2 className="text-base font-semibold mb-4">Spend</h2>
-        {spendChart.rows.length === 0 ? (
+        {spend.isFetching && spendChart.rows.length === 0 ? (
+          <div className="h-72 animate-pulse rounded-lg bg-(--color-bg-muted)" />
+        ) : spendChart.rows.length === 0 ? (
           <p className="text-sm text-(--color-fg-muted) py-12 text-center">No spend in this window.</p>
         ) : (
           <div className="h-72">
@@ -215,7 +224,7 @@ export default function AnalyticsPage({
                 <XAxis
                   dataKey="bucket"
                   tick={{ fontSize: 11 }}
-                  tickFormatter={(v: string) => formatBucket(v, window === '1h' ? '24h' : window)}
+                  tickFormatter={(v: string) => formatBucket(v, spendWindow)}
                 />
                 <YAxis
                   tick={{ fontSize: 11 }}

@@ -103,7 +103,11 @@ export default function StreamsPage({
           <Radio className="size-4 text-(--color-brand-600)" />
           <h2 className="text-base font-semibold">Connection</h2>
         </div>
-        {connection.data ? (
+        {connection.isLoading ? (
+          <p className="text-sm text-(--color-fg-muted)">Loading…</p>
+        ) : connection.isError ? (
+          <p className="text-sm text-(--color-danger)">Failed to load connection details. Check API connectivity.</p>
+        ) : connection.data ? (
           <dl className="grid gap-3 md:grid-cols-2 text-sm">
             <Field label="Pulsar service URL" value={connection.data.pulsar.serviceUrl} />
             <Field label="Pulsar namespace" value={`${connection.data.pulsar.tenant}/${connection.data.pulsar.namespace}`} />
@@ -111,7 +115,7 @@ export default function StreamsPage({
             <Field label="Kafka topic prefix" value={connection.data.kafkaBridge.topicPrefix} />
           </dl>
         ) : (
-          <p className="text-sm text-(--color-fg-muted)">Loading…</p>
+          <p className="text-sm text-(--color-fg-muted)">No connection info available.</p>
         )}
       </section>
 
