@@ -7,10 +7,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronDown, LogOut, Settings, User } from 'lucide-react';
+import { ChevronDown, LogOut, Settings, User, PanelLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { logout } from '@/lib/auth';
+import { useSidebar } from './sidebar-context';
 
 interface TopbarProps {
   tenant: string;
@@ -21,6 +22,7 @@ export function Topbar({ tenant, project }: TopbarProps) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const { toggleSidebar } = useSidebar();
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -39,14 +41,23 @@ export function Topbar({ tenant, project }: TopbarProps) {
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-(--color-border) bg-(--color-bg-elevated)/80 px-6 backdrop-blur-md">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
-        <Link href="/" className="text-(--color-fg-muted) hover:text-(--color-fg)">
-          {tenant}
-        </Link>
-        <span className="text-(--color-fg-muted)/50">/</span>
-        <span className="font-medium">{project}</span>
-      </nav>
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-(--color-border) bg-(--color-bg-elevated)/80 px-6 backdrop-blur-md transition-colors">
+      <div className="flex items-center gap-4">
+        <button
+          onClick={toggleSidebar}
+          className="flex size-8 items-center justify-center rounded-md text-(--color-fg-muted) hover:bg-(--color-bg-muted) hover:text-(--color-fg) transition-colors"
+          aria-label="Toggle Sidebar"
+        >
+          <PanelLeft className="size-4.5" />
+        </button>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm font-medium">
+          <Link href="/" className="text-(--color-fg-muted) hover:text-(--color-fg) transition-colors">
+            {tenant}
+          </Link>
+          <span className="text-(--color-fg-muted)/40">/</span>
+          <span className="text-(--color-fg)">{project}</span>
+        </nav>
+      </div>
 
       <div className="flex items-center gap-1">
         <ThemeToggle />

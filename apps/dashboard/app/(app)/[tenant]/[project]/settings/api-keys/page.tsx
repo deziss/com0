@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQuery as useApolloQuery } from '@apollo/client';
 import { toast } from 'sonner';
@@ -33,8 +34,9 @@ export default function ApiKeysPage({
   params: Promise<{ tenant: string; project: string }>;
 }) {
   const { tenant, project } = use(params);
+  const router = useRouter();
 
-  const { data: projectData } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
+  const { data: projectData, loading: projectLoading } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
     variables: { tenantId: tenant, slug: project },
   });
   const projectId = projectData?.project?.id;
@@ -82,6 +84,33 @@ export default function ApiKeysPage({
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['apiKeys', tenantId, projectId] }),
   });
+
+  if (projectLoading) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <div className="flex items-center gap-2 text-(--color-fg-muted)">
+          <span className="size-4 rounded-full border-2 border-(--color-brand-500) border-t-transparent animate-spin"></span>
+          <span>Loading API keys…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (projectData && !projectData.project) {
+    return (
+      <div className="flex h-[50vh] flex-col items-center justify-center space-y-4">
+        <h2 className="text-xl font-semibold">Project not found</h2>
+        <p className="text-sm text-(--color-fg-muted)">
+          The project "{project}" could not be found or you don't have access.
+        </p>
+        <Button variant="outline" onClick={() => router.push('/')}>
+          Return to Dashboard
+        </Button>
+      </div>
+    );
+  }
+
+
 
   return (
     <div className="space-y-6">

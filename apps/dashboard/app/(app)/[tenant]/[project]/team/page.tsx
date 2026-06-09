@@ -1,7 +1,9 @@
 'use client';
 
 import { use, useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery as useApolloQuery } from '@apollo/client';
 import { toast } from 'sonner';
 import { Copy, Plus, Trash2, X, Search, ShieldCheck, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +11,7 @@ import { Input, Label } from '@/components/ui/input';
 import { api, Com0Error } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { getAccessToken } from '@/lib/auth';
+import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 const ROLES = ['SUPERADMIN', 'ADMIN', 'DEVELOPER', 'OPERATOR', 'VIEWER', 'BILLING'] as const;
 type Role = (typeof ROLES)[number];
@@ -57,20 +60,51 @@ export default function TeamPage({
 }: {
   params: Promise<{ tenant: string; project: string }>;
 }) {
-  const { tenant } = use(params);
+  const { tenant, project } = use(params);
   const tenantId = tenant;
   const qc = useQueryClient();
+  const router = useRouter();
+
+  const { data: projectData, loading: projectLoading } = useApolloQuery<{ project: { id: string } | null }>(PROJECT_BY_SLUG, {
+    variables: { tenantId: tenant, slug: project },
+  });
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
 
   const list = useQuery<Member[]>({
     queryKey: ['team', tenantId],
+    enabled: !!projectData?.project,
     queryFn: () => api<Member[]>({ method: 'GET', path: `/v1/tenants/${tenantId}/team` }),
   });
 
   const [showInvite, setShowInvite] = useState(false);
   const [claimUrl, setClaimUrl] = useState<string | null>(null);
+
+  if (projectLoading) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <div className="flex items-center gap-2 text-(--color-fg-muted)">
+          <span className="size-4 rounded-full border-2 border-(--color-brand-500) border-t-transparent animate-spin"></span>
+          <span>Loading team members…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (projectData && !projectData.project) {
+    return (
+      <div className="flex h-[50vh] flex-col items-center justify-center space-y-4">
+        <h2 className="text-xl font-semibold">Tenant/Project not found</h2>
+        <p className="text-sm text-(--color-fg-muted)">
+          The workspace for "{project}" could not be found or you don't have access.
+        </p>
+        <Button variant="outline" onClick={() => router.push('/')}>
+          Return to Dashboard
+        </Button>
+      </div>
+    );
+  }
 
   const currentUserId = useMemo(() => {
     const token = getAccessToken();

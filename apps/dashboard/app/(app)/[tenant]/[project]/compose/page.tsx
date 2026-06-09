@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
@@ -35,8 +36,9 @@ export default function ComposePage({
   params: Promise<{ tenant: string; project: string }>;
 }) {
   const { tenant, project } = use(params);
+  const router = useRouter();
 
-  const { data: projectData } = useApolloQuery<{
+  const { data: projectData, loading: projectLoading } = useApolloQuery<{
     project: { id: string; slug: string; name: string; env: string } | null;
   }>(PROJECT_BY_SLUG, { variables: { tenantId: tenant, slug: project } });
   const projectId = projectData?.project?.id;
@@ -81,6 +83,31 @@ export default function ComposePage({
       toast.error(message);
     },
   });
+
+  if (projectLoading) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <div className="flex items-center gap-2 text-(--color-fg-muted)">
+          <span className="size-4 rounded-full border-2 border-(--color-brand-500) border-t-transparent animate-spin"></span>
+          <span>Loading compose interface…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (projectData && !projectData.project) {
+    return (
+      <div className="flex h-[50vh] flex-col items-center justify-center space-y-4">
+        <h2 className="text-xl font-semibold">Project not found</h2>
+        <p className="text-sm text-(--color-fg-muted)">
+          The project "{project}" could not be found or you don't have access.
+        </p>
+        <Button variant="outline" onClick={() => router.push('/')}>
+          Return to Dashboard
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-3xl">
