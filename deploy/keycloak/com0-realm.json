@@ -1,0 +1,54 @@
+{
+  "id": "com0",
+  "realm": "com0",
+  "enabled": true,
+  "displayName": "Com0",
+  "displayNameHtml": "Com0",
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "rememberMe": true,
+  "verifyEmail": false,
+  "clients": [
+    {
+      "clientId": "com0-client",
+      "name": "Com0 Client",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "com0-client-secret",
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:3001/*",
+        "http://localhost:3333/*",
+        "http://localhost:4000/*",
+        "*"
+      ],
+      "webOrigins": [
+        "*"
+      ],
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "protocol": "openid-connect"
+    }
+  ],
+  "users": [
+    {
+      "username": "user@com0.com",
+      "email": "user@com0.com",
+      "firstName": "Com0",
+      "lastName": "User",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

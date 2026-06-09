@@ -273,6 +273,10 @@ export class BounceHandlerService {
       case 'HARD_BOUNCE':
         kind = 'message.bounced';
         break;
+      case 'DELIVERY':
+      case 'DELIVERED':
+        kind = 'message.delivered';
+        break;
       default:
         return;
     }
@@ -305,7 +309,7 @@ export class BounceHandlerService {
       projectId: input.projectId,
       contactId,
       kind,
-      severity: 'WARNING',
+      severity: kind === 'message.delivered' ? 'INFO' : 'WARNING',
       channel: channel ?? 'email',
       sourceType: input.messageId ? 'message' : undefined,
       sourceId: input.messageId,

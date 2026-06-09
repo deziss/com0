@@ -113,7 +113,7 @@ export class TeamController {
     const memberRows = await this.prisma.$queryRawUnsafe<Record<string, unknown>[]>(
       `WITH inserted AS (
          INSERT INTO tenant_members (tenant_id, user_id, role)
-         VALUES ($1::uuid, $2::uuid, $3)
+         VALUES ($1::uuid, $2::uuid, $3::"MemberRole")
          RETURNING *
        )
        SELECT i.*,
@@ -142,7 +142,7 @@ export class TeamController {
     );
     if (!foundRows[0]) throw new BadRequestException('member not found');
     const updated = await this.prisma.$queryRawUnsafe(
-      `UPDATE tenant_members SET role = $3, updated_at = now()
+      `UPDATE tenant_members SET role = $3::"MemberRole", updated_at = now()
        WHERE tenant_id = $1::uuid AND user_id = $2::uuid
        RETURNING *`,
       tenantId, userId, dto.role,
@@ -173,5 +173,16 @@ export class TeamController {
       `DELETE FROM tenant_members WHERE tenant_id = $1::uuid AND user_id = $2::uuid`,
       tenantId, userId,
     );
+  }
+
+  @Post(':userId/resend-invite')
+  @Audit('team.resend_invite', { resourceType: 'TenantMember', resourceIdParam: 'userId' })
+  @ApiOperation({ summary: 'Resend an invitation to a pending member. Returns new claimUrl.' })
+  async resendInvite(
+    @Param('tenantId') tenantId: string,
+    @Param('userId') userId: string,
+  ) {
+    const issued = await this.invites.issueForMember(tenantId, userId);
+    return { claimUrl: issued.url, expiresAt: issued.expiresAt };
   }
 }

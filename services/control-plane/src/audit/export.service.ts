@@ -14,6 +14,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { Readable } from 'node:stream';
+import { Prisma } from '@com0/prisma';
 import { PrismaService } from '../common/prisma.service.js';
 
 export interface AuditExportFilter {
@@ -93,44 +94,34 @@ export class AuditExportService {
         let lastRowHash: string | null = null;
 
         while (true) {
-          const params: unknown[] = [
-            input.tenantId,
-            since,
-            until,
-            PAGE,
+          const conditions: Prisma.Sql[] = [
+            Prisma.sql`"tenantId" = ${input.tenantId}::uuid`,
+            Prisma.sql`"createdAt" >= ${since}::timestamptz`,
+            Prisma.sql`"createdAt" <= ${until}::timestamptz`,
           ];
-          let cursorClause = '';
           if (cursor) {
-            params.push(cursor.createdAt, cursor.id);
-            cursorClause = `AND ("createdAt", id) > ($${params.length - 1}::timestamptz, $${params.length}::uuid)`;
+            conditions.push(
+              Prisma.sql`("createdAt", id) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
+            );
           }
-          const filterClauses: string[] = [];
           if (input.filter.actorId) {
-            params.push(input.filter.actorId);
-            filterClauses.push(`AND "actorId" = $${params.length}::uuid`);
+            conditions.push(Prisma.sql`"actorId" = ${input.filter.actorId}::uuid`);
           }
           if (input.filter.action) {
-            params.push(input.filter.action);
-            filterClauses.push(`AND action = $${params.length}`);
+            conditions.push(Prisma.sql`action = ${input.filter.action}`);
           }
           if (input.filter.resourceType) {
-            params.push(input.filter.resourceType);
-            filterClauses.push(`AND "resourceType" = $${params.length}`);
+            conditions.push(Prisma.sql`"resourceType" = ${input.filter.resourceType}`);
           }
 
-          const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-            `SELECT id, "tenantId", "actorId", "actorKind", action, "resourceType",
+          const rows = await this.prisma.$queryRaw<Row[]>`
+            SELECT id, "tenantId", "actorId", "actorKind", action, "resourceType",
                     "resourceId", "metadataJson", "prevHash", "rowHash", "createdAt"
              FROM audit_events
-             WHERE "tenantId" = $1::uuid
-               AND "createdAt" >= $2::timestamptz
-               AND "createdAt" <= $3::timestamptz
-               ${cursorClause}
-               ${filterClauses.join(' ')}
+             WHERE ${Prisma.join(conditions, ' AND ')}
              ORDER BY "createdAt" ASC, id ASC
-             LIMIT $4`,
-            ...params,
-          );
+             LIMIT ${PAGE}
+          `;
           if (rows.length === 0) break;
 
           for (const row of rows) {

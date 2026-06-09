@@ -47,12 +47,34 @@ export function attachSignaling(io, pool, cfg, log) {
       if (!peerCtx) return cb({ ok: false, error: 'not joined' });
       try {
         const transport = await peerCtx.room.router.createWebRtcTransport({
-          listenIps: [{ ip: '0.0.0.0', announcedIp: cfg.publicIp || undefined }],
+          webRtcServer: peerCtx.room.router.webRtcServer,
           enableUdp: true,
           enableTcp: true,
           preferUdp: true,
           initialAvailableOutgoingBitrate: 1_000_000,
         });
+
+        transport.on('dtlsstatechange', (dtlsState) => {
+          if (dtlsState === 'failed' || dtlsState === 'closed') {
+            log.info('transport DTLS state changed to failed/closed, closing transport', { transportId: transport.id, dtlsState });
+            try { transport.close(); } catch {}
+          }
+        });
+
+        transport.on('icestatechange', (iceState) => {
+          if (iceState === 'disconnected' || iceState === 'failed') {
+            log.info('transport ICE state changed to disconnected/failed, closing transport', { transportId: transport.id, iceState });
+            try { transport.close(); } catch {}
+          }
+        });
+
+        transport.observer.once('close', () => {
+          const peer = peerCtx?.room?.peers?.get(peerCtx?.peerId);
+          if (peer) {
+            peer.transports.delete(transport.id);
+          }
+        });
+
         peerCtx.room.peers.get(peerCtx.peerId).transports.set(transport.id, transport);
         cb({
           ok: true,
@@ -87,6 +109,16 @@ export function attachSignaling(io, pool, cfg, log) {
         const t = peer.transports.get(transportId);
         const producer = await t.produce({ kind, rtpParameters, appData });
         peer.producers.set(producer.id, producer);
+
+        producer.on('transportclose', () => {
+          log.info('producer transport closed', { producerId: producer.id });
+          peer.producers.delete(producer.id);
+        });
+
+        producer.observer.once('close', () => {
+          peer.producers.delete(producer.id);
+        });
+
         // Fan-out so every other peer can pull this producer.
         socket.to(peerCtx.roomId).emit('new-producer', {
           peerId: peerCtx.peerId,
@@ -107,8 +139,24 @@ export function attachSignaling(io, pool, cfg, log) {
         }
         const peer = peerCtx.room.peers.get(peerCtx.peerId);
         const t = peer.transports.get(transportId);
-        const consumer = await t.consume({ producerId, rtpCapabilities, paused: false });
+        const consumer = await t.consume({ producerId, rtpCapabilities, paused: true });
         peer.consumers.set(consumer.id, consumer);
+
+        consumer.on('transportclose', () => {
+          log.info('consumer transport closed', { consumerId: consumer.id });
+          peer.consumers.delete(consumer.id);
+        });
+
+        consumer.on('producerclose', () => {
+          log.info('consumer producer closed', { consumerId: consumer.id, producerId });
+          peer.consumers.delete(consumer.id);
+          socket.emit('producer-closed', { producerId });
+        });
+
+        consumer.observer.once('close', () => {
+          peer.consumers.delete(consumer.id);
+        });
+
         cb({
           ok: true,
           consumerParams: {
@@ -118,6 +166,36 @@ export function attachSignaling(io, pool, cfg, log) {
             rtpParameters: consumer.rtpParameters,
           },
         });
+      } catch (err) {
+        cb({ ok: false, error: err.message });
+      }
+    });
+
+    socket.on('resumeConsumer', async ({ consumerId }, cb) => {
+      try {
+        if (!peerCtx) throw new Error('not joined');
+        const peer = peerCtx.room.peers.get(peerCtx.peerId);
+        const consumer = peer.consumers.get(consumerId);
+        if (!consumer) throw new Error('consumer not found');
+        await consumer.resume();
+        log.info('consumer resumed', { consumerId });
+        cb({ ok: true });
+      } catch (err) {
+        log.warn('resumeConsumer failed', { err: err.message });
+        cb({ ok: false, error: err.message });
+      }
+    });
+
+    socket.on('resumeConsumer', async ({ consumerId }, cb) => {
+      try {
+        const peer = peerCtx.room.peers.get(peerCtx.peerId);
+        const consumer = peer.consumers.get(consumerId);
+        if (consumer) {
+          await consumer.resume();
+          cb({ ok: true });
+        } else {
+          cb({ ok: false, error: 'Consumer not found' });
+        }
       } catch (err) {
         cb({ ok: false, error: err.message });
       }

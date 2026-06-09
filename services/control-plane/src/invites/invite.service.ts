@@ -43,7 +43,7 @@ export class InviteService {
     const [member] = await this.prisma.$queryRawUnsafe<
       { id: string; accepted_at: Date | null }[]
     >(
-      `SELECT id, accepted_at FROM tenant_members WHERE tenant_id = $1 AND user_id = $2`,
+      `SELECT id, accepted_at FROM tenant_members WHERE tenant_id = $1::uuid AND user_id = $2::uuid`,
       tenantId,
       userId,
     );
@@ -55,7 +55,7 @@ export class InviteService {
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MS);
     await this.prisma.$executeRawUnsafe(
       `INSERT INTO invite_tokens (token_hash, tenant_id, user_id, expires_at)
-       VALUES ($1, $2, $3, $4)
+       VALUES ($1, $2::uuid, $3::uuid, $4)
        ON CONFLICT (tenant_id, user_id) DO UPDATE
          SET token_hash = EXCLUDED.token_hash,
              expires_at = EXCLUDED.expires_at,
@@ -97,7 +97,7 @@ export class InviteService {
        FROM invite_tokens it
        JOIN users u   ON u.id = it.user_id
        JOIN tenants t ON t.id = it.tenant_id
-       WHERE it.token_hash = $1 AND it.user_id = $2
+       WHERE it.token_hash = $1 AND it.user_id = $2::uuid
        LIMIT 1`,
       tokenHash,
       userId,
@@ -131,14 +131,14 @@ export class InviteService {
            email_verified = TRUE,
            full_name      = COALESCE($3, full_name),
            updated_at     = now()
-       WHERE id = $1`,
+       WHERE id = $1::uuid`,
       invite.userId,
       passwordHash,
       fullName ?? null,
     );
     await this.prisma.$executeRawUnsafe(
       `UPDATE tenant_members SET accepted_at = now(), updated_at = now()
-       WHERE tenant_id = $1 AND user_id = $2`,
+       WHERE tenant_id = $1::uuid AND user_id = $2::uuid`,
       invite.tenantId,
       invite.userId,
     );

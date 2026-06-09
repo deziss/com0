@@ -87,7 +87,7 @@ export class ContactService {
     if (input.externalId) {
       const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
         `SELECT id FROM contacts
-         WHERE project_id = $1 AND external_id = $2 AND deleted_at IS NULL`,
+         WHERE project_id = $1::uuid AND external_id = $2 AND deleted_at IS NULL`,
         projectId,
         input.externalId,
       );
@@ -96,7 +96,7 @@ export class ContactService {
     if (!existing && (input.email || input.phoneE164)) {
       const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
         `SELECT id FROM contacts
-         WHERE project_id = $1
+         WHERE project_id = $1::uuid
            AND deleted_at IS NULL
            AND (($2::text IS NOT NULL AND lower(email) = lower($2))
                 OR ($3::text IS NOT NULL AND phone_e164 = $3))
@@ -128,7 +128,7 @@ export class ContactService {
              consent_push     = COALESCE($14::boolean, consent_push),
              consent_voice    = COALESCE($15::boolean, consent_voice),
              updated_at       = now()
-         WHERE id = $1 AND deleted_at IS NULL
+         WHERE id = $1::uuid AND deleted_at IS NULL
          RETURNING *`,
         existing.id,
         input.externalId ?? null,
@@ -158,7 +158,7 @@ export class ContactService {
          (tenant_id, project_id, external_id, email, phone_e164, whatsapp_e164,
           first_name, last_name, locale, timezone, attributes_json,
           consent_email, consent_sms, consent_whatsapp, consent_push, consent_voice)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15,$16)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15,$16)
        RETURNING *`,
       tenantId,
       projectId,
@@ -204,8 +204,8 @@ export class ContactService {
     const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
     const rows = await this.prisma.$queryRawUnsafe<ContactRow[]>(
       `SELECT * FROM contacts
-       WHERE  tenant_id  = $1
-         AND  project_id = $2
+       WHERE  tenant_id  = $1::uuid
+         AND  project_id = $2::uuid
          AND  deleted_at IS NULL
          AND  ($3::text IS NULL OR (
                 lower(email)         LIKE lower('%' || $3 || '%')
@@ -215,7 +215,7 @@ export class ContactService {
                 OR external_id       LIKE '%' || $3 || '%'
               ))
          AND  ($4::uuid IS NULL
-               OR updated_at < (SELECT updated_at FROM contacts WHERE id = $4))
+               OR updated_at < (SELECT updated_at FROM contacts WHERE id = $4::uuid))
        ORDER  BY updated_at DESC
        LIMIT  $5`,
       tenantId,
@@ -232,7 +232,7 @@ export class ContactService {
   async get(tenantId: string, projectId: string, id: string) {
     const [row] = await this.prisma.$queryRawUnsafe<ContactRow[]>(
       `SELECT * FROM contacts
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND deleted_at IS NULL`,
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid AND deleted_at IS NULL`,
       id,
       tenantId,
       projectId,
@@ -244,7 +244,7 @@ export class ContactService {
   async softDelete(tenantId: string, projectId: string, id: string) {
     const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
       `UPDATE contacts SET deleted_at = now(), updated_at = now()
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3 AND deleted_at IS NULL
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid AND deleted_at IS NULL
        RETURNING id`,
       id,
       tenantId,
@@ -275,7 +275,7 @@ export class ContactService {
            consent_push     = COALESCE($14::boolean, consent_push),
            consent_voice    = COALESCE($15::boolean, consent_voice),
            updated_at       = now()
-       WHERE id = $1 AND deleted_at IS NULL
+       WHERE id = $1::uuid AND deleted_at IS NULL
        RETURNING *`,
       id,
       input.externalId ?? null,
@@ -299,10 +299,10 @@ export class ContactService {
   @Audit('contact.suppress', { resourceType: 'Contact' })
   async suppress(tenantId: string, projectId: string, channel: string, identifier: string, reason: string) {
     await this.prisma.$executeRawUnsafe(
-      `INSERT INTO project_suppressions (project_id, channel, identifier, reason)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO project_suppressions (tenant_id, project_id, channel, identifier, reason)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5)
        ON CONFLICT (project_id, channel, identifier) DO UPDATE SET reason = EXCLUDED.reason`,
-      projectId, channel, identifier, reason
+      tenantId, projectId, channel, identifier, reason
     );
     return { success: true };
   }
@@ -311,7 +311,7 @@ export class ContactService {
     return this.prisma.$queryRawUnsafe<{ total: bigint }[]>(
       `SELECT COUNT(*)::bigint AS total
        FROM contacts
-       WHERE tenant_id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND deleted_at IS NULL`,
       tenantId,
       projectId,
     );
@@ -324,17 +324,17 @@ export class ContactService {
     await this.get(tenantId, projectId, mergeId);
     // Reassign messages and conversations before soft-deleting the merged contact
     await this.prisma.$executeRawUnsafe(
-      `UPDATE messages SET contact_id = $1 WHERE contact_id = $2`,
+      `UPDATE messages SET contact_id = $1::uuid WHERE contact_id = $2::uuid`,
       keepId,
       mergeId,
     );
     await this.prisma.$executeRawUnsafe(
-      `UPDATE conversations SET contact_id = $1 WHERE contact_id = $2`,
+      `UPDATE conversations SET contact_id = $1::uuid WHERE contact_id = $2::uuid`,
       keepId,
       mergeId,
     );
     await this.prisma.$executeRawUnsafe(
-      `UPDATE contacts SET deleted_at = now(), updated_at = now() WHERE id = $1`,
+      `UPDATE contacts SET deleted_at = now(), updated_at = now() WHERE id = $1::uuid`,
       mergeId,
     );
     return this.get(tenantId, projectId, keepId);

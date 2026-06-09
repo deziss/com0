@@ -12,6 +12,7 @@
   "workspaces": [
     "apps/*",
     "services/control-plane",
+    "services/sfu",
     "packages/*",
     "sdks/*",
     "tools/*"

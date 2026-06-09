@@ -375,6 +375,7 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     ContactImportsModule,
     Com0GraphQLModule,
   ],
+  controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: TenantResolutionGuard },
     { provide: APP_GUARD, useClass: GqlThrottlerGuard },

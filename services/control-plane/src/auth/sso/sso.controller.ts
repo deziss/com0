@@ -89,7 +89,7 @@ export class SsoController {
       sameSite: 'lax',
       secure: this.cfg.get<string>('COOKIE_SECURE') === 'true',
       maxAge: STATE_TTL_MS,
-      path: '/v1/auth/sso',
+      path: '/',
     });
 
     const url = new URL(cfg.authorize);
@@ -115,7 +115,7 @@ export class SsoController {
     const stateCookie = req.cookies?.[STATE_COOKIE] as string | undefined;
     if (!stateCookie) throw new BadRequestException('missing state cookie');
     const next = this.verifyState(stateCookie, state);
-    res.clearCookie(STATE_COOKIE, { path: '/v1/auth/sso' });
+    res.clearCookie(STATE_COOKIE, { path: '/' });
 
     const cfg = this.providerCfg(provider);
     if (!cfg.clientId || !cfg.clientSecret) {
@@ -146,7 +146,7 @@ export class SsoController {
       sameSite: 'lax',
       secure: this.cfg.get<string>('COOKIE_SECURE') === 'true',
       maxAge: 30 * 24 * 60 * 60 * 1000,
-      path: '/v1/auth',
+      path: '/',
     });
 
     const dashboard = this.cfg.get<string>('DASHBOARD_URL') ?? 'http://localhost:3001';
@@ -183,14 +183,15 @@ export class SsoController {
       };
     }
     if (provider === 'keycloak') {
-      const realmUrl = this.cfg.get<string>('KEYCLOAK_OAUTH_REALM_URL');
+      const realmUrl = this.cfg.get<string>('KEYCLOAK_OAUTH_REALM_URL') ?? 'http://localhost:8080/realms/com0';
+      const internalRealmUrl = this.cfg.get<string>('KEYCLOAK_OAUTH_REALM_INTERNAL_URL') ?? realmUrl;
       return {
         authorize: `${realmUrl}/protocol/openid-connect/auth`,
-        token: `${realmUrl}/protocol/openid-connect/token`,
-        userInfo: `${realmUrl}/protocol/openid-connect/userinfo`,
+        token: `${internalRealmUrl}/protocol/openid-connect/token`,
+        userInfo: `${internalRealmUrl}/protocol/openid-connect/userinfo`,
         scope: 'openid email profile',
-        clientId: this.cfg.get<string>('KEYCLOAK_OAUTH_CLIENT_ID'),
-        clientSecret: this.cfg.get<string>('KEYCLOAK_OAUTH_CLIENT_SECRET'),
+        clientId: this.cfg.get<string>('KEYCLOAK_OAUTH_CLIENT_ID') ?? 'com0-client',
+        clientSecret: this.cfg.get<string>('KEYCLOAK_OAUTH_CLIENT_SECRET') ?? 'com0-client-secret',
       };
     }
     throw new BadRequestException(`unknown provider: ${provider}`);

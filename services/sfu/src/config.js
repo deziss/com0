@@ -12,6 +12,7 @@ export function loadConfig() {
     maxWorkers: numEnv('SFU_MAX_WORKERS', 8),
     rtcMinPort: numEnv('SFU_RTC_MIN_PORT', 40000),
     rtcMaxPort: numEnv('SFU_RTC_MAX_PORT', 49999),
+    announcedIp: env('SFU_ANNOUNCED_IP', ''),
     redisURL: env('REDIS_URL', 'redis://localhost:6379/4'),
     allowedOrigins: env('SFU_ALLOWED_ORIGINS', '*').split(',').map((s) => s.trim()),
     // coturn shared-secret auth — same value on every coturn pod.

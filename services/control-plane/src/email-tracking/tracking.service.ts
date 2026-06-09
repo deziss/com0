@@ -23,6 +23,7 @@ import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
 import { EngagementScoreService } from '../engagement-score/engagement-score.service.js';
 import { JourneyTimelineService } from '../journey-timeline/journey-timeline.service.js';
+import { WorkflowRunsService } from '../workflows/runs/runs.service.js';
 
 const TOKEN_SECRET = process.env.EMAIL_TRACKING_SECRET ?? 'dev-tracking-secret';
 const TRANSPARENT_GIF = Buffer.from(
@@ -42,6 +43,7 @@ export class EmailTrackingService {
     private readonly prisma: PrismaService,
     private readonly engagement: EngagementScoreService,
     private readonly journey: JourneyTimelineService,
+    private readonly workflows: WorkflowRunsService,
   ) {}
 
   // ---------- Token issuance (used by the renderer) ----------------------
@@ -234,6 +236,20 @@ export class EmailTrackingService {
           channel: 'email',
           severity: 'INFO',
           payload: { messageId, event },
+        })
+        .catch(() => undefined);
+
+      await this.workflows
+        .fireForEvent({
+          tenantId: row.tenantId,
+          projectId: row.projectId,
+          eventKind: event === 'OPEN' ? 'message.opened' : 'message.clicked',
+          payload: {
+            contactId: row.contactId,
+            channel: 'email',
+            messageId,
+            event,
+          },
         })
         .catch(() => undefined);
     }

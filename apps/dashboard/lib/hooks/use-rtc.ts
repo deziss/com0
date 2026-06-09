@@ -57,6 +57,7 @@ export function useTurnCredentials(userId: string | undefined, ttlSeconds = 3600
 export type SignalEvent =
   | { type: 'peer-joined'; peerId: string }
   | { type: 'peer-left'; peerId: string }
+  | { type: 'producer-closed'; producerId: string }
   | { type: 'new-producer'; peerId: string; producerId: string; kind: 'audio' | 'video' };
 
 interface UseSfuRoomOpts {
@@ -142,6 +143,10 @@ export function useSfuRoom(opts: UseSfuRoomOpts): SfuRoomHandle {
       s.on('new-producer', (payload: unknown) => {
         const p = payload as { peerId: string; producerId: string; kind: 'audio' | 'video' };
         fanout({ type: 'new-producer', peerId: p.peerId, producerId: p.producerId, kind: p.kind });
+      });
+      s.on('producer-closed', (payload: unknown) => {
+        const p = payload as { producerId: string };
+        fanout({ type: 'producer-closed', producerId: p.producerId });
       });
     })();
 

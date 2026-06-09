@@ -67,8 +67,4 @@ USER nodejs
 ENV NODE_ENV=production
 ENV APP_NAME_ENV=${APP_NAME}
 
-CMD if [ "$APP_NAME_ENV" = "dashboard" ]; then \
-      pnpm --filter @com0/dashboard start; \
-    else \
-      node services/${APP_NAME_ENV}/dist/main.js; \
-    fi
+CMD pnpm --filter @com0/${APP_NAME_ENV} start

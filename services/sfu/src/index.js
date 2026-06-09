@@ -49,6 +49,7 @@ async function main() {
   // adapter handles cross-pod routing anyway.
   const workerCount = Math.min(os.cpus().length, cfg.maxWorkers);
   const workers = [];
+  const poolWorkers = [];
   for (let i = 0; i < workerCount; i++) {
     const w = await mediasoup.createWorker({
       logLevel: 'warn',
@@ -56,20 +57,33 @@ async function main() {
       rtcMaxPort: cfg.rtcMaxPort,
     });
     w.on('died', () => {
-      log.error('mediasoup worker died; restarting process', { pid: w.pid });
-      // Replace just the dead worker rather than crashing the pod.
-      mediasoup.createWorker({ logLevel: 'warn' }).then((r) => {
-        workers[i] = r;
-      }).catch((err) => {
-        log.error('worker respawn failed', { err: err.message });
-        process.exit(1);
-      });
+      log.error('mediasoup worker died; exiting process to allow orchestrator restart', { pid: w.pid });
+      process.exit(1);
     });
+
+    const webRtcServer = await w.createWebRtcServer({
+      listenInfos: [
+        {
+          protocol: 'udp',
+          ip: '0.0.0.0',
+          announcedIp: cfg.announcedIp || undefined,
+          port: cfg.rtcMinPort + i,
+        },
+        {
+          protocol: 'tcp',
+          ip: '0.0.0.0',
+          announcedIp: cfg.announcedIp || undefined,
+          port: cfg.rtcMinPort + i,
+        }
+      ]
+    });
+
     workers.push(w);
+    poolWorkers.push({ worker: w, webRtcServer });
   }
   log.info('mediasoup workers up', { workers: workers.length });
 
-  const routers = await createRouterPool(workers, cfg.codecs);
+  const routers = await createRouterPool(poolWorkers, cfg.codecs);
 
   // HTTP server (health + TURN credentials).
   const httpServer = http.createServer((req, res) => {

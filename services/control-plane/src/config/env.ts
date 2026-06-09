@@ -48,6 +48,15 @@ const envSchema = z.object({
   FEATURE_AI_AGENTS: z.coerce.boolean().default(true),
   FEATURE_VOICE: z.coerce.boolean().default(true),
   FEATURE_HIPAA_MODE: z.coerce.boolean().default(false),
+
+  GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_OAUTH_CLIENT_ID: z.string().optional(),
+  MICROSOFT_OAUTH_CLIENT_SECRET: z.string().optional(),
+  KEYCLOAK_OAUTH_REALM_URL: z.string().url().optional(),
+  KEYCLOAK_OAUTH_REALM_INTERNAL_URL: z.string().url().optional(),
+  KEYCLOAK_OAUTH_CLIENT_ID: z.string().optional(),
+  KEYCLOAK_OAUTH_CLIENT_SECRET: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

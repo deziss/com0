@@ -20,6 +20,7 @@
 
 import { Injectable } from '@nestjs/common';
 import * as crypto from 'node:crypto';
+import { Prisma } from '@com0/prisma';
 import { PrismaService } from '../common/prisma.service.js';
 
 export interface ChainVerification {
@@ -41,23 +42,21 @@ export class AuditChainVerificationService {
 
   async latest(tenantId: string): Promise<ChainVerification | null> {
     type Row = RawCheck;
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT * FROM audit_chain_verifications
-       WHERE tenant_id = $1::uuid AND status IN ('PASSED','BROKEN','ERRORED')
-       ORDER BY finished_at DESC LIMIT 1`,
-      tenantId,
-    );
+    const rows = await this.prisma.$queryRaw<Row[]>`
+      SELECT * FROM audit_chain_verifications
+       WHERE tenant_id = ${tenantId}::uuid AND status IN ('PASSED','BROKEN','ERRORED')
+       ORDER BY finished_at DESC LIMIT 1
+    `;
     return rows[0] ? toCheck(rows[0]) : null;
   }
 
   async list(tenantId: string, limit = 30): Promise<ChainVerification[]> {
-    const rows = await this.prisma.$queryRawUnsafe<RawCheck[]>(
-      `SELECT * FROM audit_chain_verifications
-       WHERE tenant_id = $1::uuid
-       ORDER BY started_at DESC LIMIT $2`,
-      tenantId,
-      Math.min(Math.max(limit, 1), 200),
-    );
+    const limitVal = Math.min(Math.max(limit, 1), 200);
+    const rows = await this.prisma.$queryRaw<RawCheck[]>`
+      SELECT * FROM audit_chain_verifications
+       WHERE tenant_id = ${tenantId}::uuid
+       ORDER BY started_at DESC LIMIT ${limitVal}
+    `;
     return rows.map(toCheck);
   }
 
@@ -72,12 +71,10 @@ export class AuditChainVerificationService {
     recentLimit?: number;
   }): Promise<ChainVerification> {
     const id = crypto.randomUUID();
-    await this.prisma.$executeRawUnsafe(
-      `INSERT INTO audit_chain_verifications (id, tenant_id, status)
-       VALUES ($1::uuid, $2::uuid, 'RUNNING')`,
-      id,
-      input.tenantId,
-    );
+    await this.prisma.$executeRaw`
+      INSERT INTO audit_chain_verifications (id, tenant_id, status)
+       VALUES (${id}::uuid, ${input.tenantId}::uuid, 'RUNNING')
+    `;
 
     let rowsChecked = 0;
     let breakRowId: string | null = null;
@@ -107,17 +104,15 @@ export class AuditChainVerificationService {
       let cursor: Date | null = null;
       const PAGE = 5000;
       while (true) {
-        const rows: Row[] = await this.prisma.$queryRawUnsafe<Row[]>(
-          `SELECT id, "tenantId", "actorId", "actorKind", action, "resourceType",
+        const rows: Row[] = await this.prisma.$queryRaw<Row[]>`
+          SELECT id, "tenantId", "actorId", "actorKind", action, "resourceType",
                   "resourceId", "metadataJson", "prevHash", "rowHash", "createdAt"
            FROM audit_events
-           WHERE "tenantId" = $1::uuid
-             ${cursor ? `AND "createdAt" >= $2::timestamptz` : ''}
+           WHERE "tenantId" = ${input.tenantId}::uuid
+             ${cursor ? Prisma.sql`AND "createdAt" >= ${cursor}::timestamptz` : Prisma.empty}
            ORDER BY "createdAt" ASC
-           ${'LIMIT $' + (cursor ? '3' : '2')}`,
-          input.tenantId,
-          ...(cursor ? [cursor, PAGE] : [PAGE]),
-        );
+           LIMIT ${PAGE}
+        `;
         if (rows.length === 0) break;
 
         for (const row of rows) {
@@ -143,39 +138,29 @@ export class AuditChainVerificationService {
       }
 
       const status: ChainVerification['status'] = breakRowId ? 'BROKEN' : 'PASSED';
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE audit_chain_verifications
-         SET status = $1, rows_checked = $2, finished_at = now(),
-             first_break_row_id = $3::uuid, first_break_reason = $4
-         WHERE id = $5::uuid`,
-        status,
-        rowsChecked,
-        breakRowId,
-        breakReason,
-        id,
-      );
+      await this.prisma.$executeRaw`
+        UPDATE audit_chain_verifications
+         SET status = ${status}, rows_checked = ${rowsChecked}, finished_at = now(),
+             first_break_row_id = ${breakRowId}::uuid, first_break_reason = ${breakReason}
+         WHERE id = ${id}::uuid
+      `;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE audit_chain_verifications
-         SET status = 'ERRORED', rows_checked = $1, finished_at = now(),
-             first_break_reason = $2
-         WHERE id = $3::uuid`,
-        rowsChecked,
-        msg.slice(0, 500),
-        id,
-      );
+      await this.prisma.$executeRaw`
+        UPDATE audit_chain_verifications
+         SET status = 'ERRORED', rows_checked = ${rowsChecked}, finished_at = now(),
+             first_break_reason = ${msg.slice(0, 500)}
+         WHERE id = ${id}::uuid
+      `;
     }
 
     return this.get(input.tenantId, id);
   }
 
   async get(tenantId: string, id: string): Promise<ChainVerification> {
-    const rows = await this.prisma.$queryRawUnsafe<RawCheck[]>(
-      `SELECT * FROM audit_chain_verifications WHERE tenant_id = $1::uuid AND id = $2::uuid LIMIT 1`,
-      tenantId,
-      id,
-    );
+    const rows = await this.prisma.$queryRaw<RawCheck[]>`
+      SELECT * FROM audit_chain_verifications WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid LIMIT 1
+    `;
     return toCheck(rows[0]);
   }
 }

@@ -60,7 +60,7 @@ export class SenderIdentityService {
       `INSERT INTO sender_identities
          (tenant_id, project_id, channel, kind, display_name, address,
           provider, country_code, capabilities, status, config_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10,$11::jsonb)
+       VALUES ($1::uuid,$2::uuid,$3,$4::"SenderKind",$5,$6,$7,$8,$9::text[],$10::"SenderStatus",$11::jsonb)
        RETURNING *`,
       input.tenantId,
       input.projectId,
@@ -86,7 +86,7 @@ export class SenderIdentityService {
     }
     return this.prisma.$queryRawUnsafe<SenderRow[]>(
       `SELECT * FROM sender_identities
-       WHERE tenant_id = $1 AND project_id = $2
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
          ${kindFilter}
        ORDER BY kind ASC, created_at DESC`,
       ...params,
@@ -96,7 +96,7 @@ export class SenderIdentityService {
   async get(tenantId: string, projectId: string, id: string): Promise<SenderRow> {
     const [row] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
       `SELECT * FROM sender_identities
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid`,
       id, tenantId, projectId,
     );
     if (!row) throw new NotFoundException('sender identity not found');
@@ -122,10 +122,10 @@ export class SenderIdentityService {
        SET display_name  = COALESCE($4, display_name),
            capabilities  = COALESCE($5::text[], capabilities),
            provider      = COALESCE($6, provider),
-           status        = COALESCE($7, status),
+           status        = COALESCE($7::"SenderStatus", status),
            config_json   = COALESCE($8::jsonb, config_json),
            updated_at    = now()
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
        RETURNING *`,
       id,
       tenantId,
@@ -145,7 +145,7 @@ export class SenderIdentityService {
     const [row] = await this.prisma.$queryRawUnsafe<SenderRow[]>(
       `UPDATE sender_identities
        SET status = 'ACTIVE', verified_at = now(), updated_at = now()
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
        RETURNING *`,
       id, tenantId, projectId,
     );
@@ -158,7 +158,7 @@ export class SenderIdentityService {
     await this.prisma.$executeRawUnsafe(
       `UPDATE sender_identities
        SET status = 'RETIRED', retired_at = now(), updated_at = now()
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid`,
       id, tenantId, projectId,
     );
   }

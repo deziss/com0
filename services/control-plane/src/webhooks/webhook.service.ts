@@ -59,7 +59,7 @@ export class WebhookService {
     const [row] = await this.prisma.$queryRawUnsafe<WebhookRow[]>(
       `INSERT INTO webhooks
          (tenant_id, project_id, name, url, topics, signing_secret, format, headers_json)
-       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8::jsonb)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5::text[],$6,$7::"WebhookFormat",$8::jsonb)
        RETURNING *`,
       input.tenantId,
       input.projectId,
@@ -81,7 +81,7 @@ export class WebhookService {
       `SELECT id, name, url, topics, format, enabled,
               consecutive_fails, circuit_open_until, last_delivery_at, created_at
        FROM webhooks
-       WHERE tenant_id = $1 AND project_id = $2
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid
        ORDER BY created_at DESC`,
       tenantId,
       projectId,
@@ -93,7 +93,7 @@ export class WebhookService {
     const signingSecret = `whsec_${randomBytes(32).toString('base64url')}`;
     const [row] = await this.prisma.$queryRawUnsafe<{ id: string; signing_secret: string }[]>(
       `UPDATE webhooks SET signing_secret = $4, updated_at = now()
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
        RETURNING id, signing_secret`,
       id,
       tenantId,
@@ -114,7 +114,7 @@ export class WebhookService {
     // PRE_EDIT snapshot — "we accidentally pointed the webhook at the
     // wrong endpoint" rollback insurance. Best-effort.
     const [current] = await this.prisma.$queryRawUnsafe<WebhookRow[]>(
-      `SELECT * FROM webhooks WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+      `SELECT * FROM webhooks WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid`,
       id, tenantId, projectId,
     );
     if (current) {
@@ -133,11 +133,11 @@ export class WebhookService {
     const [row] = await this.prisma.$queryRawUnsafe<WebhookRow[]>(
       `UPDATE webhooks
        SET url          = COALESCE($4, url),
-           topics       = COALESCE($5, topics),
+           topics       = COALESCE($5::text[], topics),
            enabled      = COALESCE($6::boolean, enabled),
            headers_json = COALESCE($7::jsonb, headers_json),
            updated_at   = now()
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
        RETURNING *`,
       id,
       tenantId,
@@ -155,7 +155,7 @@ export class WebhookService {
   async delete(tenantId: string, projectId: string, id: string) {
     const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
       `DELETE FROM webhooks
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid
        RETURNING id`,
       id,
       tenantId,
@@ -166,7 +166,7 @@ export class WebhookService {
 
   async listDeliveries(tenantId: string, projectId: string, webhookId: string, limit = 50) {
     const [webhook] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `SELECT id FROM webhooks WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+      `SELECT id FROM webhooks WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid`,
       webhookId,
       tenantId,
       projectId,
@@ -176,7 +176,7 @@ export class WebhookService {
       `SELECT id, topic, status, attempts, last_status_code, last_response_ms,
               next_attempt_at, succeeded_at, created_at, updated_at
        FROM webhook_deliveries
-       WHERE webhook_id = $1
+       WHERE webhook_id = $1::uuid
        ORDER BY created_at DESC
        LIMIT $2`,
       webhookId,
@@ -194,10 +194,10 @@ export class WebhookService {
            last_response_body = NULL,
            updated_at      = now()
        FROM webhooks w
-       WHERE wd.id = $1
+       WHERE wd.id = $1::uuid
          AND wd.webhook_id = w.id
-         AND w.tenant_id   = $2
-         AND w.project_id  = $3
+         AND w.tenant_id   = $2::uuid
+         AND w.project_id  = $3::uuid
        RETURNING wd.*`,
       deliveryId,
       tenantId,

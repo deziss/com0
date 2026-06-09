@@ -20,6 +20,7 @@
 // surface a new diff format.
 
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@com0/prisma';
 import { PrismaService } from '../common/prisma.service.js';
 
 export interface DiffEntry {
@@ -58,20 +59,17 @@ export class AuditDiffService {
     limit?: number;
   }): Promise<ResourceChangeEvent[]> {
     type Row = AuditRow;
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT id, "actorId", "actorKind", action, "metadataJson",
+    const limitVal = Math.min(Math.max(input.limit ?? 50, 1), 500);
+    const rows = await this.prisma.$queryRaw<Row[]>`
+      SELECT id, "actorId", "actorKind", action, "metadataJson",
               "rowHash", "createdAt"
        FROM audit_events
-       WHERE "tenantId" = $1::uuid
-         AND "resourceType" = $2
-         AND "resourceId" = $3
+       WHERE "tenantId" = ${input.tenantId}::uuid
+         AND "resourceType" = ${input.resourceType}
+         AND "resourceId" = ${input.resourceId}
        ORDER BY "createdAt" DESC
-       LIMIT $4`,
-      input.tenantId,
-      input.resourceType,
-      input.resourceId,
-      Math.min(Math.max(input.limit ?? 50, 1), 500),
-    );
+       LIMIT ${limitVal}
+    `;
 
     return rows.map((r) => {
       const meta = (r.metadataJson ?? {}) as Record<string, unknown>;
@@ -105,15 +103,13 @@ export class AuditDiffService {
     diff: DiffEntry[];
   }> {
     type Row = AuditRow & { resourceType: string; resourceId: string | null };
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT id, "actorId", "actorKind", action, "metadataJson", "rowHash",
+    const rows = await this.prisma.$queryRaw<Row[]>`
+      SELECT id, "actorId", "actorKind", action, "metadataJson", "rowHash",
               "createdAt", "resourceType", "resourceId"
        FROM audit_events
-       WHERE "tenantId" = $1::uuid AND id = ANY($2::uuid[])
-       ORDER BY "createdAt" ASC`,
-      input.tenantId,
-      [input.eventAId, input.eventBId],
-    );
+       WHERE "tenantId" = ${input.tenantId}::uuid AND id = ANY(${[input.eventAId, input.eventBId]}::uuid[])
+       ORDER BY "createdAt" ASC
+    `;
     if (rows.length !== 2) {
       throw new NotFoundException('one or both audit events not found');
     }
@@ -138,17 +134,14 @@ export class AuditDiffService {
     resourceId: string;
   }): Promise<{ snapshot: unknown; eventId: string | null; occurredAt: string | null }> {
     type Row = { id: string; metadataJson: unknown; createdAt: Date };
-    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
-      `SELECT id, "metadataJson", "createdAt"
+    const rows = await this.prisma.$queryRaw<Row[]>`
+      SELECT id, "metadataJson", "createdAt"
        FROM audit_events
-       WHERE "tenantId" = $1::uuid
-         AND "resourceType" = $2
-         AND "resourceId" = $3
-       ORDER BY "createdAt" DESC LIMIT 1`,
-      input.tenantId,
-      input.resourceType,
-      input.resourceId,
-    );
+       WHERE "tenantId" = ${input.tenantId}::uuid
+         AND "resourceType" = ${input.resourceType}
+         AND "resourceId" = ${input.resourceId}
+       ORDER BY "createdAt" DESC LIMIT 1
+    `;
     if (!rows[0]) {
       return { snapshot: null, eventId: null, occurredAt: null };
     }

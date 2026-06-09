@@ -35,7 +35,7 @@ export class ChannelService {
   list(tenantId: string, projectId: string) {
     return this.prisma.$queryRawUnsafe<ChannelRow[]>(
       `SELECT * FROM channels
-       WHERE project_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+       WHERE project_id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL
        ORDER BY kind, is_primary DESC`,
       projectId,
       tenantId,
@@ -45,7 +45,7 @@ export class ChannelService {
   async get(tenantId: string, projectId: string, id: string) {
     const [row] = await this.prisma.$queryRawUnsafe<ChannelRow[]>(
       `SELECT * FROM channels
-       WHERE id = $1 AND project_id = $2 AND tenant_id = $3 AND deleted_at IS NULL`,
+       WHERE id = $1::uuid AND project_id = $2::uuid AND tenant_id = $3::uuid AND deleted_at IS NULL`,
       id,
       projectId,
       tenantId,
@@ -73,7 +73,7 @@ export class ChannelService {
     if (dto.isPrimary) {
       await this.prisma.$executeRawUnsafe(
         `UPDATE channels SET is_primary = FALSE, updated_at = now()
-         WHERE project_id = $1 AND kind = $2 AND is_primary AND deleted_at IS NULL`,
+         WHERE project_id = $1::uuid AND kind = $2 AND is_primary AND deleted_at IS NULL`,
         projectId,
         dto.kind,
       );
@@ -81,7 +81,7 @@ export class ChannelService {
     const [row] = await this.prisma.$queryRawUnsafe<ChannelRow[]>(
       `INSERT INTO channels
          (tenant_id, project_id, kind, provider, credentials_id, is_primary, weight, config_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5::uuid,$6,$7,$8::jsonb)
        RETURNING *`,
       tenantId,
       projectId,
@@ -113,7 +113,7 @@ export class ChannelService {
       const channel = await this.get(tenantId, projectId, id);
       await this.prisma.$executeRawUnsafe(
         `UPDATE channels SET is_primary = FALSE, updated_at = now()
-         WHERE project_id = $1 AND kind = $2 AND is_primary AND deleted_at IS NULL AND id != $3`,
+         WHERE project_id = $1::uuid AND kind = $2 AND is_primary AND deleted_at IS NULL AND id != $3::uuid`,
         projectId,
         channel.kind,
         id,
@@ -128,7 +128,7 @@ export class ChannelService {
            weight         = COALESCE($8::smallint, weight),
            config_json    = COALESCE($9::jsonb, config_json),
            updated_at     = now()
-       WHERE id = $1 AND project_id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+       WHERE id = $1::uuid AND project_id = $2::uuid AND tenant_id = $3::uuid AND deleted_at IS NULL
        RETURNING *`,
       id,
       projectId,
@@ -148,7 +148,7 @@ export class ChannelService {
   async delete(tenantId: string, projectId: string, id: string) {
     const [row] = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
       `UPDATE channels SET deleted_at = now(), updated_at = now()
-       WHERE id = $1 AND project_id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+       WHERE id = $1::uuid AND project_id = $2::uuid AND tenant_id = $3::uuid AND deleted_at IS NULL
        RETURNING id`,
       id,
       projectId,
@@ -160,7 +160,7 @@ export class ChannelService {
   setSendLimit(channelId: string, window: 'SECOND' | 'MINUTE' | 'HOUR' | 'DAY', maxCount: number) {
     return this.prisma.$queryRawUnsafe<SendLimitRow[]>(
       `INSERT INTO channel_send_limits (channel_id, "window", max_count)
-       VALUES ($1, $2, $3)
+       VALUES ($1::uuid, $2, $3)
        ON CONFLICT (channel_id, "window") DO UPDATE SET max_count = EXCLUDED.max_count
        RETURNING *`,
       channelId,
@@ -171,7 +171,7 @@ export class ChannelService {
 
   getSendLimits(channelId: string) {
     return this.prisma.$queryRawUnsafe<SendLimitRow[]>(
-      `SELECT * FROM channel_send_limits WHERE channel_id = $1 ORDER BY "window"`,
+      `SELECT * FROM channel_send_limits WHERE channel_id = $1::uuid ORDER BY "window"`,
       channelId,
     );
   }
@@ -180,7 +180,7 @@ export class ChannelService {
   primaryForProject(projectId: string, kind: string) {
     return this.prisma.$queryRawUnsafe<ChannelRow[]>(
       `SELECT * FROM channels
-       WHERE project_id = $1 AND kind = $2 AND is_primary AND is_enabled AND deleted_at IS NULL
+       WHERE project_id = $1::uuid AND kind = $2 AND is_primary AND is_enabled AND deleted_at IS NULL
        LIMIT 1`,
       projectId,
       kind,
@@ -191,7 +191,7 @@ export class ChannelService {
   enabledForProject(projectId: string, kind: string) {
     return this.prisma.$queryRawUnsafe<ChannelRow[]>(
       `SELECT * FROM channels
-       WHERE project_id = $1 AND kind = $2 AND is_enabled AND deleted_at IS NULL
+       WHERE project_id = $1::uuid AND kind = $2 AND is_enabled AND deleted_at IS NULL
        ORDER BY weight DESC`,
       projectId,
       kind,

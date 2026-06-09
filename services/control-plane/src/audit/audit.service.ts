@@ -14,6 +14,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { CLS_REQUEST_CONTEXT, type RequestContext } from './context.js';
+import { Prisma } from '@com0/prisma';
 import { PrismaService } from '../common/prisma.service.js';
 
 export type AuditOutcome = 'SUCCESS' | 'FAILURE' | 'DENIED';
@@ -74,15 +75,14 @@ export class AuditService {
 
     try {
       await this.prisma.$transaction(async (tx) => {
-        await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock($1)`, lockKey);
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${lockKey})`;
 
-        const [last] = await tx.$queryRawUnsafe<{ row_hash: string | null }[]>(
-          `SELECT row_hash FROM audit_events
-           WHERE tenant_id = $1
-           ORDER BY occurred_at DESC
-           LIMIT 1`,
-          input.tenantId,
-        );
+        const [last] = await tx.$queryRaw<{ row_hash: string | null }[]>`
+          SELECT row_hash FROM audit_events
+          WHERE tenant_id = ${input.tenantId}::uuid
+          ORDER BY occurred_at DESC
+          LIMIT 1
+        `;
         const prevHash = last?.row_hash ?? null;
 
         const occurredAt = new Date();
@@ -107,32 +107,30 @@ export class AuditService {
         });
         const rowHash = sha256Hex(`${prevHash ?? ''}|${canonical}`);
 
-        await tx.$executeRawUnsafe(
-          `INSERT INTO audit_events
+        await tx.$executeRaw`
+          INSERT INTO audit_events
              (tenant_id, project_id, actor_kind, actor_id, actor_email, actor_ip,
               actor_ua, action, resource_type, resource_id, outcome, reason,
               request_id, diff_json, metadata_json, prev_hash, row_hash, occurred_at)
-           VALUES ($1,$2,$3,$4,$5,$6::inet,$7,$8,$9,$10,$11,$12,$13,
-                   $14::jsonb,$15::jsonb,$16,$17,$18)`,
-          input.tenantId,
-          input.projectId ?? null,
-          actorKind,
-          actorId,
-          actorEmail,
-          actorIp,
-          actorUa,
-          input.action,
-          input.resourceType,
-          input.resourceId ?? null,
-          input.outcome ?? 'SUCCESS',
-          input.reason ?? null,
-          requestId,
-          input.diff ? JSON.stringify(input.diff) : null,
-          input.metadata ? JSON.stringify(input.metadata) : null,
-          prevHash,
-          rowHash,
-          occurredAt,
-        );
+           VALUES (${input.tenantId}::uuid,
+                   ${input.projectId ?? null}::uuid,
+                   ${actorKind}::"AuditActorKind",
+                   ${actorId}::uuid,
+                   ${actorEmail},
+                   ${actorIp}::inet,
+                   ${actorUa},
+                   ${input.action},
+                   ${input.resourceType},
+                   ${input.resourceId ?? null},
+                   ${input.outcome ?? 'SUCCESS'},
+                   ${input.reason ?? null},
+                   ${requestId},
+                   ${input.diff ? JSON.stringify(input.diff) : null}::jsonb,
+                   ${input.metadata ? JSON.stringify(input.metadata) : null}::jsonb,
+                   ${prevHash},
+                   ${rowHash},
+                   ${occurredAt})
+        `;
       });
     } catch (e) {
       // Audit must never throw out of the request path — log + drop.
@@ -144,18 +142,12 @@ export class AuditService {
     tenantId: string,
     since?: Date,
   ): Promise<{ ok: true } | { ok: false; brokenAt: string }> {
-    const params: unknown[] = [tenantId];
-    let sinceFilter = '';
-    if (since) {
-      params.push(since);
-      sinceFilter = `AND occurred_at >= $${params.length}`;
-    }
-    const rows = await this.prisma.$queryRawUnsafe<AuditRow[]>(
-      `SELECT * FROM audit_events
-       WHERE tenant_id = $1 ${sinceFilter}
-       ORDER BY occurred_at ASC`,
-      ...params,
-    );
+    const rows = await this.prisma.$queryRaw<AuditRow[]>`
+      SELECT * FROM audit_events
+      WHERE tenant_id = ${tenantId}::uuid
+        ${since ? Prisma.sql`AND occurred_at >= ${since}` : Prisma.empty}
+      ORDER BY occurred_at ASC
+    `;
     let prev: string | null = null;
     for (const r of rows) {
       const canonical = canonicalize({

@@ -7,6 +7,7 @@ import { InboxSnoozeModule } from '../inbox-snooze/inbox-snooze.module.js';
 import { OutOfOfficeModule } from '../out-of-office/out-of-office.module.js';
 import { ConsentModule } from '../consent/consent.module.js';
 import { SuppressionModule } from '../suppression/suppression.module.js';
+import { WorkflowsModule } from '../workflows/workflows.module.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { SuppressionModule } from '../suppression/suppression.module.js';
     OutOfOfficeModule,
     ConsentModule,
     SuppressionModule,
+    WorkflowsModule,
   ],
   controllers: [InboundObserverController],
 })

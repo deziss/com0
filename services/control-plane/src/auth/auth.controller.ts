@@ -37,7 +37,7 @@ export class AuthController {
       sameSite: 'lax',
       secure: process.env.COOKIE_SECURE === 'true',
       maxAge: 30 * 24 * 60 * 60 * 1000,
-      path: '/v1/auth',
+      path: '/',
     });
     return tokens;
   }
@@ -57,6 +57,6 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const raw = req.cookies?.com0_refresh;
     if (raw) await this.auth.revokeRefresh(raw);
-    res.clearCookie('com0_refresh', { path: '/v1/auth' });
+    res.clearCookie('com0_refresh', { path: '/' });
   }
 }

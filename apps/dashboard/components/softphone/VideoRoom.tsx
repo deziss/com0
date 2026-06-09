@@ -165,6 +165,7 @@ export function VideoRoom({ roomId, jwt, userId, onLeave, className, e2eeKey }: 
 
   const sendTransportRef = useRef<SendTransport | null>(null);
   const recvTransportRef = useRef<RecvTransport | null>(null);
+  const consumersRef = useRef<Map<string, { consumerId: string; peerId: string; track: MediaStreamTrack }>>(new Map());
 
   // 0. Derive AES-GCM key from the tenant's e2eeKey when provided.
   useEffect(() => {
@@ -302,6 +303,34 @@ export function VideoRoom({ roomId, jwt, userId, onLeave, className, e2eeKey }: 
           next.delete(e.peerId);
           return next;
         });
+        for (const [prodId, val] of consumersRef.current.entries()) {
+          if (val.peerId === e.peerId) {
+            try { val.track.stop(); } catch {}
+            consumersRef.current.delete(prodId);
+          }
+        }
+        return;
+      }
+      if (e.type === 'producer-closed') {
+        const item = consumersRef.current.get(e.producerId);
+        if (!item) return;
+        consumersRef.current.delete(e.producerId);
+        setRemotes((prev) => {
+          const next = new Map(prev);
+          const existing = next.get(item.peerId);
+          if (existing) {
+            try {
+              existing.stream.removeTrack(item.track);
+              item.track.stop();
+            } catch (err) {
+              console.error('failed to stop/remove track', err);
+            }
+            if (existing.stream.getTracks().length === 0) {
+              next.delete(item.peerId);
+            }
+          }
+          return next;
+        });
         return;
       }
       if (e.type !== 'new-producer') return;
@@ -316,6 +345,15 @@ export function VideoRoom({ roomId, jwt, userId, onLeave, className, e2eeKey }: 
           transportId: recv.id,
         });
         const consumer = await recv.consume(resp.consumerParams);
+        
+        await sfu.emit('resumeConsumer', { consumerId: consumer.id });
+
+        consumersRef.current.set(e.producerId, {
+          consumerId: consumer.id,
+          peerId: e.peerId,
+          track: consumer.track,
+        });
+
         // Apply E2EE decrypt transform on the receiver.
         if (cryptoKeyRef.current && supportsInsertableStreams()) {
           const nativeReceiver = (consumer as unknown as { _handler?: { _pc?: RTCPeerConnection } })._handler?._pc
@@ -348,6 +386,10 @@ export function VideoRoom({ roomId, jwt, userId, onLeave, className, e2eeKey }: 
       sendTransportRef.current?.close();
       recvTransportRef.current?.close();
       localStream?.getTracks().forEach((t) => t.stop());
+      consumersRef.current.forEach((val) => {
+        try { val.track.stop(); } catch {}
+      });
+      consumersRef.current.clear();
     };
   }, [localStream]);
 

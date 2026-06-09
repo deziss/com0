@@ -46,6 +46,7 @@ import { InboxSnoozeService } from '../inbox-snooze/inbox-snooze.service.js';
 import { OutOfOfficeService } from '../out-of-office/out-of-office.service.js';
 import { ConsentService } from '../consent/consent.service.js';
 import { SuppressionService } from '../suppression/suppression.service.js';
+import { WorkflowRunsService } from '../workflows/runs/runs.service.js';
 
 class ObservedInboundDto {
   @IsUUID() tenantId!: string;
@@ -71,6 +72,7 @@ export class InboundObserverController {
     private readonly ooo: OutOfOfficeService,
     private readonly consent: ConsentService,
     private readonly suppression: SuppressionService,
+    private readonly workflows: WorkflowRunsService,
   ) {}
 
   @Post('observed')
@@ -196,6 +198,21 @@ export class InboundObserverController {
       if (dto.contactId) {
         revoked = await this.consent
           .revokeAll(dto.projectId, dto.contactId, 'INBOUND_STOP')
+          .catch(() => undefined);
+      }
+      if (dto.contactId) {
+        await this.workflows
+          .fireForEvent({
+            tenantId: dto.tenantId,
+            projectId: dto.projectId,
+            eventKind: 'message.opt_out',
+            payload: {
+              contactId: dto.contactId,
+              channel: dto.channel,
+              messageId: dto.messageId,
+              reason: 'INBOUND_STOP',
+            },
+          })
           .catch(() => undefined);
       }
       outcomes.stopKeyword = {

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
+import { Prisma } from '@com0/prisma';
 import { PrismaService } from '../common/prisma.service.js';
 import { AuditService } from './audit.service.js';
 
@@ -31,22 +32,16 @@ export class AuditController {
     @Query('cursor') cursor?: string,
   ) {
     const limit = Math.min(Math.max(Number(limitRaw ?? 100), 1), 500);
-    return this.prisma.$queryRawUnsafe(
-      `SELECT * FROM audit_events
-       WHERE tenant_id = $1::uuid
-         AND ($2::text IS NULL OR action = $2)
-         AND ($3::text IS NULL OR resource_type = $3)
-         AND ($4::text IS NULL OR resource_id = $4)
-         AND ($5::uuid IS NULL OR occurred_at < (SELECT occurred_at FROM audit_events WHERE id = $5))
-       ORDER BY occurred_at DESC
-       LIMIT $6::int`,
-      tenantId,
-      action ?? null,
-      resourceType ?? null,
-      resourceId ?? null,
-      cursor ?? null,
-      limit,
-    );
+    return this.prisma.$queryRaw`
+      SELECT * FROM audit_events
+      WHERE tenant_id = ${tenantId}::uuid
+        AND (${action ?? null}::text IS NULL OR action = ${action ?? null})
+        AND (${resourceType ?? null}::text IS NULL OR resource_type = ${resourceType ?? null})
+        AND (${resourceId ?? null}::text IS NULL OR resource_id = ${resourceId ?? null})
+        AND (${cursor ?? null}::uuid IS NULL OR occurred_at < (SELECT occurred_at FROM audit_events WHERE id = ${cursor ?? null}::uuid))
+      ORDER BY occurred_at DESC
+      LIMIT ${limit}::int
+    `;
   }
 
   @Get('verify')

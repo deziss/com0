@@ -8,10 +8,11 @@
 const rooms = new Map(); // roomId → { router, peers: Map<peerId, Peer> }
 let cursor = 0;
 
-export async function createRouterPool(workers, codecs) {
+export async function createRouterPool(poolWorkers, codecs) {
   const routers = [];
-  for (const w of workers) {
-    const r = await w.createRouter({ mediaCodecs: codecs });
+  for (const { worker, webRtcServer } of poolWorkers) {
+    const r = await worker.createRouter({ mediaCodecs: codecs });
+    r.webRtcServer = webRtcServer;
     routers.push(r);
   }
   return {
@@ -20,6 +21,10 @@ export async function createRouterPool(workers, codecs) {
       if (existing) return existing;
       const router = routers[cursor++ % routers.length];
       const room = { router, peers: new Map() };
+      
+      // Store webRtcServer on router appData
+      router.appData.webRtcServer = router.worker?.appData?.webRtcServer;
+
       rooms.set(roomId, room);
       // Clean up when the router dies (worker crashed mid-call).
       router.observer.once('close', () => rooms.delete(roomId));

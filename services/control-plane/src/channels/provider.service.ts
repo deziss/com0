@@ -72,7 +72,7 @@ export class ProviderConfigService {
     const [cred] = await this.prisma.$queryRawUnsafe<ProviderCredRow[]>(
       `INSERT INTO provider_credentials
          (tenant_id, project_id, provider, name, creds_cipher, creds_iv, creds_tag, creds_kid)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8)
        RETURNING *`,
       input.tenantId,
       input.projectId,
@@ -89,7 +89,7 @@ export class ProviderConfigService {
       `INSERT INTO channels
          (tenant_id, project_id, kind, provider, credentials_id,
           is_enabled, weight, config_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+       VALUES ($1::uuid,$2::uuid,$3,$4,$5::uuid,$6,$7,$8::jsonb)
        ON CONFLICT (project_id, kind, provider) DO UPDATE
          SET credentials_id = EXCLUDED.credentials_id,
              is_enabled      = EXCLUDED.is_enabled,
@@ -116,7 +116,7 @@ export class ProviderConfigService {
               c.config_json, c.credentials_id, pc.name AS cred_name
        FROM channels c
        LEFT JOIN provider_credentials pc ON pc.id = c.credentials_id
-       WHERE c.tenant_id = $1 AND c.project_id = $2 AND c.deleted_at IS NULL
+       WHERE c.tenant_id = $1::uuid AND c.project_id = $2::uuid AND c.deleted_at IS NULL
        ORDER BY c.kind ASC, c.weight DESC`,
       tenantId,
       projectId,
@@ -137,7 +137,7 @@ export class ProviderConfigService {
       `SELECT pc.creds_cipher, pc.creds_iv, pc.creds_tag, pc.creds_kid
        FROM channels c
        JOIN provider_credentials pc ON pc.id = c.credentials_id
-       WHERE c.id = $1 AND c.tenant_id = $2 AND c.project_id = $3`,
+       WHERE c.id = $1::uuid AND c.tenant_id = $2::uuid AND c.project_id = $3::uuid`,
       channelId, tenantId, projectId,
     );
     if (!row) throw new NotFoundException('provider not found');
@@ -154,20 +154,20 @@ export class ProviderConfigService {
   async delete(tenantId: string, projectId: string, channelId: string): Promise<void> {
     const [row] = await this.prisma.$queryRawUnsafe<{ credentials_id: string | null }[]>(
       `SELECT credentials_id FROM channels
-       WHERE id = $1 AND tenant_id = $2 AND project_id = $3`,
+       WHERE id = $1::uuid AND tenant_id = $2::uuid AND project_id = $3::uuid`,
       channelId, tenantId, projectId,
     );
     if (!row) throw new NotFoundException('provider not found');
 
     await this.prisma.$executeRawUnsafe(
       `UPDATE channels SET deleted_at = now(), updated_at = now()
-       WHERE id = $1`,
+       WHERE id = $1::uuid`,
       channelId,
     );
     if (row.credentials_id) {
       await this.prisma.$executeRawUnsafe(
         `UPDATE provider_credentials SET enabled = FALSE, updated_at = now()
-         WHERE id = $1`,
+         WHERE id = $1::uuid`,
         row.credentials_id,
       );
     }
