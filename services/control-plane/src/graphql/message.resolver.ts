@@ -1,6 +1,6 @@
 import { Args, Int, Query, Resolver, Subscription } from '@nestjs/graphql';
 import { UseGuards, Inject } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
+import { GqlAuthGuard } from '../auth/gql-auth.guard.js';
 import { PubSub } from 'graphql-subscriptions';
 import { PrismaService } from '../common/prisma.service.js';
 import { ChannelKindGql, MessageGql, MessageConnectionGql, OverviewMetricsGql } from './types.js';
@@ -8,7 +8,7 @@ import { ChannelKindGql, MessageGql, MessageConnectionGql, OverviewMetricsGql } 
 export const PUB_SUB = Symbol('PUB_SUB');
 
 @Resolver(() => MessageGql)
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(GqlAuthGuard)
 export class MessageResolver {
   constructor(
     private readonly prisma: PrismaService,
@@ -25,7 +25,7 @@ export class MessageResolver {
     const take = Math.min(Math.max(limit, 1), 200);
     const query = `SELECT * FROM messages
        WHERE project_id = $1::uuid
-         AND ($2::text IS NULL OR channel = $2)
+         AND ($2::text IS NULL OR channel::text = $2)
          AND ($3::uuid IS NULL OR created_at < (SELECT created_at FROM messages WHERE id = $3::uuid))
        ORDER BY created_at DESC
        LIMIT $4::int`;
@@ -38,19 +38,48 @@ export class MessageResolver {
     );
     const hasMore = items.length > take;
     const sliced = hasMore ? items.slice(0, take) : items;
+    const mapped = sliced.map((row: any) => ({
+      id: row.id,
+      tenantId: row.tenant_id,
+      projectId: row.project_id,
+      channel: row.channel,
+      status: row.status,
+      toIdentifier: row.to_identifier,
+      fromIdentifier: row.from_identifier,
+      subject: row.rendered_json?.subject ?? row.payload_json?.subject ?? null,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      sentAt: row.sent_at,
+      deliveredAt: row.delivered_at,
+    }));
     return {
-      items: sliced as unknown as MessageConnectionGql['items'],
+      items: mapped as unknown as MessageConnectionGql['items'],
       pageInfo: { hasMore, nextCursor: hasMore ? sliced[sliced.length - 1]?.id : undefined },
     };
   }
 
   @Query(() => MessageGql, { nullable: true })
   async message(@Args('id') id: string) {
-    const rows = await this.prisma.$queryRawUnsafe<unknown[]>(
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(
       `SELECT * FROM messages WHERE id = $1::uuid LIMIT 1`,
       id,
     );
-    return rows[0] ?? null;
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      tenantId: row.tenant_id,
+      projectId: row.project_id,
+      channel: row.channel,
+      status: row.status,
+      toIdentifier: row.to_identifier,
+      fromIdentifier: row.from_identifier,
+      subject: row.rendered_json?.subject ?? row.payload_json?.subject ?? null,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      sentAt: row.sent_at,
+      deliveredAt: row.delivered_at,
+    };
   }
 
   @Query(() => OverviewMetricsGql)

@@ -43,7 +43,35 @@ export async function api<T>(opts: Com0RequestOptions): Promise<T> {
     throw new Com0Error(message, res.status, raw);
   }
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const json = await res.json();
+  return mapDbKeys(json) as T;
+}
+
+function mapDbKeys(obj: any): any {
+  if (Array.isArray(obj)) {
+    return obj.map(mapDbKeys);
+  }
+  if (obj !== null && typeof obj === 'object') {
+    const next: any = {};
+    for (const key of Object.keys(obj)) {
+      const camelKey = key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+      
+      // Do not deep map known raw JSON blobs/configs to preserve user schema
+      if (
+        key.endsWith('_json') || 
+        key === 'variants' || 
+        key === 'variables' || 
+        key === 'config' || 
+        key === 'variable_schema'
+      ) {
+        next[camelKey] = obj[key];
+      } else {
+        next[camelKey] = mapDbKeys(obj[key]);
+      }
+    }
+    return next;
+  }
+  return obj;
 }
 
 function send(opts: Com0RequestOptions, token: string): Promise<Response> {

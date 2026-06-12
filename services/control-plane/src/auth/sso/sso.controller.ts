@@ -121,9 +121,15 @@ export class SsoController {
     if (!cfg.clientId || !cfg.clientSecret) {
       throw new BadRequestException(`SSO provider ${provider} not configured`);
     }
+    const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+    if (provider === 'keycloak') {
+      const realmUrl = this.cfg.get<string>('KEYCLOAK_OAUTH_REALM_URL') ?? 'http://localhost:8080/realms/com0';
+      headers['Host'] = new URL(realmUrl).host;
+    }
+
     const tokenRes = await fetch(cfg.token, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers,
       body: new URLSearchParams({
         grant_type: 'authorization_code',
         code,
@@ -240,10 +246,18 @@ export class SsoController {
     accessToken: string,
     cfg: OAuthProviderCfg,
   ): Promise<ProviderProfile> {
-    const res = await fetch(cfg.userInfo, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    if (!res.ok) throw new BadRequestException(`profile fetch failed: ${res.status}`);
+    const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+    if (provider === 'keycloak') {
+      const realmUrl = this.cfg.get<string>('KEYCLOAK_OAUTH_REALM_URL') ?? 'http://localhost:8080/realms/com0';
+      headers['Host'] = new URL(realmUrl).host;
+    }
+
+    const res = await fetch(cfg.userInfo, { headers });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      this.log.error(`profile fetch failed: ${res.status} - ${body}`);
+      throw new BadRequestException(`profile fetch failed: ${res.status}`);
+    }
     const raw = (await res.json()) as Record<string, unknown>;
     if (provider === 'google' || provider === 'keycloak') {
       return {

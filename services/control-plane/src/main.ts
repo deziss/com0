@@ -10,6 +10,29 @@ import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module.js';
 import { buildLogger } from './observability/logger.js';
 
+import { AuthGuard } from '@nestjs/passport';
+import { ExecutionContext } from '@nestjs/common';
+import { GqlExecutionContext } from '@nestjs/graphql';
+
+// @nestjs/passport's default AuthGuard('jwt') mixin does not extract the `req` object
+// for GraphQL contexts natively, which results in `undefined` being passed to passport,
+// crashing it with "Cannot read properties of undefined (reading 'logIn')".
+// It also doesn't inherit `session: false` correctly in older versions. We fix both globally:
+const JwtGuardClass = AuthGuard('jwt');
+const originalGetRequest = JwtGuardClass.prototype.getRequest;
+
+JwtGuardClass.prototype.getRequest = function(context: ExecutionContext) {
+  if ((context.getType() as string) === 'graphql') {
+    const ctx = GqlExecutionContext.create(context);
+    return ctx.getContext().req;
+  }
+  return originalGetRequest.call(this, context);
+};
+
+JwtGuardClass.prototype.getAuthenticateOptions = function() {
+  return { session: false };
+};
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: WinstonModule.createLogger({ instance: buildLogger() }),

@@ -153,10 +153,13 @@ export class SuppressionService {
     opts: { channel?: string; limit?: number; cursor?: string } = {},
   ) {
     const limit = Math.min(opts.limit ?? 100, 500);
-    return this.prisma.$queryRawUnsafe<EntryRow[]>(
-      `SELECT * FROM suppression_entries
-       WHERE tenant_id = $1
-         AND project_id = $2
+    return this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT id, tenant_id AS "tenantId", project_id AS "projectId",
+              channel, identifier, reason, metadata_json AS "metadata",
+              created_at AS "createdAt", expires_at AS "expiresAt"
+       FROM suppression_entries
+       WHERE tenant_id = $1::uuid
+         AND project_id = $2::uuid
          AND ($3::text IS NULL OR channel = $3)
          AND ($4::uuid IS NULL OR created_at < (SELECT created_at FROM suppression_entries WHERE id = $4::uuid))
        ORDER BY created_at DESC

@@ -62,12 +62,14 @@ export default function EmailDomainsPage({
   const qc = useQueryClient();
 
   const add = useMutation({
-    mutationFn: () =>
-      api<SenderDnsState>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<SenderDnsState>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/email-domains`,
         body: { domain },
-      }),
+      });
+    },
     onSuccess: (state) => {
       toast.success('Domain added — paste the DNS records below.');
       setActiveSenderId(state.senderId);
@@ -89,11 +91,13 @@ export default function EmailDomainsPage({
   });
 
   const recheck = useMutation({
-    mutationFn: () =>
-      api<SenderDnsState>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<SenderDnsState>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/email-domains/${activeSenderId}/dns/recheck`,
-      }),
+      });
+    },
     onSuccess: (next) => {
       qc.setQueryData(['email-domain', tenantId, projectId, activeSenderId], next);
       toast.success('Re-check requested. Most providers propagate within seconds.');

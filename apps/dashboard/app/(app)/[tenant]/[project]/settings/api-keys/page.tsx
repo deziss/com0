@@ -9,6 +9,7 @@ import { Copy, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { api, Com0Error } from '@/lib/api/client';
+import { formatDate } from '@/lib/utils';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 interface ApiKeyRow {
@@ -59,12 +60,14 @@ export default function ApiKeysPage({
   const [justCreated, setJustCreated] = useState<CreateResponse | null>(null);
 
   const create = useMutation({
-    mutationFn: () =>
-      api<CreateResponse>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<CreateResponse>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/api-keys`,
         body: { name, env },
-      }),
+      });
+    },
     onSuccess: (created) => {
       setJustCreated(created);
       setName('');
@@ -77,11 +80,13 @@ export default function ApiKeysPage({
   });
 
   const revoke = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/api-keys/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['apiKeys', tenantId, projectId] }),
   });
 
@@ -202,10 +207,10 @@ export default function ApiKeysPage({
                   <p className="text-xs font-mono text-(--color-fg-muted) truncate">{k.prefix}…</p>
                 </div>
                 <span className="text-xs text-(--color-fg-muted) tabular-nums">
-                  {k.lastUsedAt ? `Used ${new Date(k.lastUsedAt).toLocaleString()}` : 'Never used'}
+                  {k.lastUsedAt ? `Used ${formatDate(k.lastUsedAt)}` : 'Never used'}
                 </span>
                 <span className="text-xs text-(--color-fg-muted) tabular-nums">
-                  Created {new Date(k.createdAt).toLocaleDateString()}
+                  Created {formatDate(k.createdAt)}
                 </span>
                 <Button
                   variant="ghost"

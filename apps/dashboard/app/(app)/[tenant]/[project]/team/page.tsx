@@ -9,7 +9,7 @@ import { Copy, Plus, Trash2, X, Search, ShieldCheck, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { api, Com0Error } from '@/lib/api/client';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { getAccessToken } from '@/lib/auth';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
@@ -81,31 +81,6 @@ export default function TeamPage({
   const [showInvite, setShowInvite] = useState(false);
   const [claimUrl, setClaimUrl] = useState<string | null>(null);
 
-  if (projectLoading) {
-    return (
-      <div className="flex h-[50vh] items-center justify-center">
-        <div className="flex items-center gap-2 text-(--color-fg-muted)">
-          <span className="size-4 rounded-full border-2 border-(--color-brand-500) border-t-transparent animate-spin"></span>
-          <span>Loading team members…</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (projectData && !projectData.project) {
-    return (
-      <div className="flex h-[50vh] flex-col items-center justify-center space-y-4">
-        <h2 className="text-xl font-semibold">Tenant/Project not found</h2>
-        <p className="text-sm text-(--color-fg-muted)">
-          The workspace for "{project}" could not be found or you don't have access.
-        </p>
-        <Button variant="outline" onClick={() => router.push('/')}>
-          Return to Dashboard
-        </Button>
-      </div>
-    );
-  }
-
   const currentUserId = useMemo(() => {
     const token = getAccessToken();
     if (!token) return null;
@@ -162,6 +137,31 @@ export default function TeamPage({
       return matchesSearch && matchesRole;
     });
   }, [list.data, search, roleFilter]);
+
+  if (projectLoading) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <div className="flex items-center gap-2 text-(--color-fg-muted)">
+          <span className="size-4 rounded-full border-2 border-(--color-brand-500) border-t-transparent animate-spin"></span>
+          <span>Loading team members…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (projectData && !projectData.project) {
+    return (
+      <div className="flex h-[50vh] flex-col items-center justify-center space-y-4">
+        <h2 className="text-xl font-semibold">Tenant/Project not found</h2>
+        <p className="text-sm text-(--color-fg-muted)">
+          The workspace for "{project}" could not be found or you don't have access.
+        </p>
+        <Button variant="outline" onClick={() => router.push('/')}>
+          Return to Dashboard
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
@@ -343,19 +343,11 @@ export default function TeamPage({
                     </td>
                     <td className="px-5 py-4 text-right text-xs text-(--color-fg-muted) tabular-nums">
                       {m.user.lastLoginAt
-                        ? new Date(m.user.lastLoginAt).toLocaleDateString(undefined, {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric'
-                          })
+                        ? formatDate(m.user.lastLoginAt)
                         : '—'}
                     </td>
                     <td className="px-5 py-4 text-right text-xs text-(--color-fg-muted) tabular-nums">
-                      {new Date(m.createdAt).toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric'
-                      })}
+                      {formatDate(m.createdAt)}
                     </td>
                     <td className="px-5 py-4 text-center">
                       <Button

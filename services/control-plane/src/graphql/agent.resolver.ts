@@ -9,7 +9,7 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
+import { GqlAuthGuard } from '../auth/gql-auth.guard.js';
 import { PrismaService } from '../common/prisma.service.js';
 
 export enum AgentKindGql {
@@ -62,7 +62,7 @@ class AgentRunGql {
 }
 
 @Resolver(() => AIAgentGql)
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(GqlAuthGuard)
 export class AgentResolver {
   constructor(private readonly prisma: PrismaService) {}
 

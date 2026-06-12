@@ -105,12 +105,14 @@ export default function NumbersPage({
   });
 
   const assign = useMutation({
-    mutationFn: ({ senderId, campaignId }: { senderId: string; campaignId: string }) =>
-      api<NumberRow>({
+    mutationFn: ({ senderId, campaignId }: { senderId: string; campaignId: string }) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<NumberRow>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/numbers/${senderId}/assign-campaign`,
         body: { campaignId },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Campaign assigned');
       qc.invalidateQueries({ queryKey: ['numbers', tenantId, projectId] });
@@ -346,12 +348,14 @@ function BrandForm({
   });
 
   const create = useMutation({
-    mutationFn: () =>
-      api<Brand>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<Brand>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/numbers/brands`,
         body: form,
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Brand registration submitted to TCR');
       onCreated();
@@ -492,8 +496,9 @@ function CampaignForm({
   });
 
   const create = useMutation({
-    mutationFn: () =>
-      api<Campaign>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<Campaign>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/numbers/campaigns`,
         body: {
@@ -503,7 +508,8 @@ function CampaignForm({
             .map((s) => s.trim())
             .filter(Boolean),
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Campaign submitted to TCR');
       onCreated();

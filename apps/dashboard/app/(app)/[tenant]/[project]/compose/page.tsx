@@ -38,7 +38,7 @@ export default function ComposePage({
   const { tenant, project } = use(params);
   const router = useRouter();
 
-  const { data: projectData, loading: projectLoading } = useApolloQuery<{
+  const { data: projectData, loading: projectLoading, error } = useApolloQuery<{
     project: { id: string; slug: string; name: string; env: string } | null;
   }>(PROJECT_BY_SLUG, { variables: { tenantId: tenant, slug: project } });
   const projectId = projectData?.project?.id;
@@ -95,12 +95,14 @@ export default function ComposePage({
     );
   }
 
-  if (projectData && !projectData.project) {
+  if (error || (!projectLoading && !projectData?.project)) {
     return (
-      <div className="flex h-[50vh] flex-col items-center justify-center space-y-4">
-        <h2 className="text-xl font-semibold">Project not found</h2>
-        <p className="text-sm text-(--color-fg-muted)">
-          The project "{project}" could not be found or you don't have access.
+      <div className="flex h-[50vh] flex-col items-center justify-center space-y-4 text-center">
+        <h2 className="text-xl font-semibold">Project not loaded</h2>
+        <p className="text-sm text-(--color-fg-muted) max-w-md">
+          {error 
+            ? `Error loading project: ${error.message}`
+            : `The project "${project}" could not be found or you don't have access.`}
         </p>
         <Button variant="outline" onClick={() => router.push('/')}>
           Return to Dashboard

@@ -212,7 +212,7 @@ export class ConversationSlaService {
        FROM conversation_sla_breaches b
        JOIN conversation_sla_policies p ON p.id = b.policy_id
        WHERE b.tenant_id = $1::uuid
-         AND ($2::text IS NULL OR b.sla_type = $2)
+         AND ($2::text IS NULL OR b.sla_type::text = $2)
          AND ($3::text IS NULL OR b.breached_at >= $3::timestamptz)
          AND ($4::text IS NULL OR b.breached_at < $4::timestamptz)
        ORDER BY b.breached_at DESC LIMIT $5::int`,

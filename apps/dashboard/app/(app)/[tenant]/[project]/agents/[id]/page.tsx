@@ -62,8 +62,8 @@ export default function EditAgentPage({
         systemPrompt: agent.data.systemPrompt,
         modelRef: agent.data.modelRef,
         modelParams: (agent.data.modelParamsJson ?? emptyValues.modelParams) as Record<string, unknown>,
-        allowedTools: agent.data.allowedTools,
-        channels: agent.data.channels,
+        allowedTools: agent.data.allowedTools ?? [],
+        channels: agent.data.channels ?? [],
       }
     : undefined;
 

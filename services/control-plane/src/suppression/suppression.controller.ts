@@ -57,7 +57,7 @@ export class SuppressionController {
     const where: string[] = ['tenant_id = $1::uuid', 'project_id = $2::uuid'];
     if (channel && (CHANNELS as readonly string[]).includes(channel)) {
       params.push(channel);
-      where.push(`channel = $${params.length}`);
+      where.push(`channel::text = $${params.length}`);
     }
     if (search) {
       params.push(`%${search}%`);
@@ -84,7 +84,7 @@ export class SuppressionController {
     return this.prisma.$queryRawUnsafe(
       `INSERT INTO suppression_entries
          (tenant_id, project_id, channel, identifier, reason, metadata_json)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb)
+       VALUES ($1::uuid, $2::uuid, $3::"ChannelKind", $4, $5, $6::jsonb)
        ON CONFLICT (project_id, channel, identifier)
        DO UPDATE SET
          reason = EXCLUDED.reason,

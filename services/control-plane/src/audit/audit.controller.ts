@@ -33,7 +33,20 @@ export class AuditController {
   ) {
     const limit = Math.min(Math.max(Number(limitRaw ?? 100), 1), 500);
     return this.prisma.$queryRaw`
-      SELECT * FROM audit_events
+      SELECT id,
+             occurred_at AS "occurredAt",
+             actor_kind AS "actorKind",
+             actor_email AS "actorEmail",
+             actor_ip AS "actorIp",
+             action,
+             resource_type AS "resourceType",
+             resource_id AS "resourceId",
+             outcome,
+             reason,
+             diff_json AS "diffJson",
+             prev_hash AS "prevHash",
+             row_hash AS "rowHash"
+      FROM audit_events
       WHERE tenant_id = ${tenantId}::uuid
         AND (${action ?? null}::text IS NULL OR action = ${action ?? null})
         AND (${resourceType ?? null}::text IS NULL OR resource_type = ${resourceType ?? null})

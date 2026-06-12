@@ -46,6 +46,31 @@ interface ContactRow {
   deleted_at: Date | null;
 }
 
+function mapContact(row: ContactRow) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
+    projectId: row.project_id,
+    externalId: row.external_id,
+    email: row.email,
+    phoneE164: row.phone_e164,
+    whatsappE164: row.whatsapp_e164,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    locale: row.locale,
+    timezone: row.timezone,
+    attributes: row.attributes_json,
+    consentEmail: row.consent_email,
+    consentSms: row.consent_sms,
+    consentWhatsapp: row.consent_whatsapp,
+    consentPush: row.consent_push,
+    consentVoice: row.consent_voice,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 @Injectable()
 export class ContactService {
   private readonly log = new Logger(ContactService.name);
@@ -150,7 +175,7 @@ export class ContactService {
       // phone that collides with another contact. Best-effort fanout —
       // any failure here must not roll back the upsert.
       this.fanoutDedup(tenantId, row.id);
-      return row;
+      return mapContact(row);
     }
 
     const [row] = await this.prisma.$queryRawUnsafe<ContactRow[]>(
@@ -171,17 +196,17 @@ export class ContactService {
       input.locale ?? null,
       input.timezone ?? null,
       input.attributes ? JSON.stringify(input.attributes) : null,
-      input.consent?.email ?? null,
-      input.consent?.sms ?? null,
-      input.consent?.whatsapp ?? null,
-      input.consent?.push ?? null,
-      input.consent?.voice ?? null,
+      input.consent?.email ?? false,
+      input.consent?.sms ?? false,
+      input.consent?.whatsapp ?? false,
+      input.consent?.push ?? false,
+      input.consent?.voice ?? false,
     );
     // Newly-inserted contact: scan for email/phone collisions. Hits land
     // in contact_merge_candidates for the merge-review queue; no auto-
     // merge — operators (or future auto-merge rules) decide.
     this.fanoutDedup(tenantId, row.id);
-    return row;
+    return mapContact(row);
   }
 
   // Fire-and-forget dedup scan against a single contact. Returns void
@@ -226,7 +251,7 @@ export class ContactService {
     );
     const hasMore = rows.length > limit;
     const items = hasMore ? rows.slice(0, limit) : rows;
-    return { items, nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null };
+    return { items: items.map(mapContact), nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null };
   }
 
   async get(tenantId: string, projectId: string, id: string) {
@@ -238,7 +263,7 @@ export class ContactService {
       projectId,
     );
     if (!row) throw new BadRequestException('contact not found');
-    return row;
+    return mapContact(row);
   }
 
   async softDelete(tenantId: string, projectId: string, id: string) {
@@ -293,14 +318,14 @@ export class ContactService {
       input.consent?.push ?? null,
       input.consent?.voice ?? null,
     );
-    return row;
+    return mapContact(row);
   }
 
   @Audit('contact.suppress', { resourceType: 'Contact' })
   async suppress(tenantId: string, projectId: string, channel: string, identifier: string, reason: string) {
     await this.prisma.$executeRawUnsafe(
-      `INSERT INTO project_suppressions (tenant_id, project_id, channel, identifier, reason)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5)
+      `INSERT INTO suppression_entries (tenant_id, project_id, channel, identifier, reason)
+       VALUES ($1::uuid, $2::uuid, $3::"ChannelKind", $4, $5)
        ON CONFLICT (project_id, channel, identifier) DO UPDATE SET reason = EXCLUDED.reason`,
       tenantId, projectId, channel, identifier, reason
     );

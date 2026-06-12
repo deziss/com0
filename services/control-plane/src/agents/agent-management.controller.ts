@@ -104,6 +104,29 @@ export class AgentManagementController {
     private readonly snapshots: SnapshotsService,
   ) {}
 
+  private mapAgent(row: any) {
+    if (!row) return null;
+    const g = row.guardrail_json || {};
+    return {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      systemPrompt: row.system_prompt,
+      modelRef: row.model,
+      allowedTools: row.allowed_tools || [],
+      enabled: row.enabled,
+      activeVersionId: row.active_version_id,
+      updatedAt: row.updated_at,
+      slug: g.slug,
+      kind: g.kind,
+      channels: g.channels || [],
+      knowledgeBaseIds: g.knowledgeBaseIds || [],
+      modelParamsJson: g.modelParams || null,
+      guardrail: g.guardrail || null,
+      versions: row.versions || [],
+    };
+  }
+
   @Post()
   @ApiOperation({
     summary: 'Create an agent + initial AgentVersion (activated immediately).',
@@ -163,13 +186,13 @@ export class AgentManagementController {
          FROM ai_agents a WHERE a.id = $1::uuid`,
         agent!.id,
       );
-      return (rows as unknown[])[0];
+      return this.mapAgent((rows as unknown[])[0]);
     });
   }
 
   @Get()
-  list(@Param('tenantId') tenantId: string, @Param('projectId') projectId: string) {
-    return this.prisma.$queryRawUnsafe(
+  async list(@Param('tenantId') tenantId: string, @Param('projectId') projectId: string) {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(
       `SELECT a.*, COALESCE(
          (SELECT jsonb_agg(to_jsonb(v) ORDER BY v.version DESC)
           FROM (SELECT * FROM agent_versions WHERE agent_id = a.id
@@ -180,6 +203,7 @@ export class AgentManagementController {
        ORDER BY a.updated_at DESC`,
       tenantId, projectId,
     );
+    return rows.map((row: any) => this.mapAgent(row));
   }
 
   @Get(':id')
@@ -198,7 +222,7 @@ export class AgentManagementController {
       id, tenantId, projectId,
     );
     if (!rows[0]) throw new BadRequestException('agent not found');
-    return rows[0];
+    return this.mapAgent(rows[0]);
   }
 
   @Patch(':id')
@@ -317,7 +341,7 @@ export class AgentManagementController {
         dto.enabled ?? null,
         activeVersionId,
       );
-      return (rows as unknown[])[0];
+      return this.mapAgent((rows as unknown[])[0]);
     });
   }
 

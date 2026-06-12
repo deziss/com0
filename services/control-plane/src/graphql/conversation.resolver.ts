@@ -1,6 +1,6 @@
 import { Args, Field, ID, Int, ObjectType, Query, Resolver, registerEnumType } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
+import { GqlAuthGuard } from '../auth/gql-auth.guard.js';
 import { PrismaService } from '../common/prisma.service.js';
 import { ChannelKindGql, MessageGql } from './types.js';
 
@@ -47,7 +47,7 @@ class ConversationDetailGql {
 }
 
 @Resolver(() => ConversationGql)
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(GqlAuthGuard)
 export class ConversationResolver {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -61,7 +61,7 @@ export class ConversationResolver {
     // conversations table uses status (OPEN/PENDING/SNOOZED/RESOLVED/ARCHIVED).
     const params: unknown[] = [projectId, Math.min(Math.max(limit, 1), 200)];
     let statusClause = '';
-    if (state) { params.push(state); statusClause = ` AND c.status = $${params.length}`; }
+    if (state) { params.push(state); statusClause = ` AND c.state::text = $${params.length}`; }
     return this.prisma.$queryRawUnsafe(
       `SELECT c.*,
               (SELECT COUNT(*)::int FROM conversation_messages cm WHERE cm.conversation_id = c.id) AS "messageCount",

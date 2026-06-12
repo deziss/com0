@@ -10,7 +10,7 @@ import { Input, Label } from '@/components/ui/input';
 import { JsonEditor } from '@/components/compose/json-editor';
 import { HSMStatusPanel } from '@/components/templates/hsm-status-panel';
 import { api, Com0Error } from '@/lib/api/client';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 
 interface TemplateVersion {
@@ -308,7 +308,7 @@ export default function TemplateEditorPage({
                   <div>
                     <p className="text-sm">v{v.version}</p>
                     <p className="text-[11px] text-(--color-fg-muted)">
-                      {new Date(v.createdAt).toLocaleString()}
+                      {formatDate(v.createdAt)}
                     </p>
                   </div>
                   {v.id === t.activeVersionId ? (

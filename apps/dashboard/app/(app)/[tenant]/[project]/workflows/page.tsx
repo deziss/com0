@@ -250,12 +250,14 @@ function TriggerButton({
   disabled: boolean;
 }) {
   const trigger = useMutation({
-    mutationFn: () =>
-      api({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/workflows/${workflowId}/trigger`,
         body: { input: { source: 'dashboard' }, triggerSource: 'manual-test' },
-      }),
+      });
+    },
     onSuccess: () => toast.success('Run started'),
     onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
   });
@@ -293,8 +295,9 @@ function CreateWorkflowCard({
   const [dslOk, setDslOk] = useState(true);
 
   const create = useMutation({
-    mutationFn: () =>
-      api<Workflow>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<Workflow>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/workflows`,
         body: {
@@ -303,7 +306,8 @@ function CreateWorkflowCard({
           description: description || undefined,
           dsl,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Workflow created');
       onCreated();

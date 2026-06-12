@@ -7,7 +7,7 @@ import { Download, FileSearch, ShieldOff, Trash2, UserPen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { api, Com0Error } from '@/lib/api/client';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 
 type Kind = 'EXPORT' | 'DELETE' | 'RECTIFY' | 'RESTRICT' | 'OBJECT';
 type SubjectKind = 'EMAIL' | 'PHONE' | 'EXTERNAL_ID';
@@ -245,7 +245,7 @@ export default function DsrPage({
                     ) : null}
                   </td>
                   <td className="px-5 py-2 text-right text-xs text-(--color-fg-muted) tabular-nums">
-                    {new Date(r.createdAt).toLocaleString()}
+                    {formatDate(r.createdAt)}
                   </td>
                   <td className="px-5 py-2 text-right text-xs tabular-nums">
                     {r.summaryJson

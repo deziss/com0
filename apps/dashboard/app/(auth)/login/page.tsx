@@ -256,8 +256,8 @@ export default function LoginPage() {
 function SsoButton({ provider, label }: { provider: 'google' | 'microsoft' | 'keycloak'; label: string }) {
   // Honor the same ?next= the AuthGuard appends when bouncing here, so SSO
   // returns the user to the page they originally asked for.
-  const next =
-    (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('next')) || '/';
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const next = searchParams?.get('next') || '/';
   const href = `${apiBase.replace(/\/$/, '')}/v1/auth/sso/${provider}/start?next=${encodeURIComponent(next)}`;
 
   const iconSvg = provider === 'google' ? (

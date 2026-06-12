@@ -65,12 +65,14 @@ export default function NewTemplatePage({
   }, []);
 
   const create = useMutation({
-    mutationFn: () =>
-      api<{ id: string; slug: string }>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<{ id: string; slug: string }>({
         method: 'POST',
         path: `/v1/tenants/${tenant}/projects/${projectId}/templates`,
         body: { name, slug: slug.trim() || slugSuggested, description: description || undefined, category, variants },
-      }),
+      });
+    },
     onSuccess: (tpl) => {
       toast.success(`Template ${tpl.slug} created`);
       router.push(`/${tenant}/${project}/templates/${tpl.id}`);

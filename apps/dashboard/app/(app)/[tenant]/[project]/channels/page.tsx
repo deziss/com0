@@ -80,12 +80,14 @@ export default function ChannelsPage({
   const [displayName, setDisplayName] = useState('');
 
   const create = useMutation({
-    mutationFn: () =>
-      api<SenderRow>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<SenderRow>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/senders`,
         body: { channel: tab, kind, identifier, displayName: displayName || undefined },
-      }),
+      });
+    },
     onSuccess: () => {
       setIdentifier('');
       setDisplayName('');
@@ -96,22 +98,26 @@ export default function ChannelsPage({
   });
 
   const verify = useMutation({
-    mutationFn: (id: string) =>
-      api<SenderRow>({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<SenderRow>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/senders/${id}/verify`,
-      }),
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['senders', tenantId, projectId, tab] });
     },
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/senders/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['senders', tenantId, projectId, tab] }),
   });
 

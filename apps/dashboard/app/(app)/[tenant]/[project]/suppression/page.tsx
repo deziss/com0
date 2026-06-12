@@ -58,11 +58,13 @@ export default function SuppressionPage({
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/suppression/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['suppression', tenantId, projectId] }),
   });
 
@@ -235,12 +237,14 @@ function AddSuppressionCard({
   const [note, setNote] = useState('');
 
   const add = useMutation({
-    mutationFn: () =>
-      api({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/suppression`,
         body: { channel, identifier, reason, note: note || undefined },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Added to suppression list');
       onAdded();
@@ -346,12 +350,14 @@ function ImportSuppressionCard({
   const [result, setResult] = useState<ImportResult | null>(null);
 
   const importMut = useMutation({
-    mutationFn: () =>
-      api<ImportResult>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<ImportResult>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/suppression/import`,
         body: { csv, defaultReason },
-      }),
+      });
+    },
     onSuccess: (out) => {
       setResult(out);
       const total = out.inserted + out.updated;

@@ -6,9 +6,12 @@ import {
   HttpLink,
   InMemoryCache,
   split,
+  Observable,
+  ApolloLink,
 } from '@apollo/client';
 import { getMainDefinition } from '@apollo/client/utilities';
 import { setContext } from '@apollo/client/link/context';
+import { onError } from '@apollo/client/link/error';
 import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
 import { createClient } from 'graphql-ws';
 import { useState } from 'react';
@@ -26,7 +29,41 @@ function makeClient() {
     };
   });
 
-  const authHttpLink = authLink.concat(httpLink);
+  const errorLink = onError(({ graphQLErrors, networkError, operation, forward }) => {
+    if (graphQLErrors) {
+      for (const err of graphQLErrors) {
+        if (err.message === 'Unauthorized' || err.extensions?.code === 'UNAUTHENTICATED') {
+          // Attempt refresh
+          const { refreshAccessToken } = require('@/lib/auth');
+          return new Observable((observer) => {
+            refreshAccessToken()
+              .then((newToken: string | null) => {
+                if (!newToken) {
+                  if (typeof window !== 'undefined') window.location.href = '/login';
+                  observer.error(err);
+                  return;
+                }
+                const oldHeaders = operation.getContext().headers;
+                operation.setContext({
+                  headers: {
+                    ...oldHeaders,
+                    authorization: `Bearer ${newToken}`,
+                  },
+                });
+                forward(operation).subscribe({
+                  next: observer.next.bind(observer),
+                  error: observer.error.bind(observer),
+                  complete: observer.complete.bind(observer),
+                });
+              })
+              .catch((e: Error) => observer.error(e));
+          });
+        }
+      }
+    }
+  });
+
+  const authHttpLink = ApolloLink.from([errorLink, authLink, httpLink]);
 
   const wsLink =
     typeof window === 'undefined'

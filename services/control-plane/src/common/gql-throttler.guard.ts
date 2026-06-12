@@ -29,8 +29,8 @@ export class GqlThrottlerGuard extends ThrottlerGuard {
   // transport). The base ThrottlerGuard crashes calling `res.header(...)` on
   // undefined. Skip throttling for any context where there is no HTTP request.
   protected override handleRequest(requestProps: ThrottlerRequest): Promise<boolean> {
-    const { req } = this.getRequestResponse(requestProps.context);
-    if (!req) {
+    const { req, res } = this.getRequestResponse(requestProps.context);
+    if (!req || !res) {
       return Promise.resolve(true);
     }
     return super.handleRequest(requestProps);

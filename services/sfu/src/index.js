@@ -116,8 +116,10 @@ async function main() {
 
   // Socket.IO signaling on /rtc, fanning out via Redis so peers on
   // different SFU pods can find each other.
-  const pubClient = new Redis(cfg.redisURL);
+  const pubClient = new Redis(cfg.redisURL, { maxRetriesPerRequest: null });
+  pubClient.on('error', (err) => log.warn('Redis pubClient error', { err: err.message }));
   const subClient = pubClient.duplicate();
+  subClient.on('error', (err) => log.warn('Redis subClient error', { err: err.message }));
   const io = new IOServer(httpServer, {
     path: '/rtc',
     cors: { origin: cfg.allowedOrigins, credentials: true },

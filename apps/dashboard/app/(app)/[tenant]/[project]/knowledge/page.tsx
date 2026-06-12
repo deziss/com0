@@ -80,11 +80,13 @@ export default function KnowledgePage({
   });
 
   const removeKB = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/knowledge-bases/${id}`,
-      }),
+      });
+    },
     onSuccess: () => {
       setSelected(null);
       qc.invalidateQueries({ queryKey: ['kbs', tenantId, projectId] });
@@ -92,11 +94,13 @@ export default function KnowledgePage({
   });
 
   const removeDoc = useMutation({
-    mutationFn: (docId: string) =>
-      api({
+    mutationFn: (docId: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/knowledge-bases/${selected}/documents/${docId}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['kb', tenantId, projectId, selected] }),
   });
 
@@ -302,12 +306,14 @@ function CreateKBCard({
   const [embedModel, setEmbedModel] = useState('bge-large-en-v1.5');
 
   const create = useMutation({
-    mutationFn: () =>
-      api<KnowledgeBase>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<KnowledgeBase>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/knowledge-bases`,
         body: { name, description: description || undefined, embedModel },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Knowledge base created');
       onCreated();
@@ -378,19 +384,54 @@ function IngestCard({
   const [title, setTitle] = useState('');
   const [uri, setUri] = useState('');
   const [text, setText] = useState('');
+  const [file, setFile] = useState<File | null>(null);
 
   const ingest = useMutation({
-    mutationFn: () =>
-      api<Document>({
+    mutationFn: async () => {
+      if (!projectId) throw new Error('Project not loaded');
+      
+      let finalUri = uri;
+      
+      if (source === 'UPLOAD' && file) {
+        // 1. Get presigned URL
+        const presignRes = await api<{ url: string; uri: string }>({
+          method: 'POST',
+          path: `/v1/uploads/presign`,
+          body: {
+            kind: 'knowledge',
+            contentType: file.type || 'application/octet-stream',
+            byteSize: file.size,
+            filename: file.name
+          }
+        });
+        
+        // 2. Upload file to S3
+        const s3Res = await fetch(presignRes.url, {
+          method: 'PUT',
+          body: file,
+          headers: {
+            'Content-Type': file.type || 'application/octet-stream'
+          }
+        });
+        
+        if (!s3Res.ok) {
+          throw new Error('Failed to upload file to S3');
+        }
+        
+        finalUri = presignRes.uri;
+      }
+
+      return api<Document>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/knowledge-bases/${kbId}/documents`,
         body: {
           source,
           title: title || undefined,
-          uri: uri || undefined,
-          text: text || undefined,
+          uri: finalUri || undefined,
+          text: source === 'UPLOAD' ? undefined : (text || undefined),
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Document queued for ingest');
       onIngested();
@@ -430,21 +471,41 @@ function IngestCard({
           <Input id="dt" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
       </div>
-      <div className="mt-3">
-        <Label htmlFor="du">URL</Label>
-        <Input id="du" value={uri} onChange={(e) => setUri(e.target.value)} placeholder="https://docs.your-app.com/page.html" />
-      </div>
-      <div className="mt-3">
-        <Label htmlFor="dx" hint="Or paste text directly. Either uri or text is required.">
-          Text
-        </Label>
-        <Textarea id="dx" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
-      </div>
+      {source === 'UPLOAD' ? (
+        <div className="mt-3">
+          <Label htmlFor="df">File</Label>
+          <input
+            id="df"
+            type="file"
+            className="block w-full text-xs mt-1"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              setFile(f);
+              if (!title) setTitle(f.name);
+            }}
+          />
+        </div>
+      ) : source === 'URL' ? (
+        <div className="mt-3">
+          <Label htmlFor="du">URL</Label>
+          <Input id="du" value={uri} onChange={(e) => setUri(e.target.value)} placeholder="https://docs.your-app.com/page.html" />
+        </div>
+      ) : null}
+      
+      {source !== 'UPLOAD' && (
+        <div className="mt-3">
+          <Label htmlFor="dx" hint="Or paste text directly. Either uri or text is required.">
+            Text
+          </Label>
+          <Textarea id="dx" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+      )}
       <div className="flex justify-end mt-4 gap-2">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
         <Button
           onClick={() => ingest.mutate()}
-          disabled={(!uri.trim() && !text.trim()) || ingest.isPending}
+          disabled={(!file && !uri.trim() && !text.trim()) || ingest.isPending}
         >
           {ingest.isPending ? 'Queueing…' : 'Ingest'}
         </Button>

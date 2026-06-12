@@ -88,11 +88,13 @@ function RateLimitsSection({ tenantId, projectId }: { tenantId: string; projectI
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/rate-limits/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rate-limits', tenantId, projectId] }),
   });
 
@@ -186,8 +188,9 @@ function NewRateLimitCard({
   const [burst, setBurst] = useState('20');
 
   const create = useMutation({
-    mutationFn: () =>
-      api({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/rate-limits`,
         body: {
@@ -198,7 +201,8 @@ function NewRateLimitCard({
           limitPerDay: Number(perDay),
           burstSize: Number(burst),
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Rate limit added');
       onCreated();
@@ -290,11 +294,13 @@ function BudgetsSection({ tenantId, projectId }: { tenantId: string; projectId: 
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/budgets/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets', tenantId, projectId] }),
   });
 
@@ -404,8 +410,9 @@ function NewBudgetCard({
   const [emails, setEmails] = useState('');
 
   const create = useMutation({
-    mutationFn: () =>
-      api({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/budgets`,
         body: {
@@ -419,7 +426,8 @@ function NewBudgetCard({
             .map((s) => s.trim())
             .filter(Boolean),
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Budget added');
       onCreated();

@@ -27,17 +27,23 @@ export class RabbitProducer implements OnModuleInit, OnModuleDestroy {
 
   private async connect() {
     const url = this.cfg.getOrThrow<string>('RABBITMQ_URL');
-    this.conn = await amqp.connect(url);
-    this.conn.on('error', (err: Error) => this.logger.error(`rabbit error: ${err.message}`));
-    this.conn.on('close', () => {
-      this.logger.warn('rabbit connection closed; reconnecting in 2s');
+    try {
+      this.conn = await amqp.connect(url);
+      this.conn.on('error', (err: Error) => this.logger.error(`rabbit error: ${err.message}`));
+      this.conn.on('close', () => {
+        this.logger.warn('rabbit connection closed; reconnecting in 2s');
+        setTimeout(() => void this.connect(), 2000);
+      });
+      this.channel = await this.conn.createConfirmChannel();
+      // Each dispatcher declares its own queue + DLQ; the producer only needs
+      // the exchange to publish to. Topic exchange `com0.dispatch` carries
+      // routing keys `email | sms | whatsapp | ...`.
+      await this.channel!.assertExchange('com0.dispatch', 'topic', { durable: true });
+      this.logger.log('connected to rabbitmq');
+    } catch (err) {
+      this.logger.warn(`rabbit connection failed (${(err as Error).message}); retrying in 2s`);
       setTimeout(() => void this.connect(), 2000);
-    });
-    this.channel = await this.conn.createConfirmChannel();
-    // Each dispatcher declares its own queue + DLQ; the producer only needs
-    // the exchange to publish to. Topic exchange `com0.dispatch` carries
-    // routing keys `email | sms | whatsapp | ...`.
-    await this.channel!.assertExchange('com0.dispatch', 'topic', { durable: true });
+    }
   }
 
   async publish(routingKey: string, payload: object): Promise<void> {

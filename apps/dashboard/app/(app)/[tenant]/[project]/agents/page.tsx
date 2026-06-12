@@ -6,7 +6,7 @@ import { gql, useQuery } from '@apollo/client';
 import Link from 'next/link';
 import { Bot, ChevronRight, Cpu, MessageSquare } from 'lucide-react';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
 const AGENTS = gql`
@@ -239,7 +239,7 @@ function RunList({ agentId }: { agentId: string }) {
               {r.status}
             </span>
             <time className="text-[11px] text-(--color-fg-muted) tabular-nums">
-              {new Date(r.startedAt).toLocaleTimeString()}
+              {formatDate(r.startedAt)}
             </time>
           </div>
           <p className="text-xs text-(--color-fg-muted) mt-1">

@@ -16,6 +16,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '@/lib/api/client';
+import { formatDate } from '@/lib/utils';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
 import { cn } from '@/lib/utils';
 
@@ -157,7 +158,7 @@ export default function AnalyticsPage({
                     border: '1px solid var(--color-border)',
                     fontSize: 12,
                   }}
-                  labelFormatter={(v: string) => new Date(v).toLocaleString()}
+                  labelFormatter={(v: string) => formatDate(v)}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 {volumeChart.channels.map((ch) => (
@@ -237,7 +238,7 @@ export default function AnalyticsPage({
                     fontSize: 12,
                   }}
                   formatter={(v: number) => `$${v.toFixed(4)}`}
-                  labelFormatter={(v: string) => new Date(v).toLocaleString()}
+                  labelFormatter={(v: string) => formatDate(v)}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 {spendChart.metrics.map((m, i) => (

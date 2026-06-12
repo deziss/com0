@@ -150,7 +150,7 @@ export default function OverviewPage({
       <div className="w-full">
         <DeliverabilityCard
           tenantId={tenant}
-          projectId={projectId}
+          projectId={projectData.project.id}
           basePath={`/${tenant}/${project}`}
         />
       </div>

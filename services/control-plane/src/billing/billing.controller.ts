@@ -100,7 +100,7 @@ export class BillingController {
       `SELECT metric::text, SUM(quantity)::bigint AS quantity,
               SUM(charged_micros_usd)::bigint  AS charged
        FROM   usage_records
-       WHERE  tenant_id = $1 AND occurred_at >= $2
+       WHERE  tenant_id = $1::uuid AND occurred_at >= $2
        GROUP  BY metric
        ORDER  BY metric`,
       tenantId,

@@ -64,6 +64,23 @@ class UpdateToolDto {
 export class AgentToolController {
   constructor(private readonly prisma: PrismaService) {}
 
+  private mapTool(row: any) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      tenantId: row.tenant_id,
+      projectId: row.project_id,
+      slug: row.slug,
+      name: row.name,
+      kind: row.kind,
+      description: row.description,
+      configJson: row.config_json,
+      enabled: row.enabled,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
   @Post()
   @Audit('agent_tool.create', { resourceType: 'AgentTool' })
   async create(
@@ -84,22 +101,23 @@ export class AgentToolController {
     const rows = await this.prisma.$queryRawUnsafe(
       `INSERT INTO agent_tools
          (tenant_id, project_id, slug, name, kind, description, config_json, enabled)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::jsonb, $8)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5::"AgentToolKind", $6, $7::jsonb, $8)
        RETURNING *`,
       tenantId, projectId, dto.slug, dto.name, dto.kind,
-      dto.description ?? null, JSON.stringify(dto.config), dto.enabled ?? true,
+      dto.description ?? null, dto.config ? JSON.stringify(dto.config) : '{}', dto.enabled ?? true,
     );
-    return (rows as unknown[])[0];
+    return this.mapTool((rows as unknown[])[0]);
   }
 
   @Get()
-  list(@Param('tenantId') tenantId: string, @Param('projectId') projectId: string) {
-    return this.prisma.$queryRawUnsafe(
+  async list(@Param('tenantId') tenantId: string, @Param('projectId') projectId: string) {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(
       `SELECT * FROM agent_tools
        WHERE tenant_id = $1::uuid AND project_id = $2::uuid
        ORDER BY created_at DESC`,
       tenantId, projectId,
     );
+    return rows.map((row: any) => this.mapTool(row));
   }
 
   @Get(':id')
@@ -114,7 +132,7 @@ export class AgentToolController {
       id, tenantId, projectId,
     );
     if (!rows[0]) throw new BadRequestException('tool not found');
-    return rows[0];
+    return this.mapTool(rows[0]);
   }
 
   @Patch(':id')
@@ -146,7 +164,7 @@ export class AgentToolController {
       dto.config ? JSON.stringify(dto.config) : null,
       dto.enabled ?? null,
     );
-    return (updated as unknown[])[0];
+    return this.mapTool((updated as unknown[])[0]);
   }
 
   @Delete(':id')

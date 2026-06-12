@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { api, Com0Error } from '@/lib/api/client';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
+import { formatDate } from '@/lib/utils';
 
 interface ContactRow {
   id: string;
@@ -60,11 +61,13 @@ export default function ContactsPage({
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/contacts/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['contacts', tenantId, projectId] }),
   });
 
@@ -150,7 +153,7 @@ export default function ContactsPage({
                     ) : null}
                   </td>
                   <td className="px-4 py-2 text-right text-xs text-(--color-fg-muted) tabular-nums">
-                    {new Date(c.updatedAt).toLocaleDateString()}
+                    {formatDate(c.updatedAt)}
                   </td>
                   <td className="px-2">
                     <Button
@@ -199,8 +202,9 @@ function CreateContactCard({
   const [lastName, setLastName] = useState('');
 
   const create = useMutation({
-    mutationFn: () =>
-      api<ContactRow>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<ContactRow>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/contacts`,
         body: {
@@ -209,7 +213,8 @@ function CreateContactCard({
           firstName: firstName || undefined,
           lastName: lastName || undefined,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Contact saved');
       onCreated();
@@ -252,7 +257,7 @@ function CreateContactCard({
         <Button variant="outline" onClick={onClose}>Cancel</Button>
         <Button
           onClick={() => create.mutate()}
-          disabled={create.isPending || (!email && !phone)}
+          disabled={create.isPending || (!email && !phone) || !projectId}
         >
           {create.isPending ? 'Saving…' : 'Save'}
         </Button>

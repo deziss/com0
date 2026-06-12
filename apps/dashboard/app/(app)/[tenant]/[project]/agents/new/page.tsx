@@ -27,8 +27,9 @@ export default function NewAgentPage({
   const [valid, setValid] = useState(false);
 
   const create = useMutation({
-    mutationFn: () =>
-      api<{ id: string; slug: string }>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<{ id: string; slug: string }>({
         method: 'POST',
         path: `/v1/tenants/${tenant}/projects/${projectId}/agents`,
         body: {
@@ -42,7 +43,8 @@ export default function NewAgentPage({
           allowedTools: values.allowedTools,
           channels: values.channels,
         },
-      }),
+      });
+    },
     onSuccess: (a) => {
       toast.success(`Agent ${a.slug} created`);
       router.push(`/${tenant}/${project}/agents/${a.id}`);

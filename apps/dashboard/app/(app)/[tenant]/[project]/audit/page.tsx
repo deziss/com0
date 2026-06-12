@@ -7,7 +7,7 @@ import { Search, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api/client';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 
 interface AuditEvent {
   id: string;
@@ -147,7 +147,7 @@ export default function AuditPage({
               filtered.map((e) => (
                 <tr key={e.id} className="hover:bg-(--color-bg-muted)/40">
                   <td className="px-4 py-2 text-xs text-(--color-fg-muted) tabular-nums whitespace-nowrap">
-                    {new Date(e.occurredAt).toLocaleString()}
+                    {formatDate(e.occurredAt)}
                   </td>
                   <td className="px-4 py-2 text-xs">
                     <p className="font-mono">{e.actorKind}</p>

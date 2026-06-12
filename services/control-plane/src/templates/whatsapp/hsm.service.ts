@@ -77,7 +77,7 @@ export class WhatsAppHSMService {
               tv.id AS version_id, tv.variants_json
        FROM message_templates mt
        LEFT JOIN template_versions tv ON tv.template_id = mt.id
-       WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.project_id = $3 AND mt.deleted_at IS NULL
+       WHERE mt.id = $1::uuid AND mt.tenant_id = $2::uuid AND mt.project_id = $3::uuid AND mt.deleted_at IS NULL
        ORDER BY tv.version DESC NULLS LAST
        LIMIT 1`,
       templateId, tenantId, projectId,
@@ -138,7 +138,7 @@ export class WhatsAppHSMService {
               tv.id AS version_id, tv.variants_json
        FROM message_templates mt
        LEFT JOIN template_versions tv ON tv.template_id = mt.id
-       WHERE mt.id = $1 AND mt.tenant_id = $2 AND mt.project_id = $3 AND mt.deleted_at IS NULL
+       WHERE mt.id = $1::uuid AND mt.tenant_id = $2::uuid AND mt.project_id = $3::uuid AND mt.deleted_at IS NULL
        ORDER BY tv.version DESC NULLS LAST
        LIMIT 1`,
       templateId, tenantId, projectId,
@@ -157,7 +157,7 @@ export class WhatsAppHSMService {
     const [waTpl] = await this.prisma.$queryRawUnsafe<WaTplRow[]>(
       `SELECT id, meta_template_id, status
        FROM whatsapp_templates
-       WHERE tenant_id = $1 AND project_id = $2 AND name = $3 AND waba_id = $4
+       WHERE tenant_id = $1::uuid AND project_id = $2::uuid AND name = $3 AND waba_id = $4
          AND language = $5
        LIMIT 1`,
       tenantId, projectId, waName, wabaID, waLang,
@@ -187,7 +187,7 @@ export class WhatsAppHSMService {
       await this.prisma.$executeRawUnsafe(
         `UPDATE whatsapp_templates
          SET status = $2, rejection_reason = $3, last_polled_at = now(), updated_at = now()
-         WHERE id = $1`,
+         WHERE id = $1::uuid`,
         waTpl.id,
         nextDbStatus,
         parsed.rejected_reason ?? null,
@@ -215,7 +215,7 @@ export class WhatsAppHSMService {
       `INSERT INTO whatsapp_templates
          (tenant_id, project_id, waba_id, name, language, category, components,
           status, meta_template_id, submitted_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, now())
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::jsonb, $8, $9, now())
        ON CONFLICT (waba_id, name, language) DO UPDATE
          SET status           = EXCLUDED.status,
              meta_template_id = EXCLUDED.meta_template_id,

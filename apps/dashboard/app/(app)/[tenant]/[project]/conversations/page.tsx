@@ -3,7 +3,7 @@
 import { use, useMemo, useState } from 'react';
 import { gql, useQuery } from '@apollo/client';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 
 const CONVERSATIONS = gql`
   query Conversations($projectId: String!, $state: ConversationState, $limit: Int) {
@@ -157,7 +157,7 @@ export default function ConversationsPage({
                     {contactDisplay(c.contact)}
                   </span>
                   <time className="text-[11px] text-(--color-fg-muted) tabular-nums shrink-0">
-                    {new Date(c.updatedAt).toLocaleDateString()}
+                    {formatDate(c.updatedAt)}
                   </time>
                 </div>
                 <p className="text-xs text-(--color-fg-muted) mt-0.5 truncate">
@@ -212,7 +212,7 @@ export default function ConversationsPage({
                 >
                   <div className="flex items-center justify-between gap-2 text-xs text-(--color-fg-muted)">
                     <span className="font-mono">{m.channel}</span>
-                    <span>{new Date(m.createdAt).toLocaleString()}</span>
+                    <span>{formatDate(m.createdAt)}</span>
                   </div>
                   <p className="text-xs mt-1">
                     <span className="font-medium">{m.fromIdentifier ?? '—'}</span>

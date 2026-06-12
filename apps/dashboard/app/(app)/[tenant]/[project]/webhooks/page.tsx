@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { api, Com0Error } from '@/lib/api/client';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 
 interface WebhookRow {
   id: string;
@@ -81,12 +81,14 @@ export default function WebhooksPage({
   });
 
   const create = useMutation({
-    mutationFn: () =>
-      api<CreatedWebhook>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<CreatedWebhook>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/webhooks`,
         body: { name, url, topics },
-      }),
+      });
+    },
     onSuccess: (created) => {
       setJustCreated(created);
       setName('');
@@ -99,20 +101,24 @@ export default function WebhooksPage({
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/webhooks/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['webhooks', tenantId, projectId] }),
   });
 
   const rotate = useMutation({
-    mutationFn: (id: string) =>
-      api<CreatedWebhook>({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<CreatedWebhook>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/webhooks/${id}/rotate-secret`,
-      }),
+      });
+    },
     onSuccess: (w) => {
       setJustCreated(w);
       qc.invalidateQueries({ queryKey: ['webhooks', tenantId, projectId] });
@@ -338,7 +344,7 @@ function WebhookCard({
                     {d.attempts}× · {d.lastStatusCode ?? '—'}
                   </span>
                   <span className="text-xs text-(--color-fg-muted) tabular-nums">
-                    {new Date(d.createdAt).toLocaleString()}
+                    {formatDate(d.createdAt)}
                   </span>
                 </div>
               ))}

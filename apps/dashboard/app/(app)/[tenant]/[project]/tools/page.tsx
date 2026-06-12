@@ -66,21 +66,25 @@ export default function ToolsPage({
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/agent-tools/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['agent-tools', tenantId, projectId] }),
   });
 
   const toggle = useMutation({
-    mutationFn: (t: AgentTool) =>
-      api<AgentTool>({
+    mutationFn: (t: AgentTool) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<AgentTool>({
         method: 'PATCH',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/agent-tools/${t.id}`,
         body: { enabled: !t.enabled },
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['agent-tools', tenantId, projectId] }),
   });
 
@@ -204,8 +208,9 @@ function CreateToolCard({
   const [configValid, setConfigValid] = useState(true);
 
   const create = useMutation({
-    mutationFn: () =>
-      api<AgentTool>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<AgentTool>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/agent-tools`,
         body: {
@@ -215,7 +220,8 @@ function CreateToolCard({
           description: description || undefined,
           config,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Tool registered');
       onCreated();

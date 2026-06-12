@@ -42,6 +42,51 @@ export default function GeneralSettingsPage({
       api<ProjectRow>({ method: 'GET', path: `/v1/tenants/${tenant}/projects/${projectId}` }),
   });
 
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  
+  useEffect(() => {
+    if (detail.data) {
+      setName(detail.data.name ?? '');
+      setDescription(detail.data.description ?? '');
+    }
+  }, [detail.data]);
+
+  const dirty =
+    detail.data != null &&
+    (name.trim() !== (detail.data.name ?? '') ||
+      description.trim() !== (detail.data.description ?? ''));
+
+  const save = useMutation({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<ProjectRow>({
+        method: 'PATCH',
+        path: `/v1/tenants/${tenant}/projects/${projectId}`,
+        body: { name: name.trim(), description: description.trim() },
+      });
+    },
+    onSuccess: () => {
+      toast.success('Project updated');
+      qc.invalidateQueries({ queryKey: ['project', tenant, projectId] });
+    },
+    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
+  });
+
+  const archive = useMutation({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<void>({ method: 'DELETE', path: `/v1/tenants/${tenant}/projects/${projectId}` });
+    },
+    onSuccess: () => {
+      toast.success('Project archived');
+      router.push(`/${tenant}`);
+    },
+    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
+  });
+
+  const p = detail.data ?? projectData?.project ?? null;
+
   if (projectLoading) {
     return (
       <div className="flex h-[50vh] items-center justify-center">
@@ -66,46 +111,6 @@ export default function GeneralSettingsPage({
       </div>
     );
   }
-
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  useEffect(() => {
-    if (detail.data) {
-      setName(detail.data.name ?? '');
-      setDescription(detail.data.description ?? '');
-    }
-  }, [detail.data]);
-
-  const dirty =
-    detail.data != null &&
-    (name.trim() !== (detail.data.name ?? '') ||
-      description.trim() !== (detail.data.description ?? ''));
-
-  const save = useMutation({
-    mutationFn: () =>
-      api<ProjectRow>({
-        method: 'PATCH',
-        path: `/v1/tenants/${tenant}/projects/${projectId}`,
-        body: { name: name.trim(), description: description.trim() },
-      }),
-    onSuccess: () => {
-      toast.success('Project updated');
-      qc.invalidateQueries({ queryKey: ['project', tenant, projectId] });
-    },
-    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
-  });
-
-  const archive = useMutation({
-    mutationFn: () =>
-      api<void>({ method: 'DELETE', path: `/v1/tenants/${tenant}/projects/${projectId}` }),
-    onSuccess: () => {
-      toast.success('Project archived');
-      router.push(`/${tenant}`);
-    },
-    onError: (err) => toast.error(err instanceof Com0Error ? err.message : (err as Error).message),
-  });
-
-  const p = detail.data ?? projectData?.project ?? null;
 
   function copy(s: string) {
     void navigator.clipboard.writeText(s);
@@ -231,17 +236,11 @@ function Endpoint({ label, value }: { label: string; value: string }) {
 }
 
 function endpointURL(path: string): string {
-  const base =
-    typeof window !== 'undefined' && process.env.NEXT_PUBLIC_API_BASE_URL
-      ? process.env.NEXT_PUBLIC_API_BASE_URL
-      : 'https://api.com0.dev';
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://api.com0.dev';
   return base.replace(/\/$/, '') + path;
 }
 
 function realtimeURL(): string {
-  const base =
-    typeof window !== 'undefined' && process.env.NEXT_PUBLIC_REALTIME_URL
-      ? process.env.NEXT_PUBLIC_REALTIME_URL
-      : 'wss://realtime.com0.dev';
+  const base = process.env.NEXT_PUBLIC_REALTIME_URL || 'wss://realtime.com0.dev';
   return base.replace(/\/$/, '') + '/ws';
 }

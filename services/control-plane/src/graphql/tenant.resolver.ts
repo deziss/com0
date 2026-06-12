@@ -1,11 +1,11 @@
 import { Args, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
+import { GqlAuthGuard } from '../auth/gql-auth.guard.js';
 import { PrismaService } from '../common/prisma.service.js';
 import { TenantGql, ProjectGql } from './types.js';
 
 @Resolver(() => TenantGql)
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(GqlAuthGuard)
 export class TenantResolver {
   constructor(private readonly prisma: PrismaService) {}
 

@@ -66,7 +66,7 @@ export class AnalyticsController {
               status::text  AS status,
               COUNT(*)::bigint AS count
        FROM   messages
-       WHERE  tenant_id = $2 AND project_id = $3 AND created_at >= $4
+       WHERE  tenant_id = $2::uuid AND project_id = $3::uuid AND created_at >= $4
        GROUP  BY bucket, channel, status
        ORDER  BY bucket ASC`,
       truncUnit,
@@ -115,7 +115,7 @@ export class AnalyticsController {
               COUNT(*) FILTER (WHERE status IN ('DELIVERED','READ','CLICKED'))::bigint AS delivered,
               COUNT(*) FILTER (WHERE status = 'FAILED')::bigint AS failed
        FROM   messages
-       WHERE  tenant_id = $1 AND project_id = $2 AND created_at >= $3
+       WHERE  tenant_id = $1::uuid AND project_id = $2::uuid AND created_at >= $3
        GROUP  BY channel
        ORDER  BY sent DESC`,
       tenantId,
@@ -153,7 +153,7 @@ export class AnalyticsController {
               metric::text                AS metric,
               SUM(coalesce(charged_micros_usd, 0))::bigint AS charged
        FROM   usage_records
-       WHERE  tenant_id = $2 AND project_id = $3 AND occurred_at >= $4
+       WHERE  tenant_id = $2::uuid AND project_id = $3::uuid AND occurred_at >= $4
        GROUP  BY bucket, metric
        ORDER  BY bucket ASC`,
       truncUnit,

@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { TemplateGalleryModal } from '@/components/templates/gallery-modal';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 
 const TEMPLATES = gql`
   query Templates($projectId: String!) {
@@ -147,7 +147,7 @@ export default function TemplatesPage({
                   v{t.versions[0]?.version ?? 0} · {t.versions.length} version{t.versions.length === 1 ? '' : 's'}
                 </span>
                 <span className="text-xs text-(--color-fg-muted) tabular-nums">
-                  {new Date(t.updatedAt).toLocaleDateString()}
+                  {formatDate(t.updatedAt)}
                 </span>
               </Link>
             ))}

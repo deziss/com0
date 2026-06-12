@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { api, Com0Error } from '@/lib/api/client';
 import { PROJECT_BY_SLUG } from '@/lib/gql/queries';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 
 interface Rule {
   id: string;
@@ -49,21 +49,25 @@ export default function RoutingPage({
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      api({
+    mutationFn: (id: string) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'DELETE',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/routing/rules/${id}`,
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['routing', tenantId, projectId] }),
   });
 
   const reorder = useMutation({
-    mutationFn: (ids: string[]) =>
-      api({
+    mutationFn: (ids: string[]) => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/routing/rules/reorder`,
         body: { ids },
-      }),
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['routing', tenantId, projectId] }),
   });
 
@@ -169,7 +173,7 @@ export default function RoutingPage({
                   <p className="text-[11px] text-(--color-fg-muted) mt-1">
                     Matched {r.matchCount.toLocaleString()} times
                     {r.lastMatchedAt
-                      ? ` · last ${new Date(r.lastMatchedAt).toLocaleString()}`
+                      ? ` · last ${formatDate(r.lastMatchedAt)}`
                       : ' · never'}
                   </p>
                 </div>
@@ -213,8 +217,9 @@ function NewRuleCard({
   );
 
   const create = useMutation({
-    mutationFn: () =>
-      api<Rule>({
+    mutationFn: () => {
+      if (!projectId) throw new Error('Project not loaded');
+      return api<Rule>({
         method: 'POST',
         path: `/v1/tenants/${tenantId}/projects/${projectId}/routing/rules`,
         body: {
@@ -223,7 +228,8 @@ function NewRuleCard({
           match: JSON.parse(matchJson),
           action: JSON.parse(actionJson),
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('Rule created');
       onCreated();

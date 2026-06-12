@@ -70,7 +70,7 @@ export class WebhookService {
       input.format ?? 'JSON',
       input.headers ? JSON.stringify(input.headers) : null,
     );
-    return row;
+    return { ...row, signingSecret: row.signing_secret };
   }
 
   list(tenantId: string, projectId: string) {
@@ -101,7 +101,7 @@ export class WebhookService {
       signingSecret,
     );
     if (!row) throw new BadRequestException('webhook not found');
-    return row;
+    return { ...row, signingSecret: row.signing_secret };
   }
 
   @Audit('webhook.update', { resourceType: 'Webhook' })
