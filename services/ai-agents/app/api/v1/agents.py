@@ -1,6 +1,8 @@
 """Agent runtime endpoints — invoke an agent, fetch a run."""
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -39,6 +41,52 @@ async def invoke(req: InvokeRequest, request: Request) -> dict:
         trace_id=trace_id,
     )
     return {"runId": rid}
+
+
+class ResumeRequest(BaseModel):
+    text: str
+    trigger_source: str = "human_resume"
+
+
+@router.post("/runs/{run_id}/resume")
+async def resume_run(run_id: str, req: ResumeRequest, request: Request) -> dict:
+    """Resume an AWAITING_HUMAN run with human-supplied text.
+
+    Loads the saved conversation history from the paused run, appends the
+    human message, and invokes a fresh run continuing from that state.
+    The original run ID is preserved in the response for audit linkage.
+    """
+    pool = request.app.state.pg
+    row = await pool.fetchrow(
+        """
+        SELECT id, tenant_id, project_id, agent_id, conversation_id,
+               status::text AS status, output_json
+        FROM   agent_runs WHERE id = $1
+        """,
+        run_id,
+    )
+    if row is None:
+        raise HTTPException(404, "run not found")
+    if row["status"] != "AWAITING_HUMAN":
+        raise HTTPException(409, f"run is not AWAITING_HUMAN (current: {row['status']})")
+    output = row["output_json"] or {}
+    if isinstance(output, str):
+        output = json.loads(output)
+    history: list[dict] = list(output.get("conversationHistory") or [])
+    if not history:
+        raise HTTPException(422, "run has no saved conversation history; cannot resume")
+    history.append({"role": "user", "content": req.text})
+    _runtime._app = request.app  # noqa: SLF001
+    rid = await _runtime.invoke(
+        agent_id=str(row["agent_id"]),
+        tenant_id=str(row["tenant_id"]),
+        project_id=str(row["project_id"]),
+        conversation_id=str(row["conversation_id"]) if row["conversation_id"] else None,
+        input_payload={"text": req.text},
+        trigger_source=req.trigger_source,
+        resume_history=history,
+    )
+    return {"runId": rid, "resumedFrom": run_id}
 
 
 @router.get("/runs/{run_id}")

@@ -77,17 +77,39 @@ async def _invoke_stub(case: EvalCase) -> tuple[object, list[dict]]:
     return {"text": "ok"}, []
 
 
-async def run(agent_id: str, dataset_id: str, out_path: Path) -> int:
+async def run(
+    agent_id: str,
+    dataset_id: str,
+    out_path: Path,
+    baseline_path: Path | None = None,
+    threshold: float = 0.05,
+) -> int:
     dataset = _load_dataset(dataset_id)
     runner = EvalRunner(judge=Judge())
     report = await runner.run(
         dataset=dataset,
         invoke=_invoke_stub,
-        options=EvalRunOptions(concurrency=4, per_case_timeout_s=30),
+        options=EvalRunOptions(max_concurrency=4, per_case_timeout_seconds=30),
         agent_fingerprint=agent_id[:12],
     )
     out_path.write_text(report.to_json(indent=2))
     print(report.summary_line())
+
+    if baseline_path and baseline_path.exists():
+        baseline = json.loads(baseline_path.read_text())
+        baseline_rate = float(baseline.get("aggregate", {}).get("pass_rate", 0.0))
+        current_rate = report.aggregate.pass_rate
+        if current_rate < baseline_rate - threshold:
+            print(
+                f"REGRESSION: pass rate dropped {baseline_rate:.1%} → {current_rate:.1%} "
+                f"(threshold >{threshold:.1%} drop)",
+                file=sys.stderr,
+            )
+            return 1
+        print(
+            f"Gate passed: {current_rate:.1%} >= {baseline_rate - threshold:.1%} baseline",
+            file=sys.stderr,
+        )
     return 0
 
 
@@ -96,10 +118,18 @@ def main() -> int:
     p.add_argument("--agent-id", required=True)
     p.add_argument("--dataset", required=True)
     p.add_argument("--out", required=True, type=Path)
+    p.add_argument(
+        "--baseline", type=Path, default=None,
+        help="Path to a previous report JSON; fail if pass rate drops by more than --threshold",
+    )
+    p.add_argument(
+        "--threshold", type=float, default=0.05,
+        help="Max allowed pass rate regression (default 0.05 = 5%%)",
+    )
     args = p.parse_args()
     if os.environ.get("ANTHROPIC_API_KEY") is None:
         print("ANTHROPIC_API_KEY not set — using stub invoker", file=sys.stderr)
-    return asyncio.run(run(args.agent_id, args.dataset, args.out))
+    return asyncio.run(run(args.agent_id, args.dataset, args.out, args.baseline, args.threshold))
 
 
 if __name__ == "__main__":

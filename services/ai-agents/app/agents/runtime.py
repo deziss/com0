@@ -47,6 +47,7 @@ from app.core.config import settings
 from app.db import agent_repo
 from app.gateway import byok
 from app.guardrails import guardrails
+from app.observability.langfuse import langfuser
 from app.rag.retriever import Retriever
 
 log = structlog.get_logger()
@@ -72,6 +73,7 @@ class AgentRuntime:
         trigger_source: str,
         run_id: str | None = None,
         trace_id: str | None = None,
+        resume_history: list[dict] | None = None,
     ) -> str:
         pool = self._pool()
         rid = await agent_repo.upsert_run_started(
@@ -95,6 +97,7 @@ class AgentRuntime:
                 project_id=project_id,
                 conversation_id=conversation_id,
                 input_payload=input_payload,
+                resume_history=resume_history,
             )
         )
         return rid
@@ -108,6 +111,7 @@ class AgentRuntime:
         project_id: str,
         conversation_id: str | None,
         input_payload: dict,
+        resume_history: list[dict] | None = None,
     ) -> None:
         pool = self._pool()
         try:
@@ -148,6 +152,12 @@ class AgentRuntime:
                     payload={"input": input_payload, "trigger": "api"},
                 )
 
+                history = (
+                    list(resume_history)
+                    if resume_history
+                    else [{"role": "user", "content": _format_user_input(input_payload)}]
+                )
+
                 initial_state: dict[str, Any] = {
                     "pool": pool,
                     "ctx": ctx,
@@ -158,23 +168,37 @@ class AgentRuntime:
                     "run_id": run_id,
                     "tenant_id": tenant_id,
                     "project_id": project_id,
-                    "history": [
-                        {"role": "user", "content": _format_user_input(input_payload)}
-                    ],
+                    "history": history,
                     "step_index": 1,
                     "iteration": 0,
                     "tokens_in": 0,
                     "tokens_out": 0,
                     "final": None,
                     "block_reason": None,
+                    "awaiting_human": False,
+                    "trace": None,
                 }
 
                 graph = _build_persisted_graph(agent.graph) if agent.graph else _build_default_graph()
                 compiled = graph.compile()
-                terminal, _steps = await compiled.invoke(initial_state)
+                with langfuser.trace_agent_run(
+                    run_id=run_id,
+                    tenant_id=tenant_id,
+                    agent_id=agent_id,
+                    agent_name=agent.name,
+                    input_=input_payload,
+                ) as trace:
+                    initial_state["trace"] = trace
+                    terminal, _steps = await compiled.invoke(initial_state)
 
                 final = terminal.get("final")
-                status = "COMPLETED" if final and not terminal.get("block_reason") else "FAILED"
+                if terminal.get("awaiting_human"):
+                    status = "AWAITING_HUMAN"
+                    final = {**(final or {}), "conversationHistory": terminal.get("history", [])}
+                elif final and not terminal.get("block_reason"):
+                    status = "COMPLETED"
+                else:
+                    status = "FAILED"
                 tokens_in = int(terminal.get("tokens_in", 0))
                 tokens_out = int(terminal.get("tokens_out", 0))
                 error = terminal.get("block_reason")
@@ -305,6 +329,8 @@ def _after_input_guard(state: dict[str, Any]) -> str:
 def _after_model(state: dict[str, Any]) -> str:
     if state.get("block_reason"):
         return END
+    if state.get("awaiting_human"):
+        return "output_guard"
     if state.get("final") is not None:
         return "output_guard"
     if state.get("iteration", 0) >= MAX_ITERATIONS:
@@ -409,12 +435,28 @@ async def _model_node(state: dict[str, Any]) -> dict[str, Any]:
         elif block.type == "tool_use":
             tool_calls.append(block)
 
+    trace = state.get("trace")
+    langfuser.log_llm_generation(
+        trace,
+        name=f"llm-turn-{state['iteration'] - 1}",
+        model=model_id,
+        prompt=history,
+        completion="".join(text_chunks) or None,
+        prompt_tokens=in_tok,
+        completion_tokens=out_tok,
+        latency_ms=elapsed_ms,
+        metadata={"stop_reason": msg.stop_reason, "tool_calls": len(tool_calls)},
+    )
+
     if not tool_calls:
         state["final"] = {"text": "".join(text_chunks).strip()}
         return {}
 
-    history.append({"role": "assistant", "content": msg.content})
+    # Serialize content blocks to plain dicts so history is JSON-safe for
+    # AWAITING_HUMAN persistence and the Anthropic API re-sends on resume.
+    history.append({"role": "assistant", "content": _serialize_content_blocks(msg.content)})
     tool_results: list[dict[str, Any]] = []
+    handed_off = False
     for tc in tool_calls:
         tool = tools.get(tc.name)
         await agent_repo.append_step(
@@ -429,6 +471,8 @@ async def _model_node(state: dict[str, Any]) -> dict[str, Any]:
                 result_payload = await tool.handler(ctx, dict(tc.input))
             except Exception as e:  # noqa: BLE001
                 result_payload = {"ok": False, "error": str(e)[:280]}
+        if result_payload.get("handedOff"):
+            handed_off = True
         await agent_repo.append_step(
             pool, run_id=run_id, index=state["step_index"], kind="TOOL_RESULT",
             payload={"tool": tc.name, "id": tc.id, "result": result_payload},
@@ -442,6 +486,12 @@ async def _model_node(state: dict[str, Any]) -> dict[str, Any]:
             }
         )
     history.append({"role": "user", "content": tool_results})
+    if handed_off:
+        state["awaiting_human"] = True
+        state["final"] = state.get("final") or {
+            "text": "Transferring you to a human agent.",
+            "stopReason": "transfer_to_human",
+        }
     return {}
 
 
@@ -531,6 +581,31 @@ def _hit_dict(h: guardrails.GuardrailHit) -> dict[str, Any]:
         "detail": h.detail,
         "excerpt": h.excerpt,
     }
+
+
+def _serialize_content_blocks(content: Any) -> Any:
+    """Convert Anthropic SDK content-block objects to plain dicts.
+
+    The Anthropic client returns Pydantic model instances (TextBlock,
+    ToolUseBlock, …) in msg.content. We convert them to plain dicts when
+    appending to history so that:
+      a) JSON serialization succeeds for AWAITING_HUMAN persistence.
+      b) The Anthropic API still accepts them on resume (plain dicts and
+         model objects are both valid message content).
+    """
+    if not isinstance(content, list):
+        return content
+    out: list[Any] = []
+    for block in content:
+        if isinstance(block, dict):
+            out.append(block)
+        elif hasattr(block, "model_dump"):
+            out.append(block.model_dump())
+        elif hasattr(block, "dict"):
+            out.append(block.dict())
+        else:
+            out.append({"type": "text", "text": str(block)})
+    return out
 
 
 def _split_model(ref: str) -> tuple[str, str]:
