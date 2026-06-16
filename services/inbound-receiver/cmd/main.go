@@ -1,10 +1,10 @@
 // inbound-receiver — single ingress for every provider webhook.
 //
 // One HTTP server, one route per provider, each route:
-//   1. Verifies the provider-specific signature (Twilio, SendGrid, Meta, …)
-//   2. Normalizes the payload to a canonical InboundEvent
-//   3. Publishes to Kafka topic `com0.inbound.<channel>.v1`
-//   4. Returns 2xx as fast as possible (provider retry storms are real)
+//  1. Verifies the provider-specific signature (Twilio, SendGrid, Meta, …)
+//  2. Normalizes the payload to a canonical InboundEvent
+//  3. Publishes to Kafka topic `com0.inbound.<channel>.v1`
+//  4. Returns 2xx as fast as possible (provider retry storms are real)
 //
 // Downstream conversation/contact/dispatcher services consume from Kafka and
 // update Postgres + emit further events.
@@ -53,6 +53,7 @@ func main() {
 	// Per-provider routes — each ships with its own signature verifier.
 	mux.Handle("POST /webhooks/twilio/sms", handlers.Twilio(cfg, pub, logger))
 	mux.Handle("POST /webhooks/twilio/voice", handlers.TwilioVoice(cfg, pub, logger))
+	mux.Handle("POST /webhooks/twilio/voice/gather", handlers.TwilioVoiceGather(cfg, pub, logger))
 	mux.Handle("POST /webhooks/sendgrid", handlers.SendGrid(cfg, pub, logger))
 	mux.Handle("POST /webhooks/mailgun", handlers.Mailgun(cfg, pub, logger))
 	mux.Handle("POST /webhooks/ses", handlers.SES(cfg, pub, logger))

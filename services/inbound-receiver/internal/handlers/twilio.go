@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -56,27 +57,51 @@ func TwilioVoice(cfg *config.Config, pub *events.Publisher, log *zap.Logger) htt
 			return
 		}
 		f := r.PostForm
+		callSid := f.Get("CallSid")
 		ev := events.InboundEvent{
 			ID:            uuid.NewString(),
 			OccurredAt:    time.Now().UTC(),
 			Channel:       "VOICE",
 			Provider:      "twilio",
-			ProviderMsgID: f.Get("CallSid"),
+			ProviderMsgID: callSid,
 			From:          f.Get("From"),
 			To:            f.Get("To"),
 			Kind:          "call_event",
 			Raw:           formToMap(f),
 		}
-		// IVR runtime expects TwiML in response — return a minimal "say hello"
-		// flow that the dispatcher's IVR engine will replace with the
-		// project-configured flow when this handler is wired up to it.
+		// Resolve + render the project-configured IVR flow in the control-plane.
+		twiml := proxyTwiml(r.Context(), cfg, "/internal/voice/twiml/start", map[string]string{
+			"to":      f.Get("To"),
+			"from":    f.Get("From"),
+			"callSid": callSid,
+		}, log)
 		w.Header().Set("Content-Type", "application/xml")
-		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><Response><Say>Hello from Com0</Say></Response>`))
+		_, _ = w.Write([]byte(twiml))
 		go func() {
-			if err := pub.Publish(r.Context(), ev); err != nil {
+			if err := pub.Publish(context.Background(), ev); err != nil {
 				log.Warn("publish twilio voice", zap.Error(err))
 			}
 		}()
+	})
+}
+
+// TwilioVoiceGather handles the <Gather>/<Record> action callbacks the IVR
+// flow emits — forwards the pressed digits / speech result to the control-plane
+// to advance the session and return the next turn's TwiML.
+func TwilioVoiceGather(cfg *config.Config, pub *events.Publisher, log *zap.Logger) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := verify.Twilio(r, cfg.TwilioAuthToken); err != nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		f := r.PostForm
+		twiml := proxyTwiml(r.Context(), cfg, "/internal/voice/twiml/gather", map[string]string{
+			"callSid": f.Get("CallSid"),
+			"digits":  f.Get("Digits"),
+			"speech":  f.Get("SpeechResult"),
+		}, log)
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = w.Write([]byte(twiml))
 	})
 }
 
