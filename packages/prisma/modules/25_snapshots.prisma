@@ -1,0 +1,26 @@
+// Periodic snapshot tables — precompute/persist what is otherwise only
+// computed on demand, so trends survive raw-data retention windows and the
+// dashboard can chart history cheaply.
+
+model analytics_snapshots {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id    String   @db.Uuid
+  project_id   String   @db.Uuid
+  bucket       DateTime @db.Timestamptz(6)
+  granularity  String   @db.VarChar(10)
+  metrics_json Json     @default("{}")
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, project_id, bucket, granularity])
+  @@index([tenant_id, project_id, bucket(sort: Desc)], map: "analytics_snapshots_recent_idx")
+}
+
+model compliance_posture_snapshots {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id    String   @db.Uuid
+  captured_at  DateTime @default(now()) @db.Timestamptz(6)
+  score        Int      @db.SmallInt
+  signals_json Json     @default("[]")
+
+  @@index([tenant_id, captured_at(sort: Desc)], map: "compliance_posture_recent_idx")
+}

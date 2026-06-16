@@ -219,6 +219,18 @@ export class ScheduledReportsService {
     ]);
   }
 
+  // The worker needs tenant/project to scope analytics queries; ScheduledReport
+  // omits them from the public DTO, so resolve them by id here.
+  async scopeOf(reportId: string): Promise<{ tenantId: string; projectId: string }> {
+    type Row = { tenant_id: string; project_id: string };
+    const rows = await this.prisma.$queryRawUnsafe<Row[]>(
+      `SELECT tenant_id, project_id FROM scheduled_reports WHERE id = $1::uuid LIMIT 1`,
+      reportId,
+    );
+    if (!rows[0]) throw new NotFoundException('report not found');
+    return { tenantId: rows[0].tenant_id, projectId: rows[0].project_id };
+  }
+
   async deliveriesFor(tenantId: string, reportId: string, limit = 30): Promise<ReportDelivery[]> {
     await this.get(tenantId, reportId);          // tenant scope check
     type Row = {

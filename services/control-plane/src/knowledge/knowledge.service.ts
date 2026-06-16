@@ -1,6 +1,10 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
 import { Audit } from '../audit/audit.interceptor.js';
+import { RabbitProducer } from '../messaging/producer/rabbit.producer.js';
+
+/** Durable work queue consumed by the Python ai-agents RAG ingest worker. */
+const KB_INGEST_QUEUE = 'com0.kb.ingest';
 
 interface KBRow {
   id: string;
@@ -37,7 +41,12 @@ interface DocRow {
 
 @Injectable()
 export class KnowledgeService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(KnowledgeService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rabbit: RabbitProducer,
+  ) {}
 
   async create(
     tenantId: string,
@@ -163,6 +172,22 @@ export class KnowledgeService {
        WHERE id = $1`,
       kbId,
     );
+
+    // Enqueue the ingest job for the Python RAG worker (chunk → embed → upsert
+    // to Qdrant → mark READY). Best-effort: a publish failure must not roll back
+    // the insert — the row stays PENDING and can be re-enqueued/retried.
+    await this.rabbit
+      .publishToQueue(KB_INGEST_QUEUE, {
+        documentId: doc.id,
+        knowledgeBaseId: kbId,
+        tenantId,
+        projectId,
+      })
+      .catch((err) =>
+        this.logger.warn(
+          `kb ingest enqueue failed for doc ${doc.id} (left PENDING): ${(err as Error).message}`,
+        ),
+      );
 
     return doc;
   }

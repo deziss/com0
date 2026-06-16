@@ -82,6 +82,8 @@ import { ChaosModule } from './chaos/chaos.module.js';
 import { AgentBudgetsModule } from './agent-budgets/agent-budgets.module.js';
 import { EmailScorerModule } from './email-scorer/email-scorer.module.js';
 import { ScheduledReportsModule } from './scheduled-reports/scheduled-reports.module.js';
+import { AnalyticsSnapshotsModule } from './analytics-snapshots/analytics-snapshots.module.js';
+import { CompliancePostureModule } from './compliance-posture/compliance-posture.module.js';
 import { ContactTagsModule } from './contact-tags/contact-tags.module.js';
 import { ForecastingModule } from './forecasting/forecasting.module.js';
 import { KbIngestionModule } from './kb-ingestion/kb-ingestion.module.js';
@@ -268,6 +270,8 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     AgentBudgetsModule,
     EmailScorerModule,
     ScheduledReportsModule,
+    AnalyticsSnapshotsModule,
+    CompliancePostureModule,
     ContactTagsModule,
     ForecastingModule,
     KbIngestionModule,

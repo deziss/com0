@@ -58,4 +58,24 @@ export class RabbitProducer implements OnModuleInit, OnModuleDestroy {
       );
     });
   }
+
+  /**
+   * Publish directly to a named durable work queue via the default exchange
+   * (routing key = queue name). Used for point-to-point jobs that aren't part
+   * of the `com0.dispatch` topic fan-out — e.g. the `com0.kb.ingest` queue the
+   * Python ai-agents RAG consumer reads. The queue is asserted durable to match
+   * the consumer's own declaration.
+   */
+  async publishToQueue(queue: string, payload: object): Promise<void> {
+    if (!this.channel) throw new Error('rabbit channel not ready');
+    await this.channel.assertQueue(queue, { durable: true });
+    return new Promise((resolve, reject) => {
+      this.channel?.sendToQueue(
+        queue,
+        Buffer.from(JSON.stringify(payload)),
+        { persistent: true, contentType: 'application/json' },
+        (err: any) => (err ? reject(err) : resolve()),
+      );
+    });
+  }
 }

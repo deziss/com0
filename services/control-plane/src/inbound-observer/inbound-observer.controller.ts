@@ -222,6 +222,26 @@ export class InboundObserverController {
       };
     }
 
+    // 7. Workflow fan-out — every inbound message fires `message.received` so
+    // published workflows triggering on inbound can run (auto-reply, routing,
+    // tagging). Distinct eventKind from the `message.opt_out` fired above, so a
+    // STOP message correctly emits both. Best-effort — never blocks the ack.
+    void this.workflows
+      .fireForEvent({
+        tenantId: dto.tenantId,
+        projectId: dto.projectId,
+        eventKind: 'message.received',
+        payload: {
+          messageId: dto.messageId,
+          channel: dto.channel,
+          conversationId: dto.conversationId,
+          contactId: dto.contactId,
+          from: dto.fromIdentifier,
+          snippet: dto.body.slice(0, 280),
+        },
+      })
+      .catch(() => undefined);
+
     return { observed: true, outcomes };
   }
 

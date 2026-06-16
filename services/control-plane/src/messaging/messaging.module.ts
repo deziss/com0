@@ -43,6 +43,6 @@ import { DlqModule } from '../dlq/dlq.module.js';
   ],
   controllers: [MessageController, AttachmentsController],
   providers: [MessageService, OutboxPublisher, RabbitProducer, KafkaProducer, AttachmentsService],
-  exports: [MessageService, AttachmentsService],
+  exports: [MessageService, AttachmentsService, RabbitProducer],
 })
 export class MessagingModule {}
