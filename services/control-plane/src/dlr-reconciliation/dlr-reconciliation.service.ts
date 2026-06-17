@@ -18,6 +18,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { WorkflowRunsService } from '../workflows/runs/runs.service.js';
 
 export type Channel = 'SMS' | 'EMAIL' | 'WHATSAPP' | 'VOICE';
 export type DlrState = 'WAITING' | 'RECONCILED' | 'GAVE_UP';
@@ -55,7 +56,10 @@ const BACKOFF_MS = [1, 5, 15, 60, 360].map((m) => m * 60 * 1000);
 export class DlrReconciliationService {
   private readonly log = new Logger(DlrReconciliationService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly workflowRuns: WorkflowRunsService,
+  ) {}
 
   // ---------- Dispatchers register expectations --------------------------
 
@@ -146,7 +150,7 @@ export class DlrReconciliationService {
 
       // Give-up condition: ran out of backoff slots.
       if (nextAttemptIdx >= BACKOFF_MS.length) {
-        await this.giveUp(row.id, row.message_id);
+        await this.giveUp(row.id, row.message_id, row.tenant_id);
         gaveUp++;
         continue;
       }
@@ -180,7 +184,7 @@ export class DlrReconciliationService {
           row.id,
           polledStatus,
         );
-        await this.updateMessageStatus(row.message_id, polledStatus);
+        await this.updateMessageStatus(row.message_id, polledStatus, row.tenant_id);
       }
     }
 
@@ -263,7 +267,7 @@ export class DlrReconciliationService {
     return 'UNKNOWN';
   }
 
-  private async giveUp(expectationId: string, messageId: string): Promise<void> {
+  private async giveUp(expectationId: string, messageId: string, tenantId: string): Promise<void> {
     await this.prisma.$executeRawUnsafe(
       `UPDATE dlr_expectations
        SET state = 'GAVE_UP',
@@ -273,20 +277,51 @@ export class DlrReconciliationService {
        WHERE id = $1::uuid`,
       expectationId,
     );
-    await this.updateMessageStatus(messageId, 'UNKNOWN');
+    await this.updateMessageStatus(messageId, 'UNKNOWN', tenantId);
   }
 
-  private async updateMessageStatus(messageId: string, status: string): Promise<void> {
-    // We update the `messages` row's status. Best-effort: a missing
-    // row (the message was hard-deleted via DSR) is fine to skip.
-    await this.prisma
-      .$executeRawUnsafe(
+  private async updateMessageStatus(messageId: string, status: string, tenantId: string): Promise<void> {
+    // Update the messages row. Best-effort: a missing row (hard-deleted via
+    // DSR) is fine to skip; we still fire the workflow event below so
+    // any agent waiting on delivery status gets notified.
+    type MsgRow = { project_id: string; channel: string; to_identifier: string | null };
+    const rows = await this.prisma
+      .$queryRawUnsafe<MsgRow[]>(
         `UPDATE messages SET status = $2, updated_at = now()
-         WHERE id = $1::uuid`,
+         WHERE id = $1::uuid
+         RETURNING project_id, channel, to_identifier`,
         messageId,
         status,
       )
-      .catch(() => undefined);
+      .catch(() => [] as MsgRow[]);
+
+    const msg = rows[0];
+    if (!msg) return;
+
+    // Fan-out to published workflows listening on delivery-status events.
+    // `message.delivered` / `message.failed` / `message.delivery_unknown`
+    // mirror the event kinds used by the inbound-observer and bounce-handler
+    // so trigger DSLs are consistent across event sources.
+    const eventKind =
+      status === 'DELIVERED' ? 'message.delivered'
+      : status === 'FAILED' || status === 'UNDELIVERABLE' ? 'message.failed'
+      : 'message.delivery_unknown';
+
+    void this.workflowRuns
+      .fireForEvent({
+        tenantId,
+        projectId: msg.project_id,
+        eventKind,
+        payload: {
+          messageId,
+          channel: msg.channel,
+          status,
+          toIdentifier: msg.to_identifier ?? undefined,
+        },
+      })
+      .catch((err: unknown) =>
+        this.log.warn(`fireForEvent(${eventKind}) failed for message ${messageId}: ${(err as Error)?.message ?? err}`),
+      );
   }
 }
 
