@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { RegionRoutingMiddleware } from './common/region-routing.middleware.js';
 import { GqlThrottlerGuard } from './common/gql-throttler.guard.js';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { TenantResolutionGuard } from './common/tenant-resolution.guard.js';
@@ -389,4 +390,8 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     { provide: APP_INTERCEPTOR, useClass: HipaaPhiInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RegionRoutingMiddleware).forRoutes('*');
+  }
+}

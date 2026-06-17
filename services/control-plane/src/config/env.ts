@@ -49,6 +49,11 @@ const envSchema = z.object({
   FEATURE_VOICE: z.coerce.boolean().default(true),
   FEATURE_HIPAA_MODE: z.coerce.boolean().default(false),
 
+  // JSON map of region → API base URL, e.g.:
+  // '{"us-east-1":"https://us.api.com0.dev","eu-west-1":"https://eu.api.com0.dev"}'
+  // Used by RegionRoutingMiddleware to redirect mis-routed write requests.
+  COM0_REGION_ENDPOINTS: z.string().optional(),
+
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
   MICROSOFT_OAUTH_CLIENT_ID: z.string().optional(),

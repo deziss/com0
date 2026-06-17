@@ -1,0 +1,64 @@
+# =============================================================================
+# Com0 — Region overlay: eu-west-1
+#
+# Apply on top of values.yaml when deploying to eu-west-1:
+#   helm upgrade com0 deploy/helm/com0 \
+#     -f deploy/helm/com0/values.yaml \
+#     -f deploy/helm/com0/profiles/production.yaml \
+#     -f deploy/helm/com0/values.eu-west-1.yaml
+# =============================================================================
+
+global:
+  region: eu-west-1
+
+controlPlane:
+  env:
+    COM0_REGION: eu-west-1
+    COM0_REGION_ENDPOINTS: '{"us-east-1":"https://us.api.com0.dev","eu-west-1":"https://eu.api.com0.dev","ap-south-1":"https://ap.api.com0.dev"}'
+
+  ingress:
+    hosts:
+      - host: eu.api.com0.dev
+        paths: [{ path: /, pathType: Prefix }]
+    tls:
+      - secretName: com0-tls-eu
+        hosts: [eu.api.com0.dev]
+
+externalSecrets:
+  databaseUrl:
+    # Aurora Global Database reader endpoint promoted to writer in eu-west-1
+    # after failover, or always reader for non-write traffic.
+    # e.g. postgresql://com0:<secret>@com0-global.cluster-ro-xxx.eu-west-1.rds.amazonaws.com:5432/com0
+    secretName: com0-db-eu-west-1
+    key: database-url
+
+redis:
+  enabled: false
+externalRedis:
+  url:
+    secretName: com0-redis-eu-west-1
+    key: redis-url
+
+kafka:
+  enabled: false
+externalKafka:
+  brokers:
+    secretName: com0-kafka-eu-west-1
+    key: brokers
+
+pulsar:
+  enabled: false
+externalPulsar:
+  brokerUrl:
+    secretName: com0-pulsar-eu-west-1
+    key: broker-url
+
+rabbitmq:
+  enabled: false
+externalRabbitmq:
+  url:
+    secretName: com0-rabbitmq-eu-west-1
+    key: rabbitmq-url
+
+compliance:
+  dataResidency: eu

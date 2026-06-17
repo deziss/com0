@@ -1,0 +1,65 @@
+# =============================================================================
+# Com0 — Region overlay: ap-south-1 (India)
+#
+# Apply on top of values.yaml when deploying to ap-south-1:
+#   helm upgrade com0 deploy/helm/com0 \
+#     -f deploy/helm/com0/values.yaml \
+#     -f deploy/helm/com0/profiles/production.yaml \
+#     -f deploy/helm/com0/values.ap-south-1.yaml
+# =============================================================================
+
+global:
+  region: ap-south-1
+
+controlPlane:
+  env:
+    COM0_REGION: ap-south-1
+    COM0_REGION_ENDPOINTS: '{"us-east-1":"https://us.api.com0.dev","eu-west-1":"https://eu.api.com0.dev","ap-south-1":"https://ap.api.com0.dev"}'
+
+  ingress:
+    hosts:
+      - host: ap.api.com0.dev
+        paths: [{ path: /, pathType: Prefix }]
+    tls:
+      - secretName: com0-tls-ap
+        hosts: [ap.api.com0.dev]
+
+externalSecrets:
+  databaseUrl:
+    # Aurora Global Database reader endpoint for ap-south-1.
+    # e.g. postgresql://com0:<secret>@com0-global.cluster-ro-xxx.ap-south-1.rds.amazonaws.com:5432/com0
+    secretName: com0-db-ap-south-1
+    key: database-url
+
+redis:
+  enabled: false
+externalRedis:
+  url:
+    secretName: com0-redis-ap-south-1
+    key: redis-url
+
+kafka:
+  enabled: false
+externalKafka:
+  brokers:
+    secretName: com0-kafka-ap-south-1
+    key: brokers
+
+pulsar:
+  enabled: false
+externalPulsar:
+  brokerUrl:
+    secretName: com0-pulsar-ap-south-1
+    key: broker-url
+
+rabbitmq:
+  enabled: false
+externalRabbitmq:
+  url:
+    secretName: com0-rabbitmq-ap-south-1
+    key: rabbitmq-url
+
+# India-specific: GST compliance, Razorpay as primary payment processor,
+# DLT registration required for SMS templates (India DLT module handles this).
+compliance:
+  dataResidency: in

@@ -1,0 +1,125 @@
+# =============================================================================
+# Com0 — Pulsar geo-replication init Job
+#
+# Run after Pulsar clusters are up. In ArgoCD: wire as a PreSync hook on the
+# main Helm release so it executes before the control-plane Deployment rolls.
+#
+# Apply:
+#   kubectl apply -f deploy/pulsar/geo-replication-job.yaml
+#
+# Secrets expected in the `com0` namespace:
+#   com0-pulsar-geo-init:
+#     us-admin-url, eu-admin-url, ap-admin-url
+#     us-admin-token (optional), eu-admin-token, ap-admin-token
+#     us-service-url, eu-service-url, ap-service-url
+#     tiered-storage-bucket (optional)
+# =============================================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: pulsar-geo-replication-init
+  namespace: com0
+  annotations:
+    # ArgoCD PreSync hook — runs before the Helm release is applied.
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  ttlSecondsAfterFinished: 86400  # keep logs for 24 h
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: com0-pulsar-init
+      containers:
+        - name: pulsar-admin
+          # Pulsar official image ships pulsar-admin CLI.
+          image: apachepulsar/pulsar:3.3.0
+          command: ["/bin/bash", "/scripts/geo-replication-init.sh"]
+          env:
+            - name: PULSAR_ADMIN_URL
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: us-admin-url
+            - name: PULSAR_EU_ADMIN_URL
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: eu-admin-url
+            - name: PULSAR_AP_ADMIN_URL
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: ap-admin-url
+            - name: PULSAR_US_SERVICE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: us-service-url
+                  optional: true
+            - name: PULSAR_EU_SERVICE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: eu-service-url
+                  optional: true
+            - name: PULSAR_AP_SERVICE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: ap-service-url
+                  optional: true
+            - name: PULSAR_US_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: us-admin-token
+                  optional: true
+            - name: PULSAR_EU_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: eu-admin-token
+                  optional: true
+            - name: PULSAR_AP_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: ap-admin-token
+                  optional: true
+            - name: PULSAR_TIERED_STORAGE_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: com0-pulsar-geo-init
+                  key: tiered-storage-bucket
+                  optional: true
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+      volumes:
+        - name: scripts
+          configMap:
+            name: pulsar-geo-init-scripts
+            defaultMode: 0755
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pulsar-geo-init-scripts
+  namespace: com0
+data:
+  # The script is embedded here so the Job is self-contained.
+  # In a GitOps workflow, this ConfigMap is generated from
+  # deploy/pulsar/geo-replication-init.sh by a kustomize secretGenerator
+  # or Helm .Files.Get call.
+  geo-replication-init.sh: |
+    # Mount point — actual content managed by Kustomize/Helm.
+    # See deploy/pulsar/geo-replication-init.sh for the full script.
+    echo "Script not yet templated — mount deploy/pulsar/geo-replication-init.sh"
+    exit 1
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: com0-pulsar-init
+  namespace: com0

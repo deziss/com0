@@ -1,0 +1,73 @@
+# =============================================================================
+# Com0 — Region overlay: us-east-1 (primary)
+#
+# Apply on top of values.yaml when deploying to us-east-1:
+#   helm upgrade com0 deploy/helm/com0 \
+#     -f deploy/helm/com0/values.yaml \
+#     -f deploy/helm/com0/profiles/production.yaml \
+#     -f deploy/helm/com0/values.us-east-1.yaml
+# =============================================================================
+
+global:
+  region: us-east-1
+
+controlPlane:
+  env:
+    COM0_REGION: us-east-1
+    # JSON map of all regional API endpoints — used by RegionRoutingMiddleware
+    # to redirect mis-routed write requests to the tenant's home region.
+    COM0_REGION_ENDPOINTS: '{"us-east-1":"https://us.api.com0.dev","eu-west-1":"https://eu.api.com0.dev","ap-south-1":"https://ap.api.com0.dev"}'
+
+  ingress:
+    hosts:
+      - host: us.api.com0.dev
+        paths: [{ path: /, pathType: Prefix }]
+    tls:
+      - secretName: com0-tls-us
+        hosts: [us.api.com0.dev]
+
+# Aurora Global Database — primary writer endpoint for this region.
+# Injected via ExternalSecret or Helm secret; placeholder values shown.
+externalSecrets:
+  databaseUrl:
+    # Aurora primary cluster writer endpoint in us-east-1.
+    # e.g. postgresql://com0:<secret>@com0-primary.cluster-xxx.us-east-1.rds.amazonaws.com:5432/com0
+    secretName: com0-db-us-east-1
+    key: database-url
+
+# ElastiCache Redis — region-local cluster.
+redis:
+  enabled: false  # using managed ElastiCache; inject via secret
+externalRedis:
+  url:
+    secretName: com0-redis-us-east-1
+    key: redis-url
+
+# MSK Kafka brokers — region-local.
+kafka:
+  enabled: false  # using Amazon MSK
+externalKafka:
+  brokers:
+    secretName: com0-kafka-us-east-1
+    key: brokers
+
+# Pulsar — geo-replication namespace in us-east-1 cluster.
+pulsar:
+  enabled: false  # using StreamNative Cloud or self-managed; inject via secret
+externalPulsar:
+  brokerUrl:
+    secretName: com0-pulsar-us-east-1
+    key: broker-url
+
+# AmazonMQ RabbitMQ — region-local.
+rabbitmq:
+  enabled: false
+externalRabbitmq:
+  url:
+    secretName: com0-rabbitmq-us-east-1
+    key: rabbitmq-url
+
+# Route53 / Kong: this region's pods accept requests for tenants homed to us-east-1.
+# Tenants homed elsewhere receive 308 redirects from RegionRoutingMiddleware.
+compliance:
+  dataResidency: us
