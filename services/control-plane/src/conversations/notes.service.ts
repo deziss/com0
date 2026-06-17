@@ -8,6 +8,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { HipaaService } from '../common/hipaa.service.js';
 
 export interface ConversationNote {
   id: string;
@@ -25,7 +26,10 @@ const BODY_MAX = 8 * 1024;
 
 @Injectable()
 export class ConversationNotesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly hipaa: HipaaService,
+  ) {}
 
   async list(
     tenantId: string,
@@ -86,17 +90,19 @@ export class ConversationNotesService {
     }
     const mentions = await this.resolveMentions(input.tenantId, input.projectId, input.body);
     const id = crypto.randomUUID();
-    await this.prisma.$executeRawUnsafe(
-      `INSERT INTO conversation_notes
-        (id, tenant_id, project_id, conversation_id, author_id, body, mention_user_ids)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, $7::uuid[])`,
-      id,
-      input.tenantId,
-      input.projectId,
-      input.conversationId,
-      input.authorId,
-      input.body,
-      mentions,
+    await this.hipaa.withSchema(input.tenantId, (tx) =>
+      tx.$executeRawUnsafe(
+        `INSERT INTO conversation_notes
+          (id, tenant_id, project_id, conversation_id, author_id, body, mention_user_ids)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, $7::uuid[])`,
+        id,
+        input.tenantId,
+        input.projectId,
+        input.conversationId,
+        input.authorId,
+        input.body,
+        mentions,
+      ),
     );
     return this.get(input.tenantId, input.projectId, id);
   }
@@ -115,14 +121,16 @@ export class ConversationNotesService {
       throw new ForbiddenException('only the note author can edit it');
     }
     const mentions = await this.resolveMentions(tenantId, projectId, input.body);
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE conversation_notes
-       SET body = $1, mention_user_ids = $2::uuid[], edited_at = now()
-       WHERE id = $3::uuid AND tenant_id = $4::uuid`,
-      input.body,
-      mentions,
-      id,
-      tenantId,
+    await this.hipaa.withSchema(tenantId, (tx) =>
+      tx.$executeRawUnsafe(
+        `UPDATE conversation_notes
+         SET body = $1, mention_user_ids = $2::uuid[], edited_at = now()
+         WHERE id = $3::uuid AND tenant_id = $4::uuid`,
+        input.body,
+        mentions,
+        id,
+        tenantId,
+      ),
     );
     return this.get(tenantId, projectId, id);
   }
@@ -133,14 +141,16 @@ export class ConversationNotesService {
     id: string,
     pinned: boolean,
   ): Promise<ConversationNote> {
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE conversation_notes
-       SET pinned = $1
-       WHERE id = $2::uuid AND tenant_id = $3::uuid AND project_id = $4::uuid`,
-      pinned,
-      id,
-      tenantId,
-      projectId,
+    await this.hipaa.withSchema(tenantId, (tx) =>
+      tx.$executeRawUnsafe(
+        `UPDATE conversation_notes
+         SET pinned = $1
+         WHERE id = $2::uuid AND tenant_id = $3::uuid AND project_id = $4::uuid`,
+        pinned,
+        id,
+        tenantId,
+        projectId,
+      ),
     );
     return this.get(tenantId, projectId, id);
   }
@@ -156,9 +166,11 @@ export class ConversationNotesService {
     if (existing.authorId !== authorId) {
       throw new ForbiddenException('only the note author can delete it');
     }
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE conversation_notes SET deleted_at = now() WHERE id = $1::uuid`,
-      id,
+    await this.hipaa.withSchema(tenantId, (tx) =>
+      tx.$executeRawUnsafe(
+        `UPDATE conversation_notes SET deleted_at = now() WHERE id = $1::uuid`,
+        id,
+      ),
     );
   }
 

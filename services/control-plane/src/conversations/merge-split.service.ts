@@ -16,6 +16,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { HipaaService } from '../common/hipaa.service.js';
 
 export interface MergeResult {
   primary: { id: string; messageCount: number };
@@ -37,7 +38,10 @@ interface ConvRow {
 
 @Injectable()
 export class ConversationMergeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly hipaa: HipaaService,
+  ) {}
 
   // ---------- Merge ------------------------------------------------------
 
@@ -78,33 +82,33 @@ export class ConversationMergeService {
       .update(`merge:${input.primaryId}:${input.secondaryId}`)
       .digest('hex');
 
-    await this.prisma.$transaction([
+    await this.hipaa.withSchema(input.tenantId, async (tx) => {
       // Reassign messages in junction table.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `UPDATE conversation_messages SET conversation_id = $1::uuid WHERE conversation_id = $2::uuid`,
         input.primaryId,
         input.secondaryId,
-      ),
+      );
       // Notes.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `UPDATE conversation_notes SET conversation_id = $1::uuid WHERE conversation_id = $2::uuid`,
         input.primaryId,
         input.secondaryId,
-      ),
+      );
       // SLA breach rows.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `UPDATE conversation_sla_breaches SET conversation_id = $1::uuid WHERE conversation_id = $2::uuid`,
         input.primaryId,
         input.secondaryId,
-      ),
+      );
       // Agent assignment rows.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `UPDATE agent_conversation_assignments SET conversation_id = $1::uuid WHERE conversation_id = $2::uuid`,
         input.primaryId,
         input.secondaryId,
-      ),
+      );
       // Archive the secondary + record redirect.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `UPDATE conversations
          SET state = 'ARCHIVED',
              metadata_json = jsonb_set(COALESCE(metadata_json, '{}'::jsonb),
@@ -117,9 +121,9 @@ export class ConversationMergeService {
           mergedBy: input.actorId,
         }),
         input.secondaryId,
-      ),
+      );
       // Audit row (non-chained hash; AuditService handles the chain for API-path events).
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `INSERT INTO audit_events
            (tenant_id, actor_kind, actor_id, action, resource_type, resource_id,
             outcome, metadata_json, prev_hash, row_hash, occurred_at)
@@ -130,8 +134,8 @@ export class ConversationMergeService {
         input.primaryId,
         JSON.stringify({ primaryId: input.primaryId, secondaryId: input.secondaryId }),
         rowHash,
-      ),
-    ]);
+      );
+    });
 
     const [{ count }] = await this.prisma.$queryRawUnsafe<[{ count: string }]>(
       `SELECT COUNT(*) AS count FROM conversation_messages WHERE conversation_id = $1`,
@@ -187,9 +191,9 @@ export class ConversationMergeService {
       ...(input.newName ? { name: input.newName } : {}),
     });
 
-    await this.prisma.$transaction([
+    await this.hipaa.withSchema(input.tenantId, async (tx) => {
       // Create new conversation.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `INSERT INTO conversations
            (id, tenant_id, project_id, contact_id, primary_channel, state, metadata_json)
          VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, 'OPEN', $6::jsonb)`,
@@ -199,18 +203,18 @@ export class ConversationMergeService {
         source.contact_id,
         source.channel,
         metaJson,
-      ),
+      );
       // Reassign messages in junction table.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `UPDATE conversation_messages
          SET conversation_id = $1::uuid
          WHERE message_id = ANY($2::uuid[]) AND conversation_id = $3::uuid`,
         newId,
         input.messageIds,
         input.sourceId,
-      ),
+      );
       // Audit row.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `INSERT INTO audit_events
            (tenant_id, actor_kind, actor_id, action, resource_type, resource_id,
             outcome, metadata_json, prev_hash, row_hash, occurred_at)
@@ -225,8 +229,8 @@ export class ConversationMergeService {
           messageCount: input.messageIds.length,
         }),
         rowHash,
-      ),
-    ]);
+      );
+    });
 
     const [[primary], [newConv]] = await Promise.all([
       this.prisma.$queryRawUnsafe<[{ count: string }]>(
