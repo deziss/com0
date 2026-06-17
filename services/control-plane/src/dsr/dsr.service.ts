@@ -165,30 +165,77 @@ export class DsrService {
     const mWhere = `tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND to_identifier = $4`;
 
     if (input.kind === 'EXPORT') {
-      const [contacts, messages, suppression] = await Promise.all([
-        this.prisma.$queryRawUnsafe<unknown[]>(
-          `SELECT * FROM contacts WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`,
-          ...cParams,
-        ),
-        this.prisma.$queryRawUnsafe<unknown[]>(
-          `SELECT * FROM messages WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND to_identifier = $4 ORDER BY created_at DESC LIMIT 5000`,
-          ...mParams,
-        ),
-        this.prisma.$queryRawUnsafe<unknown[]>(
-          `SELECT * FROM suppression_entries
-           WHERE tenant_id = $1::uuid AND lower(identifier) = lower($2)`,
-          input.tenantId,
-          input.subjectId,
-        ),
-      ]);
+      // Resolve contact IDs for tables that are keyed by contact_id.
+      const exportContactRows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id FROM contacts WHERE ${cWhere}`,
+        ...cParams,
+      ).catch(() => [] as { id: string }[]);
+      const exportContactIds = exportContactRows.map((r) => r.id);
+
+      const [contacts, messages, suppression, conversations, timeline, consentRecs] =
+        await Promise.all([
+          this.prisma.$queryRawUnsafe<unknown[]>(
+            `SELECT * FROM contacts WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid) AND (($3 = 'EMAIL' AND email = $4) OR ($3 = 'PHONE' AND phone_e164 = $4) OR ($3 = 'EXTERNAL_ID' AND external_id = $4))`,
+            ...cParams,
+          ),
+          this.prisma.$queryRawUnsafe<unknown[]>(
+            `SELECT id, channel, status, created_at FROM messages
+             WHERE tenant_id = $1::uuid AND ($2::uuid IS NULL OR project_id = $2::uuid)
+               AND to_identifier = $4 ORDER BY created_at DESC LIMIT 5000`,
+            ...mParams,
+          ),
+          this.prisma.$queryRawUnsafe<unknown[]>(
+            `SELECT * FROM suppression_entries
+             WHERE tenant_id = $1::uuid AND lower(identifier) = lower($2)`,
+            input.tenantId,
+            input.subjectId,
+          ),
+          exportContactIds.length
+            ? this.prisma.$queryRawUnsafe<unknown[]>(
+                `SELECT id, state, channel, created_at FROM conversations
+                 WHERE tenant_id = $1::uuid AND contact_id = ANY($2::uuid[])
+                 ORDER BY created_at DESC LIMIT 500`,
+                input.tenantId, exportContactIds,
+              )
+            : Promise.resolve([]),
+          exportContactIds.length
+            ? this.prisma.$queryRawUnsafe<unknown[]>(
+                `SELECT event_type, channel, occurred_at FROM contact_timeline_events
+                 WHERE contact_id = ANY($1::uuid[])
+                 ORDER BY occurred_at DESC LIMIT 2000`,
+                exportContactIds,
+              )
+            : Promise.resolve([]),
+          exportContactIds.length
+            ? this.prisma.$queryRawUnsafe<unknown[]>(
+                `SELECT definition_id, action, consent_given, channel, occurred_at
+                 FROM consent_records WHERE contact_id = ANY($1::uuid[])
+                 ORDER BY occurred_at DESC LIMIT 1000`,
+                exportContactIds,
+              )
+            : Promise.resolve([]),
+        ]);
+
+      // Scrub message body from export — operators get send metadata only,
+      // not full content (prevents re-downloading PHI via the DSR export path).
       return {
-        counts: { contacts: contacts.length, messages: messages.length, suppression: suppression.length },
+        counts: {
+          contacts: contacts.length,
+          messages: messages.length,
+          suppression: suppression.length,
+          conversations: conversations.length,
+          timeline: timeline.length,
+          consentRecords: consentRecs.length,
+        },
         bundle: {
           generatedAt: new Date().toISOString(),
           subject: { kind: input.subjectKind, id: input.subjectId },
           contacts,
           messages,
           suppression,
+          conversations,
+          timeline,
+          consentRecords: consentRecs,
         },
       };
     }
@@ -230,6 +277,70 @@ export class DsrService {
       );
       counts.suppression = supResult;
 
+      // Extended multi-sink erasure — tables that store contact PII beyond the
+      // core messages + contacts rows.
+      if (contactIds.length > 0) {
+        // contact_timeline_events — per-contact activity log
+        counts.contactTimeline = Number(
+          await this.prisma.$executeRawUnsafe(
+            `DELETE FROM contact_timeline_events WHERE contact_id = ANY($1::uuid[])`,
+            contactIds,
+          ).catch(() => 0),
+        );
+
+        // journey_events — behavioural funnel events keyed by contact
+        counts.journeyEvents = Number(
+          await this.prisma.$executeRawUnsafe(
+            `DELETE FROM journey_events
+             WHERE tenant_id = $1::uuid AND contact_id = ANY($2::uuid[])`,
+            input.tenantId, contactIds,
+          ).catch(() => 0),
+        );
+
+        // consent_records — raw consent audit trail keyed by contact
+        counts.consentRecords = Number(
+          await this.prisma.$executeRawUnsafe(
+            `DELETE FROM consent_records WHERE contact_id = ANY($1::uuid[])`,
+            contactIds,
+          ).catch(() => 0),
+        );
+
+        // csat_responses — satisfaction scores linked via conversation → contact
+        counts.csatResponses = Number(
+          await this.prisma.$executeRawUnsafe(
+            `DELETE FROM csat_responses
+             WHERE conversation_id IN (
+               SELECT id FROM conversations
+               WHERE tenant_id = $1::uuid AND contact_id = ANY($2::uuid[])
+             )`,
+            input.tenantId, contactIds,
+          ).catch(() => 0),
+        );
+
+        // conversation_notes — free-text notes that may contain verbatim PHI
+        counts.conversationNotes = Number(
+          await this.prisma.$executeRawUnsafe(
+            `DELETE FROM conversation_notes
+             WHERE conversation_id IN (
+               SELECT id FROM conversations
+               WHERE tenant_id = $1::uuid AND contact_id = ANY($2::uuid[])
+             )`,
+            input.tenantId, contactIds,
+          ).catch(() => 0),
+        );
+
+        // conversations — nullify contact_id rather than hard-delete so operator
+        // retains the thread history and associated support metrics.
+        counts.conversations = Number(
+          await this.prisma.$executeRawUnsafe(
+            `UPDATE conversations
+             SET contact_id = NULL, updated_at = now()
+             WHERE tenant_id = $1::uuid AND contact_id = ANY($2::uuid[])`,
+            input.tenantId, contactIds,
+          ).catch(() => 0),
+        );
+      }
+
       // Best-effort consent revocation
       try {
         const projectId = input.projectId ?? input.tenantId;
@@ -241,6 +352,21 @@ export class DsrService {
       } catch {
         // best-effort; suppression-entries already cover operational deny
       }
+
+      // Immutable audit trail — record the erasure so the DSR request is
+      // independently verifiable even after the contact row is gone.
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO audit_events
+           (tenant_id, actor_id, kind, resource_type, resource_id, metadata_json, occurred_at)
+         VALUES ($1::uuid, 'system', 'DSR_DELETE', 'contact', $2, $3::jsonb, now())`,
+        input.tenantId,
+        input.subjectId,
+        JSON.stringify({
+          counts,
+          subjectKind: input.subjectKind,
+          requestedBy: input.requestedBy,
+        }),
+      ).catch(() => undefined); // best-effort — DSR still succeeds on audit write failure
 
       return { counts };
     }

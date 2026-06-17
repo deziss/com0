@@ -2,8 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { GqlThrottlerGuard } from './common/gql-throttler.guard.js';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { TenantResolutionGuard } from './common/tenant-resolution.guard.js';
+import { HipaaPhiInterceptor } from './common/hipaa-phi.interceptor.js';
 
 
 import { PrometheusModule } from '@willsoto/nestjs-prometheus';
@@ -383,6 +384,7 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
   providers: [
     { provide: APP_GUARD, useClass: TenantResolutionGuard },
     { provide: APP_GUARD, useClass: GqlThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: HipaaPhiInterceptor },
   ],
 })
 export class AppModule {}
