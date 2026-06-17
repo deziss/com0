@@ -9,6 +9,7 @@ import { ApiKeyStrategy } from './strategies/api-key.strategy.js';
 import { ApiKeyService } from './api-key.service.js';
 import { ApiKeyController } from './api-key.controller.js';
 import { SsoController } from './sso/sso.controller.js';
+import { SamlController } from './sso/saml.controller.js';
 
 @Module({
   imports: [
@@ -24,7 +25,7 @@ import { SsoController } from './sso/sso.controller.js';
       }),
     }),
   ],
-  controllers: [AuthController, ApiKeyController, SsoController],
+  controllers: [AuthController, ApiKeyController, SsoController, SamlController],
   providers: [AuthService, ApiKeyService, JwtStrategy, ApiKeyStrategy],
   exports: [AuthService, ApiKeyService],
 })
