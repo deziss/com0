@@ -5,6 +5,14 @@
 # marker): one comment per agent per PR, edited in place on every push.
 # A regression — newly_failing > 0 OR pass_rate_delta < -1pp — fails
 # the check so the PR can't merge without an explicit override.
+#
+# Baseline flow:
+#   • Baseline JSON lives at services/ai-agents/baselines/<agent_id>.json on main.
+#   • eval-baseline-update.yml commits a fresh baseline after every main merge.
+#   • This workflow fetches that file BEFORE running the eval so --baseline
+#     is always passed to run_eval.py; the regression gate fires in both
+#     run_eval.py (aggregate pass-rate drop > 5pp) and eval_pr_comment.py
+#     (per-case flip or >1pp drop). Both must pass for the check to be green.
 
 name: eval-pr-comment
 
@@ -34,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: read
         # Read services/ai-agents/eval-manifest.yml → JSON array for matrix.
-        # Falls back to a single example row when the manifest is missing.
+        # Falls back to a single smoke row when the manifest is absent or empty.
         run: |
           if [ -f services/ai-agents/eval-manifest.yml ]; then
             python -c "import yaml, json, sys; \
@@ -68,33 +76,52 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
 
-      - name: Run eval (new revision)
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          python services/ai-agents/scripts/run_eval.py \
-            --agent-id "${{ matrix.agent.id }}" \
-            --dataset  "${{ matrix.agent.dataset }}" \
-            --out      "report.json"
-
+      # Fetch baseline BEFORE running the eval so run_eval.py can pass it to
+      # --baseline. continue-on-error: true — first run has no baseline yet;
+      # the script handles the missing-file case gracefully (no regression gate).
       - name: Fetch baseline report (main)
-        # Best-effort: if `main` has no prior report for this agent we
-        # post a "🆕 baseline" comment instead of a diff.
+        id: fetch_baseline
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api \
             "repos/${{ github.repository }}/contents/services/ai-agents/baselines/${{ matrix.agent.id }}.json?ref=main" \
-            --jq .content | base64 -d > baseline.json || rm -f baseline.json
+            --jq .content | base64 -d > baseline.json \
+          && echo "exists=true" >> "$GITHUB_OUTPUT" \
+          || { rm -f baseline.json; echo "exists=false" >> "$GITHUB_OUTPUT"; }
 
+      - name: Run eval (new revision)
+        id: run_eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          BASELINE_FLAG=""
+          if [ "${{ steps.fetch_baseline.outputs.exists }}" = "true" ]; then
+            BASELINE_FLAG="--baseline baseline.json --threshold 0.05"
+          fi
+          python services/ai-agents/scripts/run_eval.py \
+            --agent-id "${{ matrix.agent.id }}" \
+            --dataset  "${{ matrix.agent.dataset }}" \
+            --out      "report.json" \
+            $BASELINE_FLAG
+
+      # Post/update the sticky PR comment. Runs even when run_eval exited 1
+      # (regression) so the comment always shows up. The step's own exit code
+      # (from eval_pr_comment.py) is what marks the check red — it returns 1
+      # on newly_failing > 0 or pass_rate_delta < -1pp.
       - name: Post / update PR comment
+        if: always() && steps.run_eval.outcome != 'cancelled'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          BASELINE_FLAG=""
+          if [ -f baseline.json ]; then
+            BASELINE_FLAG="--baseline baseline.json"
+          fi
           python tools/eval_pr_comment.py \
             --report report.json \
-            $([ -f baseline.json ] && echo "--baseline baseline.json") \
+            $BASELINE_FLAG \
             --agent-id    "${{ matrix.agent.id }}" \
             --agent-name  "${{ matrix.agent.name }}" \
             --pr          "${{ github.event.pull_request.number }}" \

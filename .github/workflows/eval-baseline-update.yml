@@ -1,0 +1,139 @@
+# Runs after every merge to main that touches ai-agents code, then commits
+# the fresh eval report as the new baseline for future PRs to diff against.
+#
+# Baseline files live at: services/ai-agents/baselines/<agent_id>.json
+# PRs read them via the GitHub Contents API (eval-pr-comment.yml step
+# "Fetch baseline report (main)").
+#
+# Why a separate workflow instead of running in the PR:
+#   • The PR eval compares NEW vs CURRENT_MAIN. If we updated baselines in
+#     the PR itself, any PR that improved pass rate would immediately make
+#     the next PR regress — the bar always chases the latest result rather
+#     than holding steady at the last known-good main state.
+#   • Baselines on main are the contract: green today, green tomorrow.
+#
+# The commit uses [skip ci] so it doesn't retrigger the same workflow.
+# GITHUB_TOKEN with contents:write is sufficient for non-protected branches;
+# for protected main, set a PAT in secrets.BASELINE_UPDATE_TOKEN and swap
+# the checkout token below.
+
+name: eval-baseline-update
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'services/ai-agents/**'
+      - 'packages/prisma/migrations/_seed_agent_evals.sql'
+      - '.github/workflows/eval-baseline-update.yml'
+
+# Only one baseline update at a time; queue rather than cancel so every
+# merge to main eventually produces a baseline even under rapid fire.
+concurrency:
+  group: eval-baseline-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      agents: ${{ steps.read.outputs.agents }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: |
+          if [ -f services/ai-agents/eval-manifest.yml ]; then
+            python -c "import yaml, json, sys; \
+              doc = yaml.safe_load(open('services/ai-agents/eval-manifest.yml')); \
+              rows = [a for a in (doc.get('agents') or []) if a.get('enabled', True)]; \
+              print('agents=' + json.dumps(rows or []))" >> "$GITHUB_OUTPUT"
+          else
+            echo "agents=[]" >> "$GITHUB_OUTPUT"
+          fi
+
+  update:
+    needs: matrix
+    # Skip the whole job if no enabled agents in the manifest.
+    if: needs.matrix.outputs.agents != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: ${{ fromJSON(needs.matrix.outputs.agents) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Allow push back to main. Swap for a PAT if branch protection
+          # requires signed commits or restricts GITHUB_TOKEN pushes.
+          token: ${{ secrets.BASELINE_UPDATE_TOKEN || github.token }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install ai-agents
+        working-directory: services/ai-agents
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Run eval (main @ ${{ github.sha }})
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python services/ai-agents/scripts/run_eval.py \
+            --agent-id "${{ matrix.agent.id }}" \
+            --dataset  "${{ matrix.agent.dataset }}" \
+            --out      "services/ai-agents/baselines/${{ matrix.agent.id }}.json"
+
+      - name: Commit updated baseline
+        env:
+          GH_TOKEN: ${{ secrets.BASELINE_UPDATE_TOKEN || github.token }}
+        run: |
+          BASELINE_PATH="services/ai-agents/baselines/${{ matrix.agent.id }}.json"
+          CONTENT=$(base64 -w 0 < "$BASELINE_PATH")
+          COMMIT_MSG="chore(evals): update baseline for ${{ matrix.agent.name }} after ${GITHUB_SHA:0:8} [skip ci]"
+
+          # GitHub Contents API upsert — works on protected branches when
+          # GITHUB_TOKEN has contents:write and branch protection allows it.
+          EXISTING_SHA=$(gh api \
+            "repos/${{ github.repository }}/contents/$BASELINE_PATH?ref=main" \
+            --jq .sha 2>/dev/null || echo "")
+
+          if [ -n "$EXISTING_SHA" ]; then
+            gh api --method PUT \
+              "repos/${{ github.repository }}/contents/$BASELINE_PATH" \
+              -f "message=$COMMIT_MSG" \
+              -f "content=$CONTENT" \
+              -f "sha=$EXISTING_SHA" \
+              -f "branch=main"
+          else
+            gh api --method PUT \
+              "repos/${{ github.repository }}/contents/$BASELINE_PATH" \
+              -f "message=$COMMIT_MSG" \
+              -f "content=$CONTENT" \
+              -f "branch=main"
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "### Eval baseline update" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Agent:** ${{ matrix.agent.name }} (\`${{ matrix.agent.id }}\`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Commit:** \`${GITHUB_SHA:0:8}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "services/ai-agents/baselines/${{ matrix.agent.id }}.json" ]; then
+            python -c "
+import json, sys
+r = json.load(open('services/ai-agents/baselines/${{ matrix.agent.id }}.json'))
+a = r.get('aggregate', {})
+print(f\"**Pass rate:** {a.get('pass_rate', 0)*100:.1f}%  \")
+print(f\"**Cases:** {a.get('pass_count',0)} pass · {a.get('fail_count',0)} fail · {a.get('flag_count',0)} flag\")
+" >> "$GITHUB_STEP_SUMMARY"
+          fi
