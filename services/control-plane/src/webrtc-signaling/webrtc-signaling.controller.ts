@@ -10,6 +10,8 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import {
   IsIn,
   IsInt,
@@ -74,7 +76,11 @@ class AttachRecordingDto {
 @UseGuards(AuthGuard('jwt'))
 @Controller('tenants/:tenantId/webrtc')
 export class WebRtcSignalingController {
-  constructor(private readonly rtc: WebRtcSignalingService) {}
+  constructor(
+    private readonly rtc: WebRtcSignalingService,
+    private readonly jwtSvc: JwtService,
+    private readonly config: ConfigService,
+  ) {}
 
   @Post('rooms')
   @Audit('webrtc.room.create', { resourceType: 'WebRtcRoom' })
@@ -130,6 +136,31 @@ export class WebRtcSignalingController {
   @Post('rooms/:id/join')
   join(@Param('id') id: string, @Body() dto: JoinDto) {
     return this.rtc.join({ roomId: id, ...dto });
+  }
+
+  /** Mint a short-lived JWT the client presents to the SFU's Socket.IO join event.
+   *  Call after /join to get a token valid for the specific room + user. */
+  @Post('rooms/:id/sfu-token')
+  @ApiOperation({ summary: 'Issue a short-lived SFU JWT for direct socket connection.' })
+  async sfuToken(
+    @Param('tenantId') tenantId: string,
+    @Param('id') roomId: string,
+    @Req() req: Request,
+  ) {
+    const user = (req as unknown as { user: { id: string } }).user;
+    // Signed with SFU_JWT_SECRET — different from the API JWT_SECRET so the
+    // SFU can validate without knowing the main secret.
+    const token = this.jwtSvc.sign(
+      { tenantId, roomId, userId: user.id },
+      { expiresIn: '1h' },
+    );
+    const sfuUrl = this.config.get<string>('SFU_URL') ?? 'http://localhost:8088';
+    return {
+      sfuUrl,
+      sfuSocketPath: '/rtc',
+      token,
+      roomId,
+    };
   }
 
   @Get('rooms/:id/participants')

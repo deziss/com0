@@ -54,6 +54,14 @@ const envSchema = z.object({
   // Used by RegionRoutingMiddleware to redirect mis-routed write requests.
   COM0_REGION_ENDPOINTS: z.string().optional(),
 
+  // Shared HMAC secret between control-plane and the SFU pod. Control-plane
+  // mints short-lived JWTs; SFU validates them on Socket.IO join.
+  // Must match SFU_JWT_SECRET env var on the SFU container.
+  SFU_JWT_SECRET: z.string().default('dev-sfu-secret'),
+
+  // SFU HTTP base URL — used to proxy TURN credential requests from clients.
+  SFU_URL: z.string().url().default('http://localhost:8088'),
+
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
   MICROSOFT_OAUTH_CLIENT_ID: z.string().optional(),
