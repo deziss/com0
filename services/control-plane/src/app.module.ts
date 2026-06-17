@@ -11,6 +11,7 @@ import { PrometheusModule } from '@willsoto/nestjs-prometheus';
 import { join } from 'node:path';
 import { loadEnv } from './config/env.js';
 import { PrismaModule } from './common/prisma.module.js';
+import { HipaaModule } from './common/hipaa.module.js';
 import { HealthController } from './health/health.controller.js';
 import { AuthModule } from './auth/auth.module.js';
 import { TenantModule } from './tenant/tenant.module.js';
@@ -201,6 +202,7 @@ import { ContactImportsModule } from './contact-imports/contact-imports.module.j
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     PrometheusModule.register({ defaultMetrics: { enabled: true } }),
     PrismaModule,
+    HipaaModule,
     SecretsModule,
     AuditModule,
     AuthModule,

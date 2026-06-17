@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Message } from '@com0/prisma';
 import { PrismaService } from '../common/prisma.service.js';
+import { HipaaService } from '../common/hipaa.service.js';
 import { TemplateService } from '../templates/template.service.js';
 import { GeoFenceService } from '../geo-fence/geo-fence.service.js';
 import { DlpScannerService } from '../dlp-scanner/dlp-scanner.service.js';
@@ -53,6 +54,7 @@ export class MessageService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly hipaa: HipaaService,
     private readonly templates: TemplateService,
     private readonly geoFence: GeoFenceService,
     private readonly dlp: DlpScannerService,
@@ -509,7 +511,10 @@ export class MessageService {
     const mergedMetadata = { ...(input.metadata ?? {}), gates: gateMetadata };
 
     try {
-      const row = await this.prisma.$transaction(async (tx) => {
+      // Route the write through HipaaService.withSchema so HIPAA tenants get
+      // their dedicated Postgres schema (SET search_path) inside the transaction.
+      // Non-HIPAA tenants pass through to the public schema with no overhead.
+      const row = await this.hipaa.withSchema(input.tenantId, async (tx) => {
         const msg = await tx.message.create({
           data: {
             tenantId: input.tenantId,

@@ -9,8 +9,9 @@
 // row anyone with admin can change. Both lists are versioned via the
 // `revision` field so customer DPAs can pin against a known state.
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service.js';
+import { HipaaService } from '../common/hipaa.service.js';
 import type { ComplianceTier, DataResidency } from '@com0/prisma';
 
 export interface ComplianceDocument {
@@ -149,7 +150,12 @@ const SUB_PROCESSORS: SubProcessor[] = [
 
 @Injectable()
 export class ComplianceService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly log = new Logger(ComplianceService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly hipaa: HipaaService,
+  ) {}
 
   async getPosture(tenantId: string): Promise<CompliancePosture> {
     type TenantRow = {
@@ -241,6 +247,15 @@ export class ComplianceService {
       hipaa,
       pci,
     );
+    // Provision the per-tenant Postgres schema on HIPAA opt-in. Idempotent —
+    // safe to re-call if tiers are toggled off and back on. Runs best-effort:
+    // a schema provisioning blip must not block the tier-enable API response
+    // (the schema can be provisioned manually via admin API if this fails).
+    if (hipaa) {
+      this.hipaa.provisionSchema(tenantId).catch((err: unknown) =>
+        this.log.warn(`HIPAA schema provision failed for tenant ${tenantId}: ${(err as Error)?.message ?? err}`),
+      );
+    }
     return this.getPosture(tenantId);
   }
 
