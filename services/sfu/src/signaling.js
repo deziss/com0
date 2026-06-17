@@ -175,28 +175,13 @@ export function attachSignaling(io, pool, cfg, log) {
       try {
         if (!peerCtx) throw new Error('not joined');
         const peer = peerCtx.room.peers.get(peerCtx.peerId);
-        const consumer = peer.consumers.get(consumerId);
+        const consumer = peer?.consumers.get(consumerId);
         if (!consumer) throw new Error('consumer not found');
         await consumer.resume();
         log.info('consumer resumed', { consumerId });
         cb({ ok: true });
       } catch (err) {
         log.warn('resumeConsumer failed', { err: err.message });
-        cb({ ok: false, error: err.message });
-      }
-    });
-
-    socket.on('resumeConsumer', async ({ consumerId }, cb) => {
-      try {
-        const peer = peerCtx.room.peers.get(peerCtx.peerId);
-        const consumer = peer.consumers.get(consumerId);
-        if (consumer) {
-          await consumer.resume();
-          cb({ ok: true });
-        } else {
-          cb({ ok: false, error: 'Consumer not found' });
-        }
-      } catch (err) {
         cb({ ok: false, error: err.message });
       }
     });

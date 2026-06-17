@@ -21,10 +21,6 @@ export async function createRouterPool(poolWorkers, codecs) {
       if (existing) return existing;
       const router = routers[cursor++ % routers.length];
       const room = { router, peers: new Map() };
-      
-      // Store webRtcServer on router appData
-      router.appData.webRtcServer = router.worker?.appData?.webRtcServer;
-
       rooms.set(roomId, room);
       // Clean up when the router dies (worker crashed mid-call).
       router.observer.once('close', () => rooms.delete(roomId));

@@ -6,6 +6,7 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
+    "build": "echo 'sfu: no transpile step'",
     "start": "node src/index.js",
     "dev": "node --watch src/index.js"
   },
