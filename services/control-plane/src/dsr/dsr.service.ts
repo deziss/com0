@@ -353,6 +353,10 @@ export class DsrService {
         // best-effort; suppression-entries already cover operational deny
       }
 
+      // ClickHouse + OpenSearch purge — best-effort; these stores hold copies of
+      // PII for analytics/search. Failures are logged but don't block DSR completion.
+      await purgeSinks(input.tenantId, input.subjectId, counts).catch(() => undefined);
+
       // Immutable audit trail — record the erasure so the DSR request is
       // independently verifiable even after the contact row is gone.
       await this.prisma.$executeRawUnsafe(
@@ -490,6 +494,8 @@ export class DsrService {
     return `file://${file}`;
   }
 
+  // ---------- Multi-sink purge (best-effort) --------------------------------
+
   private toRow(r: RawDsrRow): DsrRow {
     return {
       id: r.id,
@@ -506,4 +512,51 @@ export class DsrService {
       rejectionReason: r.rejection_reason,
     };
   }
+}
+
+// ---------- Sink purge helpers (module-level, best-effort) -----------------
+
+async function purgeSinks(
+  tenantId: string,
+  subjectId: string,
+  counts: Record<string, number>,
+): Promise<void> {
+  const chUrl = process.env.CLICKHOUSE_URL ?? 'http://localhost:8123';
+  const osUrl = process.env.OPENSEARCH_URL ?? 'http://localhost:9200';
+
+  // ClickHouse lightweight DELETE (requires ClickHouse 22.8+).
+  // Rows that matched `to_identifier` (the outbound address) are scrubbed.
+  // best-effort — ClickHouse may not have the 'messages' table in all deployments.
+  const chQuery =
+    `DELETE FROM com0_events.messages WHERE tenant_id = '${tenantId.replace(/'/g, '')}' ` +
+    `AND (to_identifier = '${subjectId.replace(/'/g, '')}' OR from_identifier = '${subjectId.replace(/'/g, '')}')`;
+  await fetch(`${chUrl}/?query=${encodeURIComponent(chQuery)}`, { method: 'POST' })
+    .then(async (r) => { counts.clickhouse = r.ok ? 1 : 0; })
+    .catch(() => { counts.clickhouse = 0; });
+
+  // OpenSearch: delete-by-query across all message indices for this tenant.
+  const osBody = JSON.stringify({
+    query: {
+      bool: {
+        must: [
+          { term: { tenant_id: tenantId } },
+          {
+            bool: {
+              should: [
+                { term: { to_identifier: subjectId } },
+                { term: { from_identifier: subjectId } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  });
+  await fetch(`${osUrl}/com0-messages-*/_delete_by_query`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: osBody,
+  })
+    .then(async (r) => { counts.opensearch = r.ok ? 1 : 0; })
+    .catch(() => { counts.opensearch = 0; });
 }

@@ -16,9 +16,10 @@ import { ConversationExportController } from './export.controller.js';
 import { ReassignmentsService } from './reassignments.service.js';
 import { ReassignmentsController, ReassignmentMetricsController } from './reassignments.controller.js';
 import { JourneyTimelineModule } from '../journey-timeline/journey-timeline.module.js';
+import { WorkflowsModule } from '../workflows/workflows.module.js';
 
 @Module({
-  imports: [JourneyTimelineModule],
+  imports: [JourneyTimelineModule, WorkflowsModule],
   controllers: [
     ConversationSummaryController,
     SuggestedRepliesController,

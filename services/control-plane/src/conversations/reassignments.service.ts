@@ -20,7 +20,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { HipaaService } from '../common/hipaa.service.js';
 import { JourneyTimelineService } from '../journey-timeline/journey-timeline.service.js';
+import { WorkflowRunsService } from '../workflows/runs/runs.service.js';
 
 export type AssignmentKind = 'AGENT' | 'TEAM' | 'QUEUE' | 'AI' | 'UNASSIGNED';
 export type ActorKind = 'OPERATOR' | 'SYSTEM' | 'WORKFLOW' | 'AI';
@@ -54,7 +56,9 @@ export interface Reassignment {
 export class ReassignmentsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly hipaa: HipaaService,
     private readonly journey: JourneyTimelineService,
+    private readonly workflows: WorkflowRunsService,
   ) {}
 
   // ---------- Append the hand-off ---------------------------------------
@@ -110,8 +114,11 @@ export class ReassignmentsService {
     }
 
     const id = crypto.randomUUID();
-    await this.prisma.$transaction([
-      this.prisma.$executeRawUnsafe(
+    // Both writes must run inside withSchema: conversations is HIPAA-partitioned
+    // (needs search_path = tenant_<id>,public), and the reassignment audit row
+    // must be atomic with the conversations UPDATE to keep the timeline consistent.
+    await this.hipaa.withSchema(input.tenantId, async (tx) => {
+      await tx.$executeRawUnsafe(
         `INSERT INTO conversation_reassignments
           (id, tenant_id, project_id, conversation_id, from_kind, from_id, to_kind, to_id,
            reason, notes, actor_id, actor_kind)
@@ -129,10 +136,10 @@ export class ReassignmentsService {
         input.notes ?? null,
         input.actorId ?? null,
         input.actorKind ?? 'OPERATOR',
-      ),
+      );
       // Mirror the live assignment onto the conversation row so the
       // inbox + assigner read a single hot field.
-      this.prisma.$executeRawUnsafe(
+      await tx.$executeRawUnsafe(
         `UPDATE conversations
          SET assigned_user_id = $1::uuid,
              assigned_agent_id = $2::uuid,
@@ -151,8 +158,8 @@ export class ReassignmentsService {
                 ? 'QUEUE'
                 : 'UNASSIGNED',
         input.conversationId,
-      ),
-    ]);
+      );
+    });
 
     // Mirror the hand-off onto the contact's journey timeline so the
     // unified history shows "assigned to Alice" alongside messages,
@@ -183,6 +190,26 @@ export class ReassignmentsService {
         })
         .catch(() => undefined);
     }
+
+    // Workflow fan-out — any published workflow triggering on conversation.reassigned
+    // can react (e.g. notify new assignee, update SLA timer, post to Slack).
+    void this.workflows
+      .fireForEvent({
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        eventKind: 'conversation.reassigned',
+        payload: {
+          conversationId: input.conversationId,
+          fromKind,
+          fromId,
+          toKind: input.toKind,
+          toId: input.toId ?? null,
+          reason: input.reason,
+          reassignmentId: id,
+          actorKind: input.actorKind ?? 'OPERATOR',
+        },
+      })
+      .catch(() => undefined);
 
     return this.get(input.tenantId, id);
   }

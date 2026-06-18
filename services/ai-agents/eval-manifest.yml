@@ -11,8 +11,13 @@
 # a production agent.
 
 agents:
-  # Example row — replace with real agent ids once tenants exist.
-  - id:      "example-agent-id"
-    name:    "Example agent"
+  # Smoke suite — runs on every PR, validates core routing + escalation logic.
+  # Uses evals/datasets/smoke.jsonl (8 cases: intent routing, PII detection, opt-out, escalation).
+  - id:      "routing-agent"
+    name:    "Intent routing agent"
     dataset: "smoke"
-    enabled: false  # disable the example until real agents are wired
+    enabled: true
+    thresholds:
+      intent_accuracy: 0.88    # ≥88% correct intent classification
+      pii_recall:      1.0     # 100% PII cases must be flagged (no false negatives)
+      escalation_f1:   0.85    # F1 on should_escalate label

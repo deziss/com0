@@ -29,6 +29,7 @@ import {
 } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../common/prisma.service.js';
+import { SecretsService } from '../secrets/secrets.service.js';
 
 export type SsoProtocol = 'SAML' | 'OIDC';
 export type SsoStatus = 'ACTIVE' | 'TESTING' | 'DISABLED';
@@ -62,7 +63,10 @@ export interface SsoConfig {
 
 @Injectable()
 export class SsoService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly secrets: SecretsService,
+  ) {}
 
   // ---------- CRUD --------------------------------------------------------
 
@@ -107,7 +111,7 @@ export class SsoService {
     this.validate(input);
     const id = crypto.randomUUID();
     const secretEnc = input.clientSecret
-      ? encryptSecret(input.clientSecret, input.tenantId)
+      ? await ssoEncryptSecret(this.secrets, input.tenantId, input.clientSecret)
       : null;
     await this.prisma.$executeRawUnsafe(
       `INSERT INTO sso_configs
@@ -152,7 +156,9 @@ export class SsoService {
     // Convert undefined to null for COALESCE. If a value is provided, it replaces the column.
     // Note: This prevents explicitly setting fields to NULL via the update API,
     // which matches the previous dynamic builder behavior (since input fields don't allow null).
-    const secretEnc = input.clientSecret !== undefined ? encryptSecret(input.clientSecret, input.tenantId) : null;
+    const secretEnc = input.clientSecret !== undefined
+      ? await ssoEncryptSecret(this.secrets, input.tenantId, input.clientSecret)
+      : null;
     
     await this.prisma.$executeRawUnsafe(
       `UPDATE sso_configs SET
@@ -272,7 +278,7 @@ export class SsoService {
     );
     const enc = rows[0]?.client_secret_enc;
     if (!enc) return null;
-    return decryptSecret(enc, tenantId);
+    return ssoDecryptSecret(this.secrets, tenantId, enc);
   }
 
   // ---------- Validation --------------------------------------------------
@@ -291,30 +297,47 @@ export class SsoService {
 
 // ---------- Crypto helpers -----------------------------------------------
 
-// Symmetric encryption of the OIDC client secret using the tenant ID as a
-// key-derivation salt. Production wires this into Vault / AWS KMS via
-// SecretsModule's envelope-encryption helper; this local fallback uses
-// a process-env key for dev.
-function encryptSecret(plaintext: string, tenantId: string): string {
-  const key = deriveKey(tenantId);
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const enc = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return `v1:${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
+// Envelope-encrypt via SecretsService (per-tenant DEK, KEK in Vault/KMS).
+// Serialises as JSON-base64 so it fits the existing TEXT column.
+// Handles legacy v1:ivHex:tagHex:encHex rows by falling back to the old
+// derive-key path so existing rows keep decrypting during migration.
+async function ssoEncryptSecret(
+  secrets: SecretsService,
+  tenantId: string,
+  plaintext: string,
+): Promise<string> {
+  const blob = await secrets.encryptForTenant(tenantId, plaintext);
+  return JSON.stringify({
+    v: 2,
+    kid: blob.kid,
+    iv: blob.iv.toString('base64'),
+    cipher: blob.cipher.toString('base64'),
+    authTag: blob.authTag.toString('base64'),
+  });
 }
 
-function decryptSecret(ciphertext: string, tenantId: string): string {
-  const [, ivHex, tagHex, encHex] = ciphertext.split(':');
-  const key = deriveKey(tenantId);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
-  decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-  return decipher.update(Buffer.from(encHex, 'hex')).toString('utf8') + decipher.final('utf8');
-}
-
-function deriveKey(tenantId: string): Buffer {
-  const root = process.env.SSO_SECRET_ROOT_KEY ?? 'dev-sso-root-key-change-in-production!';
-  return crypto.pbkdf2Sync(root, tenantId, 100_000, 32, 'sha256');
+async function ssoDecryptSecret(
+  secrets: SecretsService,
+  tenantId: string,
+  stored: string,
+): Promise<string> {
+  // Legacy v1 rows use the old derive-key scheme and are migrated on next save.
+  if (stored.startsWith('v1:')) {
+    const [, ivHex, tagHex, encHex] = stored.split(':');
+    const root = process.env.SSO_SECRET_ROOT_KEY ?? 'dev-sso-root-key-change-in-production!';
+    const key = crypto.pbkdf2Sync(root, tenantId, 100_000, 32, 'sha256');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    return decipher.update(Buffer.from(encHex, 'hex')).toString('utf8') + decipher.final('utf8');
+  }
+  const obj = JSON.parse(stored) as { v: number; kid: string; iv: string; cipher: string; authTag: string };
+  const buf = await secrets.decryptForTenant(tenantId, {
+    kid: obj.kid,
+    iv: Buffer.from(obj.iv, 'base64'),
+    cipher: Buffer.from(obj.cipher, 'base64'),
+    authTag: Buffer.from(obj.authTag, 'base64'),
+  });
+  return buf.toString('utf8');
 }
 
 // ---------- Row mapper ---------------------------------------------------

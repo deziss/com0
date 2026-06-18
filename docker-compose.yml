@@ -168,6 +168,7 @@ services:
       SFU_RTC_MIN_PORT: 40000
       SFU_RTC_MAX_PORT: 40008
       SFU_ANNOUNCED_IP: 127.0.0.1
+      SFU_JWT_SECRET: dev-sfu-secret
     ports:
       - "8088:8088"
       - "40000-40008:40000-40008/udp"
@@ -208,19 +209,26 @@ services:
       postgres:
         condition: service_healthy
 
-#  realtime-hub:
-#    build:
-#      context: .
-#      dockerfile: Dockerfile
-#      args:
-#        APP_NAME: realtime-hub
-#    environment:
-#      REDIS_URL: redis://redis:6379
-#      NODE_ENV: development
-#    ports: ["4001:4001"]
-#    depends_on:
-#      redis:
-#        condition: service_healthy
+  realtime-hub:
+    build:
+      context: services/realtime-hub
+      dockerfile: Dockerfile.go
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: dev-jwt-secret-change-in-production-min32chars
+      REALTIME_LISTEN_ADDR: ":4000"
+    ports: ["4000:4000"]
+    networks: ["com0"]
+    restart: on-failure
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      redis:
+        condition: service_healthy
 
 networks:
   com0:
