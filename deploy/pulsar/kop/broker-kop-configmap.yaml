@@ -1,0 +1,72 @@
+# K8s ConfigMap fragment — additional broker.conf entries for KoP.
+#
+# Merge with the main Pulsar broker ConfigMap produced by the Bitnami chart.
+# Apply via Kustomize patchStrategicMerge or ArgoCD resource hook.
+#
+# ArgoCD sync hook example:
+#   kubectl patch configmap com0-pulsar-broker -n messaging \
+#     --patch-file deploy/pulsar/kop/broker-kop-configmap.yaml
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: com0-pulsar-broker-kop
+  namespace: messaging
+  labels:
+    app.kubernetes.io/component: broker
+    app.kubernetes.io/part-of: com0-pulsar
+data:
+  # ── Protocol handler ───────────────────────────────────────────────────────
+  messagingProtocols: "kafka"
+  protocolHandlerDirectory: "/pulsar/protocols"
+
+  # ── Listeners ──────────────────────────────────────────────────────────────
+  # PLAINTEXT — intra-cluster Kafka clients (dispatchers, ClickHouse Kafka
+  #   engine, internal CDC).  No mTLS here; network policy restricts access.
+  # SSL — customer-facing Kafka clients (Streaming API product).
+  kafkaListeners: "PLAINTEXT://0.0.0.0:9092,SSL://0.0.0.0:9093"
+
+  # Overridden per-environment via Helm values or ArgoCD ApplicationSet.
+  # In dev (docker-compose): just localhost.
+  # In SaaS: per-region public hostname from env var KOP_ADVERTISED_HOST.
+  kafkaAdvertisedListeners: "PLAINTEXT://pulsar-broker.messaging.svc.cluster.local:9092,SSL://$(KOP_ADVERTISED_HOST):9093"
+
+  # ── Topic mapping ──────────────────────────────────────────────────────────
+  # Kafka topic "my-topic" → Pulsar persistent://public/default/my-topic
+  kafkaTenant: "public"
+  kafkaNamespace: "default"
+
+  # Kafka consumer group "my-group" → Pulsar subscription "kafka-my-group"
+  kopGroupIdPrefix: "kafka-"
+
+  # ── Offset storage ─────────────────────────────────────────────────────────
+  # Store Kafka consumer offsets in a Pulsar persistent topic (no ZooKeeper).
+  kopOffsetBackingStorePlugin: "persistent"
+  # Topic where KoP persists committed offsets.
+  # One topic for all groups — low write rate, no fan-out concern.
+  kopOffsetTopicName: "persistent://public/default/__kafka_consumer_offsets"
+
+  # ── Limits ─────────────────────────────────────────────────────────────────
+  # 5 MiB — matches Pulsar broker maxMessageSize.
+  kopMaxMessageSize: "5242880"
+  # Max fetch bytes per partition per request (Kafka default 1 MiB).
+  kopMaxFetchBytes: "1048576"
+
+  # ── Auth ───────────────────────────────────────────────────────────────────
+  # KoP inherits Pulsar broker JWT auth.  Kafka clients must supply a JWT as
+  # the SASL/PLAIN password (username = "token", password = "<jwt>").
+  kopAuthenticationEnabled: "true"
+  kopAuthorizationEnabled: "true"
+
+  # ── Metadata ───────────────────────────────────────────────────────────────
+  # Required for Kafka partition metadata to include entry index info.
+  brokerEntryMetadataInterceptors: "org.apache.pulsar.common.intercept.AppendIndexMetadataInterceptor"
+
+  # ── Schema compatibility ────────────────────────────────────────────────────
+  # Pass Kafka producer Schema-Registry headers through as Pulsar message props.
+  kopSchemaRegistryEnable: "false"   # set true when Confluent SR sidecar added
+
+  # ── Replication ────────────────────────────────────────────────────────────
+  # KoP topics participate in normal Pulsar geo-replication.  No extra config
+  # needed; the namespace-level replication policy (see geo-replication-init.sh)
+  # covers all persistent:// topics including KoP offset topic.

@@ -12,7 +12,7 @@ import (
 // SocialMessage covers the union of fields each platform supports. Adapters
 // pick the subset they need; unsupported fields are ignored.
 type SocialMessage struct {
-	Channel    string  // INSTAGRAM | MESSENGER | TELEGRAM | LINE | DISCORD
+	Channel    string  // INSTAGRAM | MESSENGER | TELEGRAM | LINE | DISCORD | X | SLACK
 	Recipient  string  // platform-specific id (chat_id / user_id / channel_id)
 	Text       string
 	MediaURL   string

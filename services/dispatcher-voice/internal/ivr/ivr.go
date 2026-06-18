@@ -29,6 +29,10 @@ import (
 //   dial         : { to, callerId?, timeout? }
 //   transfer     : { to }                    (alias for dial with friendly defaults)
 //   record       : { action, maxLength?, transcribe? }
+//   recognize    : { transcribeCallbackURL, maxLength?, prompt? Step[] }
+//                  Records audio and POSTs the recording URL to transcribeCallbackURL
+//                  (control plane), which calls the active ASR provider and binds
+//                  {{recognized_text}} for the next IVR leg.
 //   redirect     : { url }
 //   reject       : {}
 //   hangup       : {}
@@ -124,6 +128,15 @@ func writeSteps(b *strings.Builder, steps []Step, vars Vars) error {
 				b.WriteString(` transcribe="true"`)
 			}
 			b.WriteString(`/>`)
+		case "recognize":
+			// Record the caller's speech then POST the recording to our ASR
+			// transcription endpoint.  The control plane hits Deepgram/AssemblyAI
+			// and passes {{recognized_text}} to the next IVR leg via the action URL.
+			cbURL := template(asString(s.Args["transcribeCallbackURL"]), vars)
+			maxLen := defaultStr(asString(s.Args["maxLength"]), "30")
+			finishOnSilence := defaultStr(asString(s.Args["finishOnSilence"]), "2")
+			b.WriteString(fmt.Sprintf(`<Record action=%q maxLength=%q finishOnSilence=%q recordingStatusCallback=%q/>`,
+				cbURL, maxLen, finishOnSilence, cbURL))
 		case "redirect":
 			b.WriteString(fmt.Sprintf(`<Redirect>%s</Redirect>`, xmlEscape(template(asString(s.Args["url"]), vars))))
 		case "reject":

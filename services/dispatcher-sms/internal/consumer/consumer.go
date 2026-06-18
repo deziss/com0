@@ -13,12 +13,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/com0/com0/services/dispatcher-sms/internal/adapter"
 	"github.com/com0/com0/services/dispatcher-sms/internal/config"
 	"github.com/com0/com0/services/dispatcher-sms/internal/events"
+	"github.com/com0/com0/services/dispatcher-sms/internal/lcr"
 	"github.com/com0/com0/services/dispatcher-sms/internal/model"
 	"github.com/com0/com0/services/dispatcher-sms/internal/render"
 	"github.com/com0/com0/services/dispatcher-sms/internal/store"
@@ -34,6 +37,7 @@ type Consumer struct {
 	registry *adapter.Registry
 	store    *store.Store
 	events   *events.Publisher
+	lcr      *lcr.Resolver
 }
 
 func New(ctx context.Context, cfg *config.Config, log *zap.Logger) (*Consumer, error) {
@@ -82,7 +86,9 @@ func New(ctx context.Context, cfg *config.Config, log *zap.Logger) (*Consumer, e
 		log.Info("registered sms adapter", zap.String("provider", "twilio"))
 	}
 
-	return &Consumer{cfg: cfg, log: log, conn: conn, ch: ch, registry: reg, store: st, events: pub}, nil
+	resolver := lcr.New(st.Pool(), log)
+
+	return &Consumer{cfg: cfg, log: log, conn: conn, ch: ch, registry: reg, store: st, events: pub, lcr: resolver}, nil
 }
 
 func (c *Consumer) Run(ctx context.Context) error {
@@ -157,6 +163,10 @@ func (c *Consumer) handle(ctx context.Context, d amqp.Delivery, worker int) {
 		return
 	}
 
+	if lcrOrder := c.lcr.Resolve(ctx, msg.ToIdentifier); len(lcrOrder) > 0 {
+		providers = reorderProviders(providers, lcrOrder)
+	}
+
 	var lastTransientErr error
 	for _, p := range providers {
 		if p.HealthState == "CIRCUIT_OPEN" {
@@ -218,6 +228,29 @@ func (c *Consumer) handle(ctx context.Context, d amqp.Delivery, worker int) {
 	log.Warn("all providers transient, requeueing", zap.Error(lastTransientErr))
 	time.Sleep(time.Duration(min(msg.AttemptCount, 8)) * 500 * time.Millisecond)
 	_ = d.Nack(false, true)
+}
+
+// reorderProviders reorders providers to match LCR priority order.
+// Providers not in the LCR result fall to the end (preserve priority as tie-break).
+func reorderProviders(providers []store.ProviderConfig, order []string) []store.ProviderConfig {
+	idx := make(map[string]int, len(order))
+	for i, name := range order {
+		idx[strings.ToLower(name)] = i
+	}
+	out := make([]store.ProviderConfig, len(providers))
+	copy(out, providers)
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, oki := idx[strings.ToLower(out[i].Provider)]
+		rj, okj := idx[strings.ToLower(out[j].Provider)]
+		if !oki {
+			ri = 9999
+		}
+		if !okj {
+			rj = 9999
+		}
+		return ri < rj
+	})
+	return out
 }
 
 func lower(s string) string {

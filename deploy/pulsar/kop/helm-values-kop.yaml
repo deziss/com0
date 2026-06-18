@@ -1,0 +1,98 @@
+# Bitnami Pulsar Helm overlay — enables KoP (Kafka-on-Pulsar) plugin.
+#
+# Usage:
+#   helm upgrade --install com0-pulsar bitnami/pulsar \
+#     -f deploy/pulsar/values.yaml \
+#     -f deploy/pulsar/kop/helm-values-kop.yaml
+#
+# The base values.yaml handles sizing, auth, and geo-replication.
+# This overlay adds ONLY the KoP-specific delta.
+#
+# KoP version matrix: KoP 3.1.x → Pulsar 3.1.x
+# StreamNative KoP jar: https://github.com/streamnative/kop/releases
+
+broker:
+  extraEnvVars:
+    # Tell the Pulsar broker to load the KoP protocol handler.
+    - name: PULSAR_PREFIX_messagingProtocols
+      value: "kafka"
+    # KoP listener — plain SASL/PLAINTEXT on 9092 for inter-cluster use;
+    # TLS variant enabled via separate listener on 9093 (see tlsConfig below).
+    - name: PULSAR_PREFIX_kafkaListeners
+      value: "PLAINTEXT://0.0.0.0:9092,SSL://0.0.0.0:9093"
+    - name: PULSAR_PREFIX_kafkaAdvertisedListeners
+      value: "PLAINTEXT://advertised-host:9092,SSL://advertised-host:9093"
+    # KoP maps Kafka consumer groups → Pulsar subscriptions.
+    - name: PULSAR_PREFIX_kopGroupIdPrefix
+      value: "kafka-"
+    # Tenant used for Kafka topics not explicitly namespaced.
+    - name: PULSAR_PREFIX_kafkaTenant
+      value: "public"
+    # Namespace used when Kafka client connects without topic namespace.
+    - name: PULSAR_PREFIX_kafkaNamespace
+      value: "default"
+    # KoP offset backing store — persistent:// topic avoids ZK.
+    - name: PULSAR_PREFIX_kopOffsetBackingStorePlugin
+      value: "persistent"
+    # Forward broker metadata to KoP so Kafka clients can find partitions.
+    - name: PULSAR_PREFIX_brokerEntryMetadataInterceptors
+      value: "org.apache.pulsar.common.intercept.AppendIndexMetadataInterceptor"
+    # Max message size — align with Pulsar broker maxMessageSize.
+    - name: PULSAR_PREFIX_kopMaxMessageSize
+      value: "5242880"
+    # Auth: KoP inherits Pulsar broker auth (JWT tokens).
+    - name: PULSAR_PREFIX_kopAuthenticationEnabled
+      value: "true"
+
+  # Extra ports so Kubernetes exposes the Kafka listeners.
+  extraContainerPorts:
+    - name: kafka-plain
+      containerPort: 9092
+      protocol: TCP
+    - name: kafka-tls
+      containerPort: 9093
+      protocol: TCP
+
+  # KoP NAR plugin must be on the broker classpath.
+  # Mount via init-container that downloads the NAR from an OCI artifact.
+  initContainers:
+    - name: kop-plugin-installer
+      image: curlimages/curl:8.6.0
+      command:
+        - sh
+        - -c
+        - |
+          set -e
+          KOP_VERSION="3.1.1.5"
+          KOP_JAR="pulsar-protocol-handler-kafka-${KOP_VERSION}-all.nar"
+          KOP_URL="https://github.com/streamnative/kop/releases/download/v${KOP_VERSION}/${KOP_JAR}"
+          curl -fsSL -o /protocols/${KOP_JAR} "${KOP_URL}"
+          echo "KoP plugin installed: ${KOP_JAR}"
+      volumeMounts:
+        - name: protocols
+          mountPath: /protocols
+
+  extraVolumes:
+    - name: protocols
+      emptyDir: {}
+
+  extraVolumeMounts:
+    - name: protocols
+      mountPath: /pulsar/protocols
+
+  # Tell Pulsar broker where protocol handler NARs live.
+  extraEnvVarsSecret: ""  # set if you need Kafka SASL secrets via K8s secret
+  config:
+    protocolHandlerDirectory: "/pulsar/protocols"
+
+service:
+  broker:
+    extraPorts:
+      - name: kafka-plain
+        port: 9092
+        targetPort: kafka-plain
+        protocol: TCP
+      - name: kafka-tls
+        port: 9093
+        targetPort: kafka-tls
+        protocol: TCP
