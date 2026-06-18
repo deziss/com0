@@ -2,6 +2,56 @@
 
 All notable changes to Com0. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are pre-release until Phase 4 GA. Dates use the project working date.
 
+## [Unreleased] — Full adapter coverage + LCR + KoP + ASR — 2026-06-18
+
+### Added — Channel adapter coverage (all gaps closed)
+
+**Email:**
+- **Postmark adapter** (`dispatcher-email/internal/adapter/postmark.go`) — REST `/email` endpoint, `X-Postmark-Server-Token`, `MessageStream: outbound`, `com0_message_id` + `com0_tenant_id` metadata tags, 4xx → `ErrPermanent`, 5xx → transient.
+- **Generic SMTP adapter** (`dispatcher-email/internal/adapter/smtp.go`) — STARTTLS (port 587, `smtp.PlainAuth`), implicit TLS (port 465, custom TLS dialer), unauthenticated relay mode. Builds full RFC 5322 multipart/alternative MIME with quoted-printable HTML + plain-text bodies. `NewPostfix(host, port)` factory for local relay (no auth, port 25).
+
+**SMS:**
+- **Plivo** — BasicAuth + `/v1/Account/{id}/Message/`; MMS via `media_urls` + `type=mms`.
+- **Sinch** — Bearer + XMS `/batches` API; `client_reference` for idempotency.
+- **Infobip** — `App <key>` auth + `/sms/2/text/advanced`; per-account `baseURL` config.
+- **Gupshup** — form-encoded POST; India DLT; `SupportsCountry("IN")` only; `principalEntityId` for registered PE.
+- **MSG91** — JSON API; DLT route 4/1; `authkey` header; `SupportsCountry("IN")` only.
+- **Kaleyra** — `api-key` header; `SupportsCountry` covers IN + US + AE + SA.
+
+**WhatsApp:**
+- **360dialog** (`threesixty_dialog.go`) — `D360-API-KEY` header; mirrors Meta Cloud API JSON shape for template / media / text sends; hosted BSP endpoint.
+- **Twilio WA** (`twilio_wa.go`) — `whatsapp:+...` prefix auto-applied; Twilio SDK; template → body fallback for sandbox.
+
+**Social:**
+- **Slack Connect** (`slack_connect.go`) — `chat.postMessage`; `Bearer xoxb-...`; image blocks for media attachments; `SLACK` added to `SocialMessage.Channel` enum.
+
+**Push:**
+- **Web Push VAPID** (`webpush.go`) — RFC 8291 aes128gcm payload encryption (ECDH P-256 + HKDF-SHA-256 + AES-128-GCM) + RFC 8292 VAPID JWT (ES256); zero external deps (stdlib crypto only); `404/410 → ErrTokenInvalid` for dead subscription cleanup.
+
+### Added — LCR (Least-Cost Routing) engine
+
+- **`services/dispatcher-sms/internal/lcr/lcr.go`** — `Resolver` with 5-minute in-process TTL cache. Resolution order: (1) `sms_routing_decisions` pre-computed table (refreshed nightly, stale >1h → skip), (2) live `sms_rate_cards` query sorted by `price_micros ASC, deliverability_hint DESC`. `E164ToISO2()` prefix table covers 60+ countries with 4→1 digit longest-match.
+- **`store.go`** — `Pool() *pgxpool.Pool` accessor so LCR resolver shares the existing pool.
+- **`consumer.go`** — `lcr.Resolver` wired in `New()`; `Resolve()` called before provider iteration; `reorderProviders()` applies `sort.SliceStable` matching LCR name order; providers absent from LCR result fall to end (priority tie-break preserved).
+
+### Added — KoP (Kafka-on-Pulsar) deployment config
+
+- **`deploy/pulsar/kop/helm-values-kop.yaml`** — Bitnami Pulsar Helm overlay: `messagingProtocols=kafka`, PLAINTEXT 9092 + SSL 9093 listeners, init-container downloads KoP NAR from StreamNative GitHub releases, extra K8s service ports.
+- **`deploy/pulsar/kop/broker-kop-configmap.yaml`** — Full `broker.conf` fragment: listener config, topic mapping (`public/default`), Kafka group prefix, offset storage in persistent topic, JWT auth passthrough, geo-replication note.
+
+### Added — ASR providers + IVR recognize step
+
+- **`services/dispatcher-voice/internal/asr/asr.go`** — `Transcriber` interface (`Transcribe`, `TranscribeStream`), `Registry` with active-provider selection; `ErrStreamNotSupported` sentinel.
+- **`asr/deepgram.go`** — Nova-2 pre-recorded transcription (POST URL, JSON response parse); `TranscribeStream()` returns `deepgram-ws:Token@wss://...` URL for the AI voice bridge.
+- **`asr/assemblyai.go`** — Submit-then-poll async transcription (2s poll interval, configurable timeout); `TranscribeStream()` mints a real-time token + returns `wss://` WebSocket URL.
+- **`ivr/ivr.go`** — Added `recognize` step: `<Record action=transcribeCallbackURL finishOnSilence=2 recordingStatusCallback=.../>`. Control plane receives the recording URL, calls active ASR provider, binds `{{recognized_text}}` for the next IVR leg.
+
+### Changed
+- `SocialMessage.Channel` comment — added `X | SLACK` to documented values.
+- `README.md` — updated provider list and phase status table to reflect full coverage.
+
+---
+
 ## [Unreleased] — Phase 4 closeout — 2026-05-20
 
 ### Added — Phase 4 closeout

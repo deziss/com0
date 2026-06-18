@@ -148,7 +148,12 @@ plane      (Python)   (Go workers, one per channel)
 [ Postgres · ClickHouse · OpenSearch · S3 · Qdrant ]
               │
               ▼
-[ Channel providers: Twilio · SendGrid · Meta · FCM · APNs · ... ]
+[ Channel providers: Twilio · Vonage · Sinch · Plivo · Infobip · MessageBird · Gupshup · MSG91 · Kaleyra
+                   · SendGrid · SES · Mailgun · Postmark · SMTP/Postfix
+                   · Meta Cloud API · 360dialog · Twilio WA
+                   · Google RBM · FCM · APNs · HMS · VAPID Web Push
+                   · Telegram · LINE · Messenger · Instagram · Discord · X · Slack Connect
+                   · Deepgram · AssemblyAI (ASR) · ElevenLabs (TTS) ]
 ```
 
 ---
@@ -158,10 +163,10 @@ plane      (Python)   (Go workers, one per channel)
 | Phase | Target | Status |
 |-------|--------|--------|
 | 0 — Foundations | Monorepo, auth, RBAC, design system | ✅ |
-| 1 — Core channels | Email (Go MIME) · SMS · WhatsApp · Push · billing (Stripe + Razorpay + GST + dunning) · usage · webhooks · voice (Twilio · Vonage · Telnyx · Plivo · Asterisk · FreeSWITCH) | ✅ (≈95%) |
-| 2 — Voice + Realtime + Social | Voice/IVR · WebRTC SFU · Socket.IO · Kafka↔Pulsar mirror · KoP admin · GraphQL · social DMs (IG · X · Telegram · LINE) · 10DLC/STIR-SHAKEN | ✅ (≈90%) |
-| 3 — AI plane + Workflows | LangGraph runtime · RAG · NL→DSL segments · BYOK · auto-routing · streaming · conversational IVR · PR eval bot | ✅ (≈95%) |
-| 4 — Compliance + Enterprise + Multi-region | HIPAA isolated schemas · BYOK rotation worker · STIR/SHAKEN carriers · Aurora Global Terraform · FedRAMP controls | ≈75% |
+| 1 — Core channels | Email · SMS · WhatsApp · Push · billing (Stripe + Razorpay + GST + dunning) · usage · webhooks · voice (Twilio · Vonage · Telnyx · Plivo · Asterisk · FreeSWITCH) | ✅ |
+| 2 — Voice + Realtime + Social | Voice/IVR · WebRTC SFU · Socket.IO · Kafka↔Pulsar mirror · KoP · GraphQL · social DMs (IG · X · Telegram · LINE · Discord · Slack) · 10DLC/STIR-SHAKEN | ✅ |
+| 3 — AI plane + Workflows | LangGraph runtime · RAG · NL→DSL segments · BYOK · auto-routing · streaming · conversational IVR · PR eval bot · Deepgram/AssemblyAI ASR | ✅ |
+| 4 — Compliance + Enterprise + Multi-region | HIPAA isolated schemas · BYOK rotation worker · STIR/SHAKEN carriers · Aurora Global Terraform · FedRAMP controls · LCR engine · full adapter coverage | ✅ (≈95%) |
 
 See [`CHANGELOG.md`](CHANGELOG.md) for shipped features and the full design plan for the 48-week roadmap. Beta target: end of Phase 2. GA target: end of Phase 4.
 
