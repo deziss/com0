@@ -1,0 +1,35 @@
+# LOCAL DEV OVERRIDE — wire com0 to the shared local_stack.
+# postgres(db com0, pgvector)/redis/rabbitmq/keycloak/clickhouse come from shared.
+# Prereqs: shared profiles messaging + auth + analytics; rabbitmq reachable;
+# keycloak realm `com0` + client `com0-client` imported into shared keycloak
+# (com0's realm export, if any, lives in its repo). clickhouse via analytics profile.
+services:
+  migrate:
+    depends_on: !reset null
+    networks: [com0, local_stack_backend]
+  migrate-legacy:
+    depends_on: !reset null
+    networks: [com0, local_stack_backend]
+  control-plane:
+    depends_on: !reset null
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672?frameMax=8192
+    networks: [com0, local_stack_backend]
+  sfu:
+    depends_on: !reset null
+    networks: [com0, local_stack_backend]
+  realtime-hub:
+    depends_on: !reset null
+    networks: [com0, local_stack_backend]
+  dashboard:
+    depends_on: !reset null
+    networks: [com0]
+
+  postgres: !reset null
+  redis: !reset null
+  rabbitmq: !reset null
+  keycloak: !reset null
+
+networks:
+  local_stack_backend:
+    external: true

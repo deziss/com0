@@ -89,3 +89,8 @@ sdks/*/generated/
 models/
 # graphify build artifacts — match the directory at any depth, not just root.
 graphify-out/
+
+.agent/
+.claude/
+.specify/
+scratch/
