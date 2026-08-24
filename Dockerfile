@@ -3,6 +3,7 @@ FROM node:22 AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 ENV CI=true
+RUN apt-get update -y && apt-get install -y python3 python3-pip build-essential && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@10.17.0 --activate
 RUN pnpm add -g turbo@2.3.3
 # Important stability configs

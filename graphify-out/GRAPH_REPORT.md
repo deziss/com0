@@ -1,16 +1,16 @@
-# Graph Report - com0  (2026-06-17)
+# Graph Report - com0  (2026-06-29)
 
 ## Corpus Check
-- 665 files · ~333,339 words
+- 665 files · ~333,764 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 44540 nodes · 57757 edges · 461 communities (401 shown, 60 thin omitted)
+- 44540 nodes · 57757 edges · 487 communities (418 shown, 69 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 569 edges (avg confidence: 0.74)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1e01ed55`
+- Built from commit: `56323900`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -310,10 +310,12 @@
 - [[_COMMUNITY_Cluster 292|Cluster 292]]
 - [[_COMMUNITY_Cluster 293|Cluster 293]]
 - [[_COMMUNITY_Cluster 294|Cluster 294]]
+- [[_COMMUNITY_Community 295|Community 295]]
 - [[_COMMUNITY_Email Sender Auth|Email Sender Auth]]
 - [[_COMMUNITY_Cluster 297|Cluster 297]]
 - [[_COMMUNITY_Cluster 298|Cluster 298]]
 - [[_COMMUNITY_Cluster 299|Cluster 299]]
+- [[_COMMUNITY_Community 300|Community 300]]
 - [[_COMMUNITY_Cluster 301|Cluster 301]]
 - [[_COMMUNITY_Cluster 302|Cluster 302]]
 - [[_COMMUNITY_Cluster 303|Cluster 303]]
@@ -324,11 +326,14 @@
 - [[_COMMUNITY_Cluster 308|Cluster 308]]
 - [[_COMMUNITY_Audit Chain Verification|Audit Chain Verification]]
 - [[_COMMUNITY_Audit Diff|Audit Diff]]
+- [[_COMMUNITY_Community 311|Community 311]]
 - [[_COMMUNITY_Community 312|Community 312]]
 - [[_COMMUNITY_Cluster 313|Cluster 313]]
 - [[_COMMUNITY_Cluster 314|Cluster 314]]
 - [[_COMMUNITY_Cluster 315|Cluster 315]]
 - [[_COMMUNITY_Cluster 316|Cluster 316]]
+- [[_COMMUNITY_Community 317|Community 317]]
+- [[_COMMUNITY_Community 318|Community 318]]
 - [[_COMMUNITY_Cluster 319|Cluster 319]]
 - [[_COMMUNITY_Cluster 320|Cluster 320]]
 - [[_COMMUNITY_Graphql|Graphql]]
@@ -343,6 +348,7 @@
 - [[_COMMUNITY_Community 336|Community 336]]
 - [[_COMMUNITY_Community 337|Community 337]]
 - [[_COMMUNITY_Community 338|Community 338]]
+- [[_COMMUNITY_Community 339|Community 339]]
 - [[_COMMUNITY_Community 340|Community 340]]
 - [[_COMMUNITY_Community 341|Community 341]]
 - [[_COMMUNITY_Community 342|Community 342]]
@@ -350,25 +356,34 @@
 - [[_COMMUNITY_Community 344|Community 344]]
 - [[_COMMUNITY_Community 345|Community 345]]
 - [[_COMMUNITY_Community 346|Community 346]]
+- [[_COMMUNITY_Community 347|Community 347]]
 - [[_COMMUNITY_Community 348|Community 348]]
+- [[_COMMUNITY_Community 349|Community 349]]
 - [[_COMMUNITY_Community 350|Community 350]]
+- [[_COMMUNITY_Community 351|Community 351]]
 - [[_COMMUNITY_Community 352|Community 352]]
 - [[_COMMUNITY_Community 353|Community 353]]
 - [[_COMMUNITY_Community 354|Community 354]]
 - [[_COMMUNITY_Community 355|Community 355]]
+- [[_COMMUNITY_Community 356|Community 356]]
 - [[_COMMUNITY_Community 357|Community 357]]
 - [[_COMMUNITY_Community 358|Community 358]]
+- [[_COMMUNITY_Community 359|Community 359]]
 - [[_COMMUNITY_Community 360|Community 360]]
 - [[_COMMUNITY_Community 361|Community 361]]
 - [[_COMMUNITY_Community 362|Community 362]]
 - [[_COMMUNITY_Community 363|Community 363]]
+- [[_COMMUNITY_Community 364|Community 364]]
 - [[_COMMUNITY_Community 365|Community 365]]
 - [[_COMMUNITY_Community 366|Community 366]]
+- [[_COMMUNITY_Community 367|Community 367]]
 - [[_COMMUNITY_Community 368|Community 368]]
 - [[_COMMUNITY_Community 369|Community 369]]
 - [[_COMMUNITY_Community 371|Community 371]]
+- [[_COMMUNITY_Community 372|Community 372]]
 - [[_COMMUNITY_Community 373|Community 373]]
 - [[_COMMUNITY_Community 374|Community 374]]
+- [[_COMMUNITY_Community 375|Community 375]]
 - [[_COMMUNITY_Community 376|Community 376]]
 - [[_COMMUNITY_Community 377|Community 377]]
 - [[_COMMUNITY_Community 378|Community 378]]
@@ -390,26 +405,37 @@
 - [[_COMMUNITY_Community 395|Community 395]]
 - [[_COMMUNITY_Community 396|Community 396]]
 - [[_COMMUNITY_Community 397|Community 397]]
+- [[_COMMUNITY_Community 398|Community 398]]
 - [[_COMMUNITY_Community 399|Community 399]]
+- [[_COMMUNITY_Community 400|Community 400]]
+- [[_COMMUNITY_Community 401|Community 401]]
+- [[_COMMUNITY_Community 402|Community 402]]
 - [[_COMMUNITY_Community 403|Community 403]]
 - [[_COMMUNITY_Community 404|Community 404]]
 - [[_COMMUNITY_Community 405|Community 405]]
+- [[_COMMUNITY_Community 406|Community 406]]
 - [[_COMMUNITY_Community 407|Community 407]]
 - [[_COMMUNITY_Community 408|Community 408]]
 - [[_COMMUNITY_Community 409|Community 409]]
 - [[_COMMUNITY_Community 410|Community 410]]
+- [[_COMMUNITY_Community 411|Community 411]]
 - [[_COMMUNITY_Community 412|Community 412]]
 - [[_COMMUNITY_Community 413|Community 413]]
+- [[_COMMUNITY_Community 414|Community 414]]
 - [[_COMMUNITY_Community 415|Community 415]]
+- [[_COMMUNITY_Community 416|Community 416]]
 - [[_COMMUNITY_Community 417|Community 417]]
 - [[_COMMUNITY_Community 418|Community 418]]
 - [[_COMMUNITY_Community 419|Community 419]]
 - [[_COMMUNITY_Community 420|Community 420]]
 - [[_COMMUNITY_Community 421|Community 421]]
 - [[_COMMUNITY_Community 422|Community 422]]
+- [[_COMMUNITY_Community 423|Community 423]]
+- [[_COMMUNITY_Community 424|Community 424]]
 - [[_COMMUNITY_Community 425|Community 425]]
 - [[_COMMUNITY_Community 426|Community 426]]
 - [[_COMMUNITY_Community 427|Community 427]]
+- [[_COMMUNITY_Community 428|Community 428]]
 - [[_COMMUNITY_Community 429|Community 429]]
 - [[_COMMUNITY_Community 431|Community 431]]
 - [[_COMMUNITY_Community 432|Community 432]]
@@ -466,7 +492,7 @@
 - `LogsPage()` --calls--> `Boolean`  [INFERRED]
   apps/dashboard/app/(app)/[tenant]/[project]/logs/page.tsx → packages/prisma/generated/index.d.ts
 
-## Communities (461 total, 60 thin omitted)
+## Communities (487 total, 69 thin omitted)
 
 ### Community 0 - "Conversational IVR Pipeline"
 Cohesion: 0.07
@@ -481,8 +507,8 @@ Cohesion: 0.06
 Nodes (24): AddPoolNumberDto, CreateSessionDto, LookupBridgeDto, NumberMaskingInternalController, NumberMaskingPoolController, NumberMaskingSessionsController, RecordEventDto, TerminateDto (+16 more)
 
 ### Community 3 - "India Dlt"
-Cohesion: 0.07
-Nodes (24): CreateEntityDto, CreateHeaderDto, CreateTemplateDto, IndiaDltController, ResolveSendDto, SetEntityStatusDto, SetHeaderStatusDto, SetTemplateStatusDto (+16 more)
+Cohesion: 0.06
+Nodes (25): CreateEntityDto, CreateHeaderDto, CreateTemplateDto, IndiaDltController, ResolveSendDto, SetEntityStatusDto, SetHeaderStatusDto, SetTemplateStatusDto (+17 more)
 
 ### Community 4 - "Trial Conversion Admin"
 Cohesion: 0.06
@@ -517,8 +543,8 @@ Cohesion: 0.06
 Nodes (17): CreateExportDto, CreateScheduleDto, DataExportsController, DataExportsInternalController, DESTINATIONS, EXPORT_TYPES, FORMATS, SetEnabledDto (+9 more)
 
 ### Community 12 - "Dnc Registry Admin"
-Cohesion: 0.06
-Nodes (23): BulkLoadHashedDto, BulkLoadPlainDto, CheckNumberDto, CreateRegistryDto, DncRegistryAdminController, DncRegistryInternalController, DncRegistryTenantController, SetStatusDto (+15 more)
+Cohesion: 0.24
+Nodes (14): BulkLoadHashedDto, BulkLoadPlainDto, CheckNumberDto, CreateRegistryDto, SetStatusDto, UpsertSubscriptionDto, BulkLoadHashedInput, BulkLoadPlainInput (+6 more)
 
 ### Community 13 - "Feature Flags Admin"
 Cohesion: 0.07
@@ -533,12 +559,12 @@ Cohesion: 0.09
 Nodes (30): _a(), as(), ci(), da(), ea(), enabled(), et(), ga() (+22 more)
 
 ### Community 16 - "OAuth App Catalog"
-Cohesion: 0.04
-Nodes (25): CHANNEL_KINDS, ChannelRow, ChannelService, SendLimitRow, ChannelWithCreds, ProviderConfigService, ProviderCredRow, UpsertProviderInput (+17 more)
+Cohesion: 0.14
+Nodes (6): CostAnomalyController, CostAnomaly, CostAnomalyService, formatUsd(), THRESHOLDS, CostAnomalyWorker
 
 ### Community 17 - "Brand Safety"
-Cohesion: 0.08
-Nodes (18): AddRuleDto, BrandSafetyController, CreatePolicyDto, EvaluateDto, UpdateActionsDto, BrandSafetyService, CachedRules, EvaluationResult (+10 more)
+Cohesion: 0.11
+Nodes (17): AddRuleDto, BrandSafetyController, CreatePolicyDto, EvaluateDto, UpdateActionsDto, CachedRules, EvaluationResult, RawPolicy (+9 more)
 
 ### Community 18 - "Scim"
 Cohesion: 0.07
@@ -549,8 +575,8 @@ Cohesion: 0.09
 Nodes (20): PricingSimulatorAdminController, PricingSimulatorController, PricingSimulatorPublicController, SaveQuoteDto, SetStatusDto, SimulateDto, PricingSimulatorModule, FALLBACK_PRICES (+12 more)
 
 ### Community 20 - "Email Reputation"
-Cohesion: 0.03
-Nodes (29): Audit(), CreateDsrDto, DsrController, RectifyPatchDto, DsrModule, DsrCreateInput, DsrRow, DsrService (+21 more)
+Cohesion: 0.2
+Nodes (6): DsrCreateInput, DsrRow, DsrService, Kind, RawDsrRow, SubjectKind
 
 ### Community 21 - "Message Retry"
 Cohesion: 0.07
@@ -562,31 +588,31 @@ Nodes (17): CreateFolderDto, MediaLibraryController, ReferenceDto, RegisterItemD
 
 ### Community 23 - "Ab Experiments"
 Cohesion: 0.08
-Nodes (14): AbExperimentsController, AbExperimentsInternalController, AddVariantDto, ConcludeDto, CreateExperimentDto, EnrollDto, RecordResultDto, AbExperimentsService (+6 more)
+Nodes (15): AbExperimentsController, AbExperimentsInternalController, AddVariantDto, ConcludeDto, CreateExperimentDto, EnrollDto, RecordResultDto, AbExperimentsModule (+7 more)
 
 ### Community 24 - "Cluster 24"
-Cohesion: 0.1
-Nodes (37): ByokError, decrypt_secret(), encrypt_secret(), _fernet(), fingerprint(), last4(), _platform_key(), ProviderCredential (+29 more)
+Cohesion: 0.26
+Nodes (15): ByokError, decrypt_secret(), encrypt_secret(), _fernet(), fingerprint(), last4(), _platform_key(), ProviderCredential (+7 more)
 
 ### Community 25 - "Whats App Templates"
 Cohesion: 0.08
 Nodes (18): CreateTemplateDto, NewVersionDto, SetStatusDto, SetVersionStatusDto, WhatsAppTemplatesController, WhatsAppTemplatesModule, ALLOWED_COMPONENT_TYPES, RawTemplate (+10 more)
 
 ### Community 26 - "Geo Fence Admin"
-Cohesion: 0.09
-Nodes (17): CreateFenceDto, EvaluateDto, GeoFenceAdminController, GeoFenceController, OverrideDto, ToggleDto, Decision, EvaluationInput (+9 more)
+Cohesion: 0.12
+Nodes (16): CreateFenceDto, EvaluateDto, GeoFenceAdminController, GeoFenceController, OverrideDto, ToggleDto, Decision, EvaluationInput (+8 more)
 
 ### Community 27 - "Notification Cascade"
 Cohesion: 0.07
 Nodes (9): AddStepDto, CHANNELS, CreateRuleSetDto, NotificationCascadeController, NotificationCascadeInternalController, NotificationPreferencesController, UpdateRuleSetDto, UpsertPreferenceDto (+1 more)
 
 ### Community 28 - "Agent Availability"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (9): AgentAvailabilityController, AgentAvailabilityInternalController, AssignDto, ConversationAssignmentController, SetStatusDto, STATUSES, UpsertSkillDto, AgentAvailabilityService (+1 more)
 
 ### Community 29 - "Suppression"
-Cohesion: 0.12
-Nodes (9): DiscardDto, DlqController, RetryBatchDto, DlqMessage, DlqService, DlqStats, ListDlqOptions, RawDlq (+1 more)
+Cohesion: 0.06
+Nodes (11): WorkflowRunsController, CloneDto, WorkflowTemplateLibraryController, LIBRARY, WorkflowCategory, WorkflowTemplateEdge, WorkflowTemplateLibraryService, WorkflowTemplateNode (+3 more)
 
 ### Community 30 - "Number Porting"
 Cohesion: 0.09
@@ -594,15 +620,15 @@ Nodes (17): CancelDto, CreatePortDto, NumberPortingController, SetDocumentsDto, 
 
 ### Community 31 - "Region Failover"
 Cohesion: 0.08
-Nodes (14): CompleteStepDto, ProposeDto, RegionFailoverController, RejectDto, RollbackDto, FailoverPlan, FailoverStep, PlanStatus (+6 more)
+Nodes (15): CompleteStepDto, ProposeDto, RegionFailoverController, RejectDto, RollbackDto, RegionFailoverModule, FailoverPlan, FailoverStep (+7 more)
 
 ### Community 32 - "Sender Identities"
 Cohesion: 0.07
 Nodes (29): AgentForm(), AgentFormValues, CHANNEL_OPTIONS, emptyValues, KINDS, MODEL_OPTIONS, slugify(), TOOL_OPTIONS (+21 more)
 
 ### Community 33 - "Cluster 33"
-Cohesion: 0.19
-Nodes (23): RecordCard(), Attachment, angled(), Build(), encodeWord(), joinAddresses(), normaliseAddress(), quotedPrintable() (+15 more)
+Cohesion: 0.23
+Nodes (20): Attachment, angled(), Build(), encodeWord(), joinAddresses(), normaliseAddress(), quotedPrintable(), stableBoundary() (+12 more)
 
 ### Community 34 - "Api Changelog Admin"
 Cohesion: 0.08
@@ -626,7 +652,7 @@ Nodes (9): ActivateCertificateDto, RegisterCnamDto, RegisterRobocallDto, Request
 
 ### Community 39 - "Deploy Hooks"
 Cohesion: 0.09
-Nodes (15): CreateDeployHookDto, DeployHooksController, DeployHooksReceiverController, ToggleDto, ActionType, DeployAction, DeployEvent, DeployHook (+7 more)
+Nodes (16): CreateDeployHookDto, DeployHooksController, DeployHooksReceiverController, ToggleDto, DeployHooksModule, ActionType, DeployAction, DeployEvent (+8 more)
 
 ### Community 40 - "Template Blocks"
 Cohesion: 0.08
@@ -637,8 +663,8 @@ Cohesion: 0.09
 Nodes (10): ExternalEventDto, InboxSnoozeController, SnoozeDto, UnsnoozeDto, ConversationSnooze, InboxSnoozeService, RawSnooze, SnoozeState (+2 more)
 
 ### Community 42 - "Routing"
-Cohesion: 0.04
-Nodes (44): AuditController, AuditInterceptor, AuditMeta, buildContext(), META_AUDIT, pickId(), AuditModule, AuditOutcome (+36 more)
+Cohesion: 0.05
+Nodes (40): AuditController, AuditInterceptor, AuditModule, AuditOutcome, AuditRow, AuditService, canonicalize(), lockKeyFromUuid() (+32 more)
 
 ### Community 43 - "Contact Dedup"
 Cohesion: 0.0
@@ -653,16 +679,16 @@ Cohesion: 0.14
 Nodes (9): ChurnRiskAdminController, ChurnRiskController, bucketFor(), ChurnBucket, ChurnRiskService, ChurnScore, SignalDef, SIGNALS (+1 more)
 
 ### Community 46 - "Rcs Admin"
-Cohesion: 0.08
-Nodes (8): CreateRcsAccountDto, CreateRichCardDto, RcsAdminController, RcsController, RcsInternalController, UpdateRcsAccountDto, RcsModule, RcsService
+Cohesion: 0.07
+Nodes (7): CreateRcsAccountDto, CreateRichCardDto, RcsAdminController, RcsController, RcsInternalController, UpdateRcsAccountDto, RcsService
 
 ### Community 47 - "Csv Mapper"
 Cohesion: 0.11
 Nodes (18): EvaluateDto, OutOfOfficeController, UpsertConfigDto, BusinessHours, BusinessHoursWindow, formatDateInTz(), formatHHmmInTz(), formatWeekdayInTz() (+10 more)
 
 ### Community 48 - "Limits"
-Cohesion: 0.08
-Nodes (12): CHANNELS, CreateBudgetDto, CreateRateLimitDto, LimitsController, CreateDto, RateLimitOverridesController, UpdateDto, RateLimitOverride (+4 more)
+Cohesion: 0.11
+Nodes (19): CreateRuleDto, ReorderDto, RoutingController, SimulateDto, UpdateRuleDto, RoutingModule, Action, Channel (+11 more)
 
 ### Community 49 - "Media Transcoder"
 Cohesion: 0.09
@@ -678,7 +704,7 @@ Nodes (15): CompleteDto, EnqueueDto, FailDto, SentimentDto, VoiceTranscriptionCo
 
 ### Community 52 - "Contact Imports"
 Cohesion: 0.02
-Nodes (80): ArmDto, CreateExperimentDto, ExperimentController, ArmRow, ExperimentRow, ExperimentService, goalSuccessKey(), monteCarloProbBest() (+72 more)
+Nodes (82): ArmDto, CreateExperimentDto, ExperimentController, ArmRow, ExperimentRow, ExperimentService, goalSuccessKey(), monteCarloProbBest() (+74 more)
 
 ### Community 53 - "Inbound Routing"
 Cohesion: 0.09
@@ -689,8 +715,8 @@ Cohesion: 0.09
 Nodes (13): CANONICAL_CODES, PromoteMappingDto, ProviderErrorCodesController, ProviderErrorCodesInternalController, ResolveDto, UpsertMappingDto, CanonicalCode, ProviderErrorCodesService (+5 more)
 
 ### Community 55 - "Social Dm"
-Cohesion: 0.08
-Nodes (7): ConnectAccountDto, PLATFORMS, SocialDmController, SocialDmInternalController, UpsertRoutingRuleDto, PLATFORMS, SocialDmService
+Cohesion: 0.07
+Nodes (6): ConnectAccountDto, PLATFORMS, SocialDmController, SocialDmInternalController, UpsertRoutingRuleDto, SocialDmService
 
 ### Community 56 - "Two Factor"
 Cohesion: 0.09
@@ -713,32 +739,32 @@ Cohesion: 0.11
 Nodes (14): CreateAlertDto, UpdateAlertDto, UsageAlertsController, UsageAlertsModule, AlertType, EvaluationResult, KNOWN_METRICS, NotifyTarget (+6 more)
 
 ### Community 61 - "Siem"
-Cohesion: 0.14
-Nodes (15): CreateForwarderDto, ToggleForwarderDto, cefEscape(), cefLine(), contentTypeFor(), formatEvent(), FormattableEvent, leefLine() (+7 more)
+Cohesion: 0.08
+Nodes (17): CreateForwarderDto, SiemController, ToggleForwarderDto, SiemForwarderWorker, cefEscape(), cefLine(), contentTypeFor(), formatEvent() (+9 more)
 
 ### Community 62 - "Out Of Office"
-Cohesion: 0.06
-Nodes (16): CsatFeedbackController, SubmitDto, AgentRollup, CsatFeedbackService, CsatKind, CsatResponse, DailyPoint, RawResponse (+8 more)
+Cohesion: 0.05
+Nodes (22): CsatFeedbackController, SubmitDto, AgentRollup, CsatFeedbackService, CsatKind, CsatResponse, DailyPoint, RawResponse (+14 more)
 
 ### Community 63 - "Scheduled Reports"
-Cohesion: 0.08
-Nodes (19): CreateDto, ScheduledReportsController, ToggleDto, DEFAULT_SECTIONS, inRange(), matches(), nextFiringAfter(), RawReport (+11 more)
+Cohesion: 0.14
+Nodes (14): CreateDto, ToggleDto, DEFAULT_SECTIONS, inRange(), matches(), nextFiringAfter(), RawReport, ReportDelivery (+6 more)
 
 ### Community 64 - "Public Surveys"
 Cohesion: 0.11
 Nodes (15): CreateSurveyDto, PublicSurveysController, RespondDto, SurveysController, SurveysModule, RawDef, RawResp, scaleDefaults() (+7 more)
 
 ### Community 65 - "Usage Alerts"
-Cohesion: 0.03
-Nodes (33): ApiKeyPrincipal, CampaignsController, CampaignsInternalController, CreateCampaignDto, UpdateCampaignDto, ALLOWED_TRANSITIONS, CampaignsService, CampaignStatus (+25 more)
+Cohesion: 0.04
+Nodes (33): BatchSendDto, CHANNELS, MessageController, SendMessageDto, channelHitsPstn(), countryFromIdentifier(), E164_TO_COUNTRY, extractBodyText() (+25 more)
 
 ### Community 66 - "Audit"
-Cohesion: 0.05
-Nodes (14): ReplayDto, ReplayTopicDto, WebhookDlqController, CreateWebhookDto, UpdateWebhookDto, WebhookController, RotateDto, WebhookRotationController (+6 more)
+Cohesion: 0.02
+Nodes (90): CreateToolDto, Kind, KINDS, UpdateToolDto, Audit(), AuditMeta, buildContext(), META_AUDIT (+82 more)
 
 ### Community 67 - "Preference Center"
 Cohesion: 0.05
-Nodes (19): ConsentDefinitionController, ConsentInternalController, ConsentRecordController, CreateDefinitionDto, RecordConsentDto, ConsentService, PreferenceCenterController, PreferenceCenterPublicController (+11 more)
+Nodes (18): ConsentDefinitionController, ConsentInternalController, ConsentRecordController, CreateDefinitionDto, RecordConsentDto, ConsentService, PreferenceCenterController, PreferenceCenterPublicController (+10 more)
 
 ### Community 68 - "Cluster 68"
 Cohesion: 0.13
@@ -746,7 +772,7 @@ Nodes (16): API, badRequest(), fingerprint(), mustJSON(), New(), writeErr(), wri
 
 ### Community 69 - "Scheduled Messages"
 Cohesion: 0.07
-Nodes (8): CHANNELS, RescheduleDto, ScheduledMessagesController, ScheduledMessagesInternalController, ScheduleDto, ScheduledMessagesService, VALID_CHANNELS, ScheduledMessagesWorker
+Nodes (7): CHANNELS, RescheduleDto, ScheduledMessagesController, ScheduledMessagesInternalController, ScheduleDto, ScheduledMessagesService, ScheduledMessagesWorker
 
 ### Community 70 - "Short Links"
 Cohesion: 0.09
@@ -758,39 +784,43 @@ Nodes (331): AccelerateEngineConfig, Action, ActiveConnectorType, Aggregate, All
 
 ### Community 72 - "Ab Results"
 Cohesion: 0.11
-Nodes (16): AbResultsController, StartRunDto, AbResultsModule, AbResultRun, AbResultsService, betaCi95(), betaSample(), computeProbBest() (+8 more)
+Nodes (15): AbResultsController, StartRunDto, AbResultRun, AbResultsService, betaCi95(), betaSample(), computeProbBest(), gammaSample() (+7 more)
 
 ### Community 73 - "Api Recordings"
 Cohesion: 0.11
-Nodes (15): ApiRecordingsController, UpdateConfigDto, ApiRecordingsModule, ApiRecording, ApiRecordingsService, filterHeaders(), HEADER_ALLOWLIST, maskIp() (+7 more)
+Nodes (14): ApiRecordingsController, UpdateConfigDto, ApiRecording, ApiRecordingsService, filterHeaders(), HEADER_ALLOWLIST, maskIp(), RawRec (+6 more)
 
 ### Community 74 - "Engagement Score"
 Cohesion: 0.02
-Nodes (64): a(), Aa(), ba(), bs(), build(), buildCaptureSettings(), $c(), Cc() (+56 more)
+Nodes (60): Aa(), ac(), ba(), bs(), build(), buildCaptureSettings(), $c(), Cc() (+52 more)
 
 ### Community 75 - "Replication Lag Admin"
 Cohesion: 0.1
 Nodes (11): RegisterStreamDto, ReplicationLagAdminController, ReplicationLagSampleController, SampleDto, ToggleDto, RawStream, ReplicationLagService, ReplicationStream (+3 more)
 
 ### Community 76 - "Conversation Transfer"
-Cohesion: 0.1
+Cohesion: 0.11
 Nodes (11): ConversationTransferController, InitiateDto, RejectDto, ConversationTransferModule, ConversationTransfer, ConversationTransferService, RawTransfer, SourceKind (+3 more)
 
 ### Community 77 - "Smart Segments"
-Cohesion: 0.1
-Nodes (12): CreateSegmentDto, RefreshMembersDto, SmartSegmentsController, StateDto, UpdateCompiledDto, SmartSegmentsModule, CompiledExpression, RawSegment (+4 more)
+Cohesion: 0.11
+Nodes (11): CreateSegmentDto, RefreshMembersDto, SmartSegmentsController, StateDto, UpdateCompiledDto, CompiledExpression, RawSegment, SegmentState (+3 more)
 
 ### Community 78 - "Persisted Queries"
 Cohesion: 0.11
 Nodes (13): PersistedQueriesController, RegisterDto, ResolveDto, StatusDto, PersistedQueriesModule, analyzeQuery(), PersistedQueriesService, PersistedQuery (+5 more)
 
+### Community 79 - "Cluster 79"
+Cohesion: 0.04
+Nodes (12): main(), MetaWhatsApp(), MetaWhatsAppVerify(), Mailgun(), SendGrid(), SES(), stringOf(), Line() (+4 more)
+
 ### Community 80 - "Kb Ingestion"
-Cohesion: 0.08
-Nodes (20): ApproveAuthorizeDto, BeginAuthorizeDto, ExchangeCodeDto, OAuthAppCatalogController, OAuthAppsController, OAuthAuthorizeController, OAuthGrantsController, RefreshDto (+12 more)
+Cohesion: 0.14
+Nodes (11): ApproveAuthorizeDto, BeginAuthorizeDto, ExchangeCodeDto, OAuthAppCatalogController, OAuthAppsController, OAuthAuthorizeController, OAuthGrantsController, RefreshDto (+3 more)
 
 ### Community 81 - "Conversation"
 Cohesion: 0.02
-Nodes (60): ac(), addItem(), As(), Au(), Bl(), Ce(), Cn(), constructor() (+52 more)
+Nodes (59): ac(), addItem(), As(), Au(), Bl(), Ce(), Cn(), constructor() (+51 more)
 
 ### Community 82 - "Cluster 82"
 Cohesion: 0.11
@@ -806,15 +836,15 @@ Nodes (12): buildBlocks(), RawDest, SlackBridgeService, SlackDestination, SlackP
 
 ### Community 85 - "Backup Drills"
 Cohesion: 0.09
-Nodes (12): AbandonDto, BackupDrillsController, CheckDto, RecordDto, StartDto, BackupDrill, BackupDrillsService, DrillCheckId (+4 more)
+Nodes (13): AbandonDto, BackupDrillsController, CheckDto, RecordDto, StartDto, BackupDrillsModule, BackupDrill, BackupDrillsService (+5 more)
 
 ### Community 86 - "Proxy"
-Cohesion: 0.1
-Nodes (10): CreateSessionDto, ExtendDto, PartyDto, ProxyController, ProxyModule, ProxyService, ProxySession, ProxySessionEvent (+2 more)
+Cohesion: 0.11
+Nodes (9): CreateSessionDto, ExtendDto, PartyDto, ProxyController, ProxyService, ProxySession, ProxySessionEvent, RawSession (+1 more)
 
 ### Community 87 - "Holiday Calendar"
 Cohesion: 0.1
-Nodes (9): AddEntryDto, HolidayCalendarController, SubscribeDto, HolidayCalendarModule, HolidayCalendarService, HolidayEntry, HolidayKind, RawEntry (+1 more)
+Nodes (8): AddEntryDto, HolidayCalendarController, SubscribeDto, HolidayCalendarService, HolidayEntry, HolidayKind, RawEntry, toEntry()
 
 ### Community 88 - "Admin Impersonation"
 Cohesion: 0.11
@@ -822,15 +852,15 @@ Nodes (10): AdminImpersonationController, StartDto, TenantImpersonationControlle
 
 ### Community 89 - "Lookup"
 Cohesion: 0.12
-Nodes (15): BatchDto, LookupController, LookupModule, checkMx(), DIAL_PREFIX, DISPOSABLE_DOMAINS, EmailLookup, inferPhoneFromFormat() (+7 more)
+Nodes (14): BatchDto, LookupController, checkMx(), DIAL_PREFIX, DISPOSABLE_DOMAINS, EmailLookup, inferPhoneFromFormat(), InferredPhone (+6 more)
 
 ### Community 90 - "Contact Timeline"
 Cohesion: 0.1
 Nodes (6): AppendEventDto, ContactTimelineController, ContactTimelineInternalController, ContactTimelineProjectController, ContactTimelineService, TimelineActorType
 
 ### Community 91 - "Conversation Sla Internal"
-Cohesion: 0.07
-Nodes (13): AddEscalationDto, ConversationSlaController, ConversationSlaInternalController, CreatePolicyDto, SetDeadlinesDto, ConversationSlaModule, ConversationSlaService, CreatePolicyInput (+5 more)
+Cohesion: 0.08
+Nodes (11): AddEscalationDto, ConversationSlaInternalController, CreatePolicyDto, SetDeadlinesDto, ConversationSlaService, CreatePolicyInput, DeadlineStatus, Row (+3 more)
 
 ### Community 92 - "Tenant Clone"
 Cohesion: 0.12
@@ -845,12 +875,12 @@ Cohesion: 0.02
 Nodes (58): Ba(), bt(), build(), buildCaptureSettings(), createEngineSpan(), dc(), ds(), emit() (+50 more)
 
 ### Community 95 - "Cost"
-Cohesion: 0.11
-Nodes (11): issuePreferenceToken(), maskEmail(), maskPhone(), PreferencesController, SaveDto, TokenClaims, verifyToken(), PreferencesService (+3 more)
+Cohesion: 0.12
+Nodes (8): issuePreferenceToken(), maskEmail(), maskPhone(), PreferencesController, SaveDto, TokenClaims, verifyToken(), PreferencesService
 
 ### Community 96 - "Numbers"
-Cohesion: 0.07
-Nodes (11): EnrollDto, OnboardingSequenceController, UnenrollDto, DripStep, OnboardingSequenceService, STEPS, TenantSignals, CreateTenantDto (+3 more)
+Cohesion: 0.13
+Nodes (7): EnrollDto, OnboardingSequenceController, UnenrollDto, DripStep, OnboardingSequenceService, STEPS, TenantSignals
 
 ### Community 97 - "Presence"
 Cohesion: 0.11
@@ -873,8 +903,8 @@ Cohesion: 0.16
 Nodes (10): AbuseController, ScanDto, AbuseDecision, AbuseRuleHit, AbuseScannerService, AbuseVerdict, combineVerdict(), REGEX_RULES (+2 more)
 
 ### Community 102 - "Agent Budgets"
-Cohesion: 0.12
-Nodes (10): AgentBudgetsController, CheckDto, UpsertDto, AgentBudgetsModule, AgentBudget, AgentBudgetsService, BudgetVerdict, isoDay() (+2 more)
+Cohesion: 0.07
+Nodes (10): CampaignsController, CampaignsInternalController, CreateCampaignDto, UpdateCampaignDto, ALLOWED_TRANSITIONS, CampaignsService, CampaignStatus, CreateCampaignInput (+2 more)
 
 ### Community 103 - "Consent Timeline"
 Cohesion: 0.12
@@ -882,15 +912,15 @@ Nodes (14): KbIngestionController, ScheduleDto, KbIngestionModule, DocDiff, Inge
 
 ### Community 104 - "Contact"
 Cohesion: 0.02
-Nodes (52): Aa(), ai(), _c(), Ca(), constructor(), cs(), Da(), di() (+44 more)
+Nodes (41): ai(), _c(), constructor(), cs(), di(), Dn(), enabled(), et() (+33 more)
 
 ### Community 105 - "Dlq"
 Cohesion: 0.04
-Nodes (38): AgentKindGql, AgentResolver, AgentRunGql, AgentRunStatusGql, AIAgentGql, ConversationContactGql, ConversationDetailGql, ConversationGql (+30 more)
+Nodes (22): DiscardDto, DlqController, RetryBatchDto, DlqMessage, DlqService, DlqStats, ListDlqOptions, RawDlq (+14 more)
 
 ### Community 106 - "Prompt Library"
-Cohesion: 0.13
-Nodes (8): CreateDto, PromptLibraryController, UpdateDto, PromptCategory, PromptEntry, PromptLibraryService, RawEntry, toEntry()
+Cohesion: 0.12
+Nodes (9): CreateDto, PromptLibraryController, UpdateDto, PromptLibraryModule, PromptCategory, PromptEntry, PromptLibraryService, RawEntry (+1 more)
 
 ### Community 107 - "Cluster 107"
 Cohesion: 0.05
@@ -902,15 +932,15 @@ Nodes (13): DlrReconciliationController, BACKOFF_MS, Channel, DlrExpectation, Dl
 
 ### Community 109 - "Agent Eval"
 Cohesion: 0.03
-Nodes (52): al(), bo(), buildQueryError(), consumeError(), createEngineSpan(), dt(), emit(), en() (+44 more)
+Nodes (51): al(), bo(), buildQueryError(), consumeError(), createEngineSpan(), dt(), emit(), en() (+43 more)
 
 ### Community 110 - "Sso"
-Cohesion: 0.03
-Nodes (30): ApiKeyController, CreateApiKeyDto, ApiKeyRow, ApiKeyService, AuthController, LoginDto, SignupDto, AuthenticatedUser (+22 more)
+Cohesion: 0.08
+Nodes (9): AuthController, LoginDto, SignupDto, AuthenticatedUser, AuthService, UserRow, SamlController, JwtPayload (+1 more)
 
 ### Community 111 - "Compliance"
 Cohesion: 0.07
-Nodes (18): HIPAA_PARTITIONED_TABLES, HipaaService, PROVISIONED, schemaName(), ComplianceController, ResidencyDto, TiersDto, TogglesDto (+10 more)
+Nodes (17): HIPAA_PARTITIONED_TABLES, HipaaService, PROVISIONED, schemaName(), ComplianceController, ResidencyDto, TiersDto, TogglesDto (+9 more)
 
 ### Community 112 - "Cluster 112"
 Cohesion: 0.16
@@ -921,12 +951,12 @@ Cohesion: 0.04
 Nodes (52): Com0Error, ApiKeyRow, ApiKeysPage(), CreateResponse, AuditEvent, VerifyResult, CHANNEL_TABS, ChannelsPage() (+44 more)
 
 ### Community 114 - "Agent Cost Attribution"
-Cohesion: 0.12
-Nodes (9): AgentCostAttributionController, RecordCallDto, AgentCostAttributionService, CostBreakdown, RawCall, toCall(), ToolCall, ToolKind (+1 more)
+Cohesion: 0.1
+Nodes (15): MultilangSettingsController, MultilangTemplatesController, ResolveDto, UpdateSettingsDto, UpsertTranslationDto, MultilangTemplatesModule, LocaleSettings, MtProvider (+7 more)
 
 ### Community 115 - "Journey Timeline"
 Cohesion: 0.11
-Nodes (7): AddCaseDto, AgentEvalsController, CreateSuiteDto, ErrorRunDto, RecordResultDto, StartRunDto, UpdateThresholdDto
+Nodes (16): ProviderHealthController, ProviderHealthModule, CacheEntry, decodeBreaker(), PromResponse, PromRow, PROVIDER_RPS_CAPS, ProviderHealthRow (+8 more)
 
 ### Community 116 - "Csat Feedback"
 Cohesion: 0.05
@@ -934,7 +964,7 @@ Nodes (29): api(), Com0RequestOptions, getAccessToken(), Catalog, Channel, Estim
 
 ### Community 117 - "Snapshots"
 Cohesion: 0.1
-Nodes (12): AssignDto, BrandDto, CampaignDto, NumbersController, NumbersModule, BrandRegistration, CampaignRegistration, NumberRecord (+4 more)
+Nodes (11): AssignDto, BrandDto, CampaignDto, NumbersController, BrandRegistration, CampaignRegistration, NumberRecord, NumbersService (+3 more)
 
 ### Community 118 - "Saved Replies"
 Cohesion: 0.05
@@ -971,8 +1001,8 @@ Cohesion: 0.19
 Nodes (24): chunk_iter(), chunk_text(), Document, embed_chunks(), ensure_collection(), fetch_and_parse(), _fetch_http(), _fetch_s3() (+16 more)
 
 ### Community 123 - "Cluster 123"
-Cohesion: 0.15
-Nodes (17): RAG retriever — hybrid (vector + BM25) with optional reranker.  Vector search vi, # TODO: embed → qdrant search → BM25 fuse → bge-reranker → top_k., Retriever, _http_tool(), load_runtime_tools(), _lookup_contact(), _query_kb(), Tool registry — built-ins + per-tenant custom tools.  The runtime always include (+9 more)
+Cohesion: 0.11
+Nodes (22): AgentRuntime, Stateless dispatcher — one instance shared across the AI plane., RAG retriever — hybrid (vector + BM25) with optional reranker.  Vector search vi, # TODO: embed → qdrant search → BM25 fuse → bge-reranker → top_k., Retriever, _http_tool(), load_runtime_tools(), _lookup_contact() (+14 more)
 
 ### Community 124 - "Region Health Admin"
 Cohesion: 0.14
@@ -984,7 +1014,7 @@ Nodes (11): CompileDto, FromPhraseDto, SegmentsController, ATTRIBUTE_ALLOWLIST, 
 
 ### Community 126 - "Tenant Export"
 Cohesion: 0.13
-Nodes (9): CreateDto, TenantExportController, TenantExportModule, COLLECTIONS_BY_SCOPE, ExportScope, RawExport, signedDownloadUrl(), TenantExport (+1 more)
+Nodes (8): CreateDto, TenantExportController, COLLECTIONS_BY_SCOPE, ExportScope, RawExport, signedDownloadUrl(), TenantExport, TenantExportService
 
 ### Community 127 - "Voice Recording"
 Cohesion: 0.13
@@ -1003,8 +1033,8 @@ Cohesion: 0.14
 Nodes (20): Decoded, HandshakePayload, asInt(), Decode(), EncodeEvent(), EncodePong(), FormatNamespace(), NewHandshake() (+12 more)
 
 ### Community 131 - "Invite"
-Cohesion: 0.06
-Nodes (24): ApiKeyRotationAdminController, ApiKeyRotationController, CancelDto, InitiateDto, ApiKeyRotationService, InitiateResult, RawRotation, RotationRow (+16 more)
+Cohesion: 0.14
+Nodes (10): BeginChallengeDto, ClearChallengeDto, StepUpAuthController, ChallengeState, RawChallenge, SENSITIVE_ACTIONS, StepUpAuthService, StepUpChallenge (+2 more)
 
 ### Community 132 - "Cluster 132"
 Cohesion: 0.17
@@ -1012,7 +1042,7 @@ Nodes (10): lastColon(), New(), presenceKey(), typingKey(), typingKeyPattern(), 
 
 ### Community 133 - "Webhook Replay"
 Cohesion: 0.13
-Nodes (9): CancelDto, CreateReplayDto, WebhookReplayController, WebhookReplayModule, RawJob, ReplayJob, ReplayJobState, toJob() (+1 more)
+Nodes (8): CancelDto, CreateReplayDto, WebhookReplayController, RawJob, ReplayJob, ReplayJobState, toJob(), WebhookReplayService
 
 ### Community 134 - "Api Key"
 Cohesion: 0.08
@@ -1023,60 +1053,64 @@ Cohesion: 0.11
 Nodes (20): ac(), extractHostAndApiKey(), Gr(), ht(), ic(), ja(), ka(), kc() (+12 more)
 
 ### Community 136 - "Cost"
-Cohesion: 0.16
-Nodes (5): ContactImportsInternalController, CreateImportJobDto, PreviewImportDto, SuggestMappingDto, CsvMapperModule
+Cohesion: 0.11
+Nodes (5): ContactImportsController, ContactImportsInternalController, CreateImportJobDto, PreviewImportDto, SuggestMappingDto
 
 ### Community 137 - "Cluster 137"
-Cohesion: 0.1
-Nodes (38): _canon(), Dataset, EvalCase, _expected_from_dict(), ExpectedBehavior, fingerprint(), from_dict(), Eval dataset model.  Stored as a single JSON file per dataset version inside the (+30 more)
+Cohesion: 0.12
+Nodes (33): _canon(), Dataset, EvalCase, _expected_from_dict(), ExpectedBehavior, fingerprint(), from_dict(), Eval dataset model.  Stored as a single JSON file per dataset version inside the (+25 more)
 
 ### Community 138 - "Cluster 138"
 Cohesion: 0.06
 Nodes (23): ChatMessage, Com0ChatClient, ConnectOptions, Listener, QueuedMessage, COM0_CHAT_DEFAULTS, Com0ChatModule, Com0ChatService (+15 more)
 
 ### Community 139 - "Cluster 139"
-Cohesion: 0.19
-Nodes (8): ClassifyDto, InboundClassifierController, ClassificationInput, ClassificationResult, CONTENT_RULES, ContentRule, InboundClassifierService, Verdict
+Cohesion: 0.13
+Nodes (21): Com0AuthError, Com0Error, Com0NetworkError, Com0NotFoundError, Com0RateLimitError, Com0ServerError, Com0ValidationError, is_retryable() (+13 more)
 
 ### Community 140 - "Onboarding Sequence"
-Cohesion: 0.13
-Nodes (4): CarrierOutagesAdminController, CarrierOutagesInternalController, CarrierOutagesPublicController, CarrierOutagesModule
+Cohesion: 0.12
+Nodes (9): CarrierOutagesAdminController, CarrierOutagesInternalController, CarrierOutagesPublicController, CreateOutageDto, PostUpdateDto, ResolveDto, UpdateOutageDto, CarrierOutagesModule (+1 more)
 
 ### Community 141 - "Agent Capacity"
 Cohesion: 0.14
 Nodes (7): AgentCapacityController, SetAvailabilityDto, AgentCapacityModule, AgentAvailability, AgentCapacityService, AvailabilityState, toAvailability()
 
 ### Community 142 - "Abuse"
-Cohesion: 0.04
-Nodes (24): AnalyticsController, VolumeBucket, windowToParams(), AnalyticsService, AdvisorResponse, DeliverabilityAdvisorController, Finding, Severity (+16 more)
+Cohesion: 0.11
+Nodes (8): LogRow, LogsController, EventRow, LogsService, MessageRow, OpenSearchClient, SearchHit, SearchOpts
 
 ### Community 143 - "Streams"
-Cohesion: 0.05
-Nodes (26): AgentController, InvokeAgentDto, AgentRow, AgentRunHandle, AgentRunRow, AgentService, InvokeAgentInput, AgentToolController (+18 more)
+Cohesion: 0.04
+Nodes (33): AgentController, InvokeAgentDto, AgentManagementController, CHANNELS, CreateAgentDto, GRAPH_NODE_KINDS, GraphEdgeDto, GraphNodeDto (+25 more)
 
 ### Community 144 - "Template"
-Cohesion: 0.05
-Nodes (28): AgentManagementController, CHANNELS, CreateAgentDto, GRAPH_NODE_KINDS, GraphEdgeDto, GraphNodeDto, GraphNodeKind, Kind (+20 more)
+Cohesion: 0.15
+Nodes (12): CreateSsoDto, UpdateSsoDto, SsoModule, decryptSecret(), deriveKey(), encryptSecret(), RawConfig, SsoConfig (+4 more)
 
 ### Community 145 - "Reassignment Metrics"
 Cohesion: 0.17
 Nodes (4): ContactDedupModule, ContactController, ContactsModule, CustomFieldsModule
 
+### Community 146 - "Email Tracking"
+Cohesion: 0.12
+Nodes (5): AddSlotDto, CHANNELS, CreateChainDto, ProviderFailoverController, ProviderFailoverInternalController
+
 ### Community 147 - "Project"
-Cohesion: 0.05
-Nodes (43): CHANNELS, CostController, EstimateDto, EstimateManyDto, computeUnitsPerMessage(), CostService, countSmsSegments(), Estimate (+35 more)
+Cohesion: 0.12
+Nodes (23): CHANNELS, CostController, EstimateDto, EstimateManyDto, computeUnitsPerMessage(), CostService, countSmsSegments(), Estimate (+15 more)
 
 ### Community 148 - "Agent"
 Cohesion: 0.09
 Nodes (14): ChannelQuotaController, ReleaseDto, ReserveDto, UpsertAllocationDto, burstCeiling(), Channel, ChannelQuotaService, computePeriodBounds() (+6 more)
 
 ### Community 149 - "Attestation"
-Cohesion: 0.16
-Nodes (9): AttestationController, GenerateDto, VerifyDto, AttestationModule, AttestationManifest, AttestationService, PackKind, PACKS (+1 more)
+Cohesion: 0.17
+Nodes (8): AttestationController, GenerateDto, VerifyDto, AttestationManifest, AttestationService, PackKind, PACKS, PackTemplate
 
 ### Community 150 - "Deflection Metrics"
-Cohesion: 0.15
-Nodes (6): DeflectionMetricsController, RecordDto, DeflectionMetricsService, DeflectionOutcome, DeflectionRollup, HandoffReason
+Cohesion: 0.11
+Nodes (13): AgentKindGql, AgentResolver, AgentRunGql, AgentRunStatusGql, AIAgentGql, ConversationResolver, Com0GraphQLModule, complexityPlugin() (+5 more)
 
 ### Community 151 - "Cluster 151"
 Cohesion: 0.13
@@ -1087,8 +1121,8 @@ Cohesion: 0.16
 Nodes (10): BrandInput, CampaignInput, guessProviderName(), mapTcrBrandStatus(), New(), orDefault(), Manager, PortInInput (+2 more)
 
 ### Community 153 - "Messaging"
-Cohesion: 0.05
-Nodes (47): a(), au(), be(), bl(), bn(), cp(), cu(), dr() (+39 more)
+Cohesion: 0.07
+Nodes (40): a(), be(), bl(), bn(), cp(), cu(), dr(), ep() (+32 more)
 
 ### Community 154 - "Cluster 154"
 Cohesion: 0.16
@@ -1111,36 +1145,36 @@ Cohesion: 0.15
 Nodes (6): EmailHeatmapController, DailyPoint, EmailHeatmapService, LinkTotal, toLinkTotal(), ZoneRollup
 
 ### Community 159 - "Sender Health"
-Cohesion: 0.18
-Nodes (10): SenderHealthController, SenderHealthModule, channelFromKind(), SenderHealth, SenderHealthService, SenderHealthSignal, signal(), THRESHOLDS (+2 more)
+Cohesion: 0.19
+Nodes (9): SenderHealthController, channelFromKind(), SenderHealth, SenderHealthService, SenderHealthSignal, signal(), THRESHOLDS, Verdict (+1 more)
 
 ### Community 160 - "Suggested Replies"
-Cohesion: 0.17
-Nodes (5): CreateMappingDto, CsvMapperController, PreviewDto, SuggestDto, UpdateMappingDto
+Cohesion: 0.15
+Nodes (6): CreateMappingDto, CsvMapperController, PreviewDto, SuggestDto, UpdateMappingDto, CsvMapperModule
 
 ### Community 161 - "Conversation Summary"
 Cohesion: 0.26
 Nodes (10): CHANNELS, csvEscape(), CsvImportDto, parseCsv(), parseCsvLine(), ParsedRow, REASONS, RowDiagnostic (+2 more)
 
 ### Community 162 - "Cluster 162"
-Cohesion: 0.1
-Nodes (21): Agent evaluation suite.  Plan §6, §12 (differentiator #10): "Eval suite for AI a, aggregate(), AggregateVerdict, CaseResult, _contains(), LLMJudge, _parse_judge_response(), Verdict computation.  A judge takes an agent's run output + step trace and decid (+13 more)
+Cohesion: 0.09
+Nodes (26): Agent evaluation suite.  Plan §6, §12 (differentiator #10): "Eval suite for AI a, aggregate(), AggregateVerdict, CaseResult, _contains(), LLMJudge, _parse_judge_response(), Verdict computation.  A judge takes an agent's run output + step trace and decid (+18 more)
 
 ### Community 163 - "Prisma"
 Cohesion: 0.02
-Nodes (111): AbExperimentsModule, AbuseModule, AgentAvailabilityModule, AgentCostAttributionModule, AgentEvalsModule, AgentSkillsModule, AgentsModule, AnalyticsModule (+103 more)
+Nodes (124): AbResultsModule, AbuseModule, AgentAvailabilityModule, AgentCostAttributionModule, AgentEvalsModule, AgentSkillsModule, AgentsModule, AnalyticsModule (+116 more)
 
 ### Community 164 - "Workflow Template Library"
-Cohesion: 0.07
-Nodes (43): ac(), addItem(), append(), as(), bt(), constructor(), cs(), dc() (+35 more)
+Cohesion: 0.09
+Nodes (32): addItem(), append(), bt(), Ee(), extractHostAndApiKey(), fc(), gc(), get() (+24 more)
 
 ### Community 165 - "Auth"
 Cohesion: 0.29
 Nodes (3): CacheEntry, HipaaPhiInterceptor, PHI_FIELDS
 
 ### Community 166 - "Provider Health"
-Cohesion: 0.09
-Nodes (23): Ar(), bi(), Ce(), constructor(), getAllQueryCallbacks(), getCurrentBinaryTarget(), _getName(), _getNamespace() (+15 more)
+Cohesion: 0.13
+Nodes (16): bi(), constructor(), getAllQueryCallbacks(), getCurrentBinaryTarget(), _getName(), _getNamespace(), hi(), instantiateLibrary() (+8 more)
 
 ### Community 167 - "Logs"
 Cohesion: 0.14
@@ -1155,20 +1189,20 @@ Cohesion: 0.13
 Nodes (15): a(), ai(), as(), constructor(), g(), _getNamespace(), gi(), Ia() (+7 more)
 
 ### Community 170 - "Cluster 170"
-Cohesion: 0.07
-Nodes (42): Ae(), ap(), append(), bs(), e, es(), Gc(), get() (+34 more)
+Cohesion: 0.08
+Nodes (37): Ae(), ap(), at(), bs(), es(), Gc(), get(), getAllBatchQueryCallbacks() (+29 more)
 
 ### Community 171 - "Cluster 171"
-Cohesion: 0.16
-Nodes (12): LLMRouter, LLM router — picks a provider client by `provider:model` prefix.  Cost + latency, Token-by-token streaming, normalised across providers.          Yields ``{"event, Pluggable provider router. Concrete provider clients are lazily imported     so, Turn ``auto:<policy>`` into a concrete ``provider:model``.          Capability r, _split(), build_qa_graph(), Canonical Q&A graph.      Layout::          START → input_guard → llm → (router) (+4 more)
+Cohesion: 0.09
+Nodes (28): _build_persisted_graph(), Compile a StateGraph from the dashboard-saved JSON.      Honors the persisted en, LLMRouter, LLM router — picks a provider client by `provider:model` prefix.  Cost + latency, Token-by-token streaming, normalised across providers.          Yields ``{"event, Pluggable provider router. Concrete provider clients are lazily imported     so, Turn ``auto:<policy>`` into a concrete ``provider:model``.          Capability r, _split() (+20 more)
 
 ### Community 172 - "Cluster 172"
 Cohesion: 0.21
 Nodes (12): doJSONRequest, doJSONResponse, buildPayload(), doJSON(), NewGoogleRBM(), renderCard(), renderSuggestions(), truncate() (+4 more)
 
 ### Community 173 - "Inbound Classifier"
-Cohesion: 0.05
-Nodes (29): Com0AuthError, Com0Error, Com0NetworkError, Com0NotFoundError, Com0RateLimitError, Com0ServerError, Com0ValidationError, isRetryable() (+21 more)
+Cohesion: 0.09
+Nodes (9): AgentInvokeInput, AgentRunEvent, AgentsResource, Contact, ContactsResource, UpsertContactInput, TemplatesResource, Com0 (+1 more)
 
 ### Community 174 - "Template"
 Cohesion: 0.15
@@ -1179,8 +1213,8 @@ Cohesion: 0.22
 Nodes (11): EmailScorerController, ScoreDto, computeStats(), EmailFinding, EmailScore, EmailScorerService, error(), ScoreInput (+3 more)
 
 ### Community 176 - "Send Time"
-Cohesion: 0.05
-Nodes (31): CreateRuleDto, ReorderDto, RoutingController, SimulateDto, UpdateRuleDto, Action, Channel, Decision (+23 more)
+Cohesion: 0.08
+Nodes (12): AddVerificationDto, CreateIdentityDto, SenderIdentitiesController, SenderIdentitiesInternalController, TransitionDto, VerificationResultDto, ALLOWED_TRANSITIONS, CreateIdentityInput (+4 more)
 
 ### Community 177 - "Team"
 Cohesion: 0.17
@@ -1195,28 +1229,28 @@ Cohesion: 0.16
 Nodes (10): FormatRetryAfter(), NewNeuStar(), NewTransNexus(), NoCarrier(), CarrierClient, CarrierSignRequest, CarrierSignResponse, NeuStarClient (+2 more)
 
 ### Community 180 - "Agent Evals"
-Cohesion: 0.11
-Nodes (14): AgentEvalsService, EvalCase, EvalCaseResult, EvalRun, EvalSuite, RawCase, RawResult, RawRun (+6 more)
+Cohesion: 0.06
+Nodes (21): AddCaseDto, AgentEvalsController, CreateSuiteDto, ErrorRunDto, RecordResultDto, StartRunDto, UpdateThresholdDto, AgentEvalsService (+13 more)
 
 ### Community 181 - "Cluster 181"
 Cohesion: 0.17
 Nodes (9): Chunk, Hit, QdrantStore, Qdrant vector store wrapper.  The RAG pipeline used to inline pgvector calls all, Tenant DSR-delete invariant: dropping the collection is one call., One embedded chunk ready to upsert., Thin wrapper around qdrant-client.      The class is intentionally stateless bey, Idempotent: creates the collection if missing, no-op if present. (+1 more)
 
 ### Community 182 - "Whats App Flows"
-Cohesion: 0.25
-Nodes (7): AgentRunCallbackController, assertCallbackAuth(), DeflectionDto, EvalCaseResultDto, EvalRunFinishDto, RunFinishDto, ToolCallDto
+Cohesion: 0.08
+Nodes (29): alloc(), allocUnsafe(), allocUnsafeSlow(), Ar(), byteLength(), Ce(), construct(), F() (+21 more)
 
 ### Community 183 - "Conversation Notes"
-Cohesion: 0.02
-Nodes (73): ConversationAutoTaggerController, AutoTagResult, ConversationAutoTaggerService, ConvRow, dedupe(), extractText(), heuristicTags(), MsgRow (+65 more)
+Cohesion: 0.03
+Nodes (71): ConversationAutoTaggerController, AutoTagResult, ConversationAutoTaggerService, ConvRow, dedupe(), extractText(), heuristicTags(), MsgRow (+63 more)
 
 ### Community 184 - "Cluster 184"
-Cohesion: 0.12
-Nodes (28): Enum, Verdict, collect_nodes(), CompiledGraph, _continue_on_error(), GraphExecutionError, latency_ms(), Node (+20 more)
+Cohesion: 0.3
+Nodes (13): Enum, blocked(), check_input(), check_output(), _excerpt(), GuardrailHit, GuardrailResult, _luhn_ok() (+5 more)
 
 ### Community 185 - "Cluster 185"
-Cohesion: 0.09
-Nodes (37): _after_input_guard(), _after_model(), AgentRuntime, _anthropic_client(), _anthropic_tool_specs(), _build_default_graph(), _build_persisted_graph(), _format_user_input() (+29 more)
+Cohesion: 0.12
+Nodes (31): _after_input_guard(), _after_model(), _anthropic_client(), _anthropic_tool_specs(), _build_default_graph(), _format_user_input(), _hit_dict(), _input_guard_node() (+23 more)
 
 ### Community 186 - "Api Key Activity"
 Cohesion: 0.19
@@ -1227,20 +1261,20 @@ Cohesion: 0.21
 Nodes (4): LineageController, EntityKind, LineageRef, LineageService
 
 ### Community 188 - "Invoice Pdf"
-Cohesion: 0.1
-Nodes (29): Al(), An(), ba(), Fs(), gr(), ha(), highlight(), Hr() (+21 more)
+Cohesion: 0.11
+Nodes (25): Aa(), ba(), Ca(), Da(), fi(), ha(), Hr(), ii() (+17 more)
 
 ### Community 189 - "Experiment"
-Cohesion: 0.07
-Nodes (38): addItem(), alloc(), allocUnsafe(), allocUnsafeSlow(), ao(), Bt(), byteLength(), construct() (+30 more)
-
-### Community 190 - "Cost Anomaly"
-Cohesion: 0.08
-Nodes (7): AddSlotDto, CHANNELS, CreateChainDto, ProviderFailoverInternalController, ProviderFailoverModule, ProviderFailoverService, VALID_CHANNELS
+Cohesion: 0.09
+Nodes (29): addItem(), ao(), Bt(), Ct(), handleRequestError(), Ht(), indentedCurrentLine(), inspect() (+21 more)
 
 ### Community 191 - "Email Sender Auth"
 Cohesion: 0.07
 Nodes (17): AddDomainDto, ApplyObservationsDto, EmailSenderAuthController, IngestDmarcDto, RotateKeyDto, EmailSenderAuthModule, DkimKey, DnsInstructions (+9 more)
+
+### Community 192 - "Cluster 192"
+Cohesion: 0.15
+Nodes (9): ApiKeyRotationAdminController, ApiKeyRotationController, CancelDto, InitiateDto, ApiKeyRotationService, InitiateResult, RawRotation, RotationRow (+1 more)
 
 ### Community 193 - "Preferences"
 Cohesion: 0.32
@@ -1259,8 +1293,8 @@ Cohesion: 0.08
 Nodes (37): append(), bc(), Be(), _c(), cs(), e, ec(), Fc() (+29 more)
 
 ### Community 198 - "Audit Diff"
-Cohesion: 0.16
-Nodes (13): QuietHoursController, Channel, COUNTRY_PREFIXES, countryDefaultTz(), CountryRule, hourInTimezone(), nextWindowStart(), pickCountry() (+5 more)
+Cohesion: 0.15
+Nodes (15): Com0AuthError, Com0Error, Com0NetworkError, Com0NotFoundError, Com0RateLimitError, Com0ServerError, Com0ValidationError, isRetryable() (+7 more)
 
 ### Community 199 - "Whats App HSM"
 Cohesion: 0.14
@@ -1275,16 +1309,16 @@ Cohesion: 0.23
 Nodes (14): AgentSpec, append_step(), finish_run(), load_agent(), _load_jsonb(), load_tenant_context(), Direct asyncpg helpers for the agent runtime.  Why direct SQL and not Prisma/SQL, Idempotent insert of an AgentRun row. The control plane usually creates     this (+6 more)
 
 ### Community 202 - "Cluster 202"
-Cohesion: 0.13
-Nodes (11): NewInstagram(), NewMessenger(), MessengerAdapter, Consumer, contains(), indexOf(), isTransient(), lower() (+3 more)
+Cohesion: 0.2
+Nodes (8): Consumer, contains(), indexOf(), isTransient(), lower(), min(), New(), deviceResult
 
 ### Community 203 - "Cluster 203"
 Cohesion: 0.14
 Nodes (4): permanentTwilioError, NewTwilio(), TwilioAdapter, TwilioVoiceAdapter
 
 ### Community 204 - "Config.Js"
-Cohesion: 0.2
-Nodes (20): formatValue(), listCommand(), printTable(), RESOURCES, loginCommand(), useCommand(), whoamiCommand(), logsCommand() (+12 more)
+Cohesion: 0.1
+Nodes (30): formatValue(), listCommand(), printTable(), RESOURCES, loginCommand(), useCommand(), whoamiCommand(), logsCommand() (+22 more)
 
 ### Community 205 - "Audit Chain Verification"
 Cohesion: 0.38
@@ -1295,8 +1329,8 @@ Cohesion: 0.05
 Nodes (25): AssignSfuDto, AttachRecordingDto, CloseRoomDto, CreateRoomDto, EventDto, JoinDto, ParticipantStateDto, WebRtcSignalingController (+17 more)
 
 ### Community 207 - "Cluster 207"
-Cohesion: 0.15
-Nodes (29): CommentInputs, _delta_section(), _fail_row(), _fail_section(), _footer(), has_marker(), _header(), marker() (+21 more)
+Cohesion: 0.23
+Nodes (16): _delta_section(), _fail_row(), _fail_section(), _footer(), has_marker(), _header(), marker(), parse_marker() (+8 more)
 
 ### Community 208 - "Kop Admin"
 Cohesion: 0.13
@@ -1307,12 +1341,12 @@ Cohesion: 0.22
 Nodes (5): lower(), NewKafka(), NewKafkaPublisher(), MessageEvent, Publisher
 
 ### Community 210 - "Knowledge"
-Cohesion: 0.13
-Nodes (32): ac(), Bt(), cc(), Cn(), findField(), fo(), Fr(), getArgumentName() (+24 more)
+Cohesion: 0.12
+Nodes (34): ac(), Bt(), cc(), Cn(), findField(), fo(), Fr(), getArgumentName() (+26 more)
 
 ### Community 211 - "Workflow Runs"
-Cohesion: 0.02
-Nodes (51): AUTO_SUPPRESS_ON, BounceHandlerService, HARD_BOUNCE_SUBTYPES, mapToEngagementEvent(), PrismaService, EmailTrackingController, EmailTrackingService, isLikelyPreloader() (+43 more)
+Cohesion: 0.03
+Nodes (40): BounceHandlerController, BounceHandlerInternalController, SuppressionController, AUTO_SUPPRESS_ON, BounceHandlerService, HARD_BOUNCE_SUBTYPES, mapToEngagementEvent(), EmailTrackingController (+32 more)
 
 ### Community 212 - "Cluster 212"
 Cohesion: 0.28
@@ -1323,8 +1357,8 @@ Cohesion: 0.25
 Nodes (11): _FakePool, Resolver tests for the BYOK module — pure-Python, no DB., Critical: a tenant-row that can't be decrypted MUST not silently     fall back t, test_encrypt_roundtrip(), test_fingerprint_is_stable_hex16(), test_last4_pads_short_secrets(), test_resolve_falls_back_to_platform_when_no_row(), test_resolve_falls_back_when_tenant_unknown() (+3 more)
 
 ### Community 214 - "Webhook Transform"
-Cohesion: 0.22
-Nodes (11): CreateRampDto, RecordAttemptDto, StateDto, DEFAULT_CURVES, defaultCurve(), Ramp, RampKind, RampState (+3 more)
+Cohesion: 0.13
+Nodes (12): CreateRampDto, RecordAttemptDto, StateDto, DEFAULT_CURVES, defaultCurve(), Ramp, RampKind, RampState (+4 more)
 
 ### Community 215 - "Cluster 215"
 Cohesion: 0.22
@@ -1343,16 +1377,16 @@ Cohesion: 0.07
 Nodes (37): buildQueryError(), consumeError(), createEngineSpan(), dm(), fd(), fm(), forEach(), Ft() (+29 more)
 
 ### Community 219 - "Conversation Search"
-Cohesion: 0.2
-Nodes (10): env(), loadConfig(), numEnv(), __dirname, log, main(), createRouterPool(), rooms (+2 more)
+Cohesion: 0.15
+Nodes (9): AppStatus, AppVisibility, OAuthApp, OAuthAppsService, OAuthGrant, RawApp, timingSafeStringEqual(), toApp() (+1 more)
 
 ### Community 220 - "Email Sender Auth"
-Cohesion: 0.17
-Nodes (13): bs(), cm(), ct(), fc(), Fe(), getGlobalOmit(), Ll(), Os() (+5 more)
+Cohesion: 0.08
+Nodes (26): ap(), bs(), Bu(), cm(), ct(), e(), fc(), Fe() (+18 more)
 
 ### Community 221 - "Cluster 221"
-Cohesion: 0.08
-Nodes (30): bl(), Br(), Cn(), Ct(), Dt(), e, Er(), gn() (+22 more)
+Cohesion: 0.09
+Nodes (27): bl(), ce(), Dt(), e, el(), eo(), Er(), gn() (+19 more)
 
 ### Community 222 - "Onboarding"
 Cohesion: 0.25
@@ -1363,16 +1397,12 @@ Cohesion: 0.25
 Nodes (5): TrustPortalController, STATIC_CERTIFICATIONS, STATIC_SUB_PROCESSORS, TrustPortalService, TrustPortalSummary
 
 ### Community 224 - "Message"
-Cohesion: 0.07
-Nodes (16): AgentSkillsAdminController, CreateSkillDto, InstallDto, InstallEnabledDto, RecordInvocationDto, VisibilityDto, AgentSkill, AgentSkillsService (+8 more)
-
-### Community 225 - "Prisma"
-Cohesion: 0.27
-Nodes (3): ComponentStatus, HealthController, ping()
+Cohesion: 0.02
+Nodes (49): AgentBudgetsController, CheckDto, UpsertDto, AgentBudgetsModule, AgentBudget, AgentBudgetsService, BudgetVerdict, isoDay() (+41 more)
 
 ### Community 226 - "Preferences"
-Cohesion: 0.06
-Nodes (17): BotVerificationAdminController, BotVerificationPublicController, ClearDto, IssueDto, UpdateConfigDto, VerifyDto, BotChallenge, BotVerificationService (+9 more)
+Cohesion: 0.19
+Nodes (3): BotVerificationService, scoreHeuristic(), toChallenge()
 
 ### Community 227 - "Cluster 227"
 Cohesion: 0.22
@@ -1383,12 +1413,12 @@ Cohesion: 0.23
 Nodes (4): Twilio, countryFromE164(), mapTwilioPort(), NewTwilio()
 
 ### Community 229 - "Workflow"
-Cohesion: 0.11
-Nodes (28): an(), Ba(), Cd(), da(), Dn(), Et(), extractHostAndApiKey(), getLocation() (+20 more)
+Cohesion: 0.06
+Nodes (43): an(), Ba(), cc(), Cd(), da(), Dn(), Et(), extractHostAndApiKey() (+35 more)
 
 ### Community 231 - "Agent Tool"
-Cohesion: 0.06
-Nodes (14): ClaimDto, InviteController, InviteService, IssuedInvite, InvitesModule, InviteDto, Role, RoleDto (+6 more)
+Cohesion: 0.11
+Nodes (9): ClaimDto, InviteController, InviteService, IssuedInvite, InviteDto, Role, RoleDto, ROLES (+1 more)
 
 ### Community 232 - "Billing"
 Cohesion: 0.1
@@ -1400,7 +1430,7 @@ Nodes (4): AddDomainDto, EmailDomainAuthController, EmailDomainAuthInternalContr
 
 ### Community 234 - "Cluster 234"
 Cohesion: 0.07
-Nodes (45): _a(), Am(), Br(), ea(), Fu(), Gl(), ii(), It() (+37 more)
+Nodes (43): _a(), Am(), Br(), ea(), Fu(), Gl(), ii(), It() (+35 more)
 
 ### Community 235 - "Cluster 235"
 Cohesion: 0.26
@@ -1419,8 +1449,8 @@ Cohesion: 0.24
 Nodes (8): AvailableNumber, Capability, PortStatus, Provider, NewRegistry(), PurchaseResult, Registry, SearchQuery
 
 ### Community 240 - "Workflow"
-Cohesion: 0.11
-Nodes (26): ai(), be(), Ca(), cr(), de(), en(), enabled(), fa() (+18 more)
+Cohesion: 0.13
+Nodes (23): ai(), be(), Ca(), cr(), de(), en(), enabled(), fa() (+15 more)
 
 ### Community 241 - "Workflow Runs"
 Cohesion: 0.08
@@ -1441,6 +1471,14 @@ Nodes (6): base64URL(), NewVonageVoice(), stripPlus(), ternaryStr(), truncV(), V
 ### Community 245 - "Cluster 245"
 Cohesion: 0.2
 Nodes (8): health(), lifespan(), Com0 AI plane entrypoint — FastAPI app.  Hosts the LLM gateway, agent runtime, R, Startup / shutdown hooks — DB pool, Redis, message bus, vector store., shutdown(), startup(), OpenTelemetry bootstrap. Instruments FastAPI, asyncpg, httpx automatically., setup_otel()
+
+### Community 246 - "Experiment"
+Cohesion: 0.16
+Nodes (5): RealtimeTilesController, Listener, RealtimeTilesService, TileDelta, TileKey
+
+### Community 247 - "Template"
+Cohesion: 0.18
+Nodes (8): CostModule, CostLogController, CostLogModule, CostLogService, extractBody(), MessageCostBreakdown, MsgRow, pickCountry()
 
 ### Community 248 - "Templates"
 Cohesion: 0.09
@@ -1463,8 +1501,8 @@ Cohesion: 0.13
 Nodes (18): MessageTemplate, NODE_TYPES, STARTER_FLOW, TemplateVersion, flowToNodes(), IVRFlow, IVRFlowEdge, IVRNode (+10 more)
 
 ### Community 253 - "Cluster 253"
-Cohesion: 0.13
-Nodes (10): dollarsToMicros(), NewVonage(), parseInt(), truncate(), urlEncode(), VonageAdapter, Event, abs64() (+2 more)
+Cohesion: 0.12
+Nodes (7): dollarsToMicros(), NewVonage(), parseInt(), truncate(), urlEncode(), VonageAdapter, ConversationSlaController
 
 ### Community 255 - "Cluster 255"
 Cohesion: 0.27
@@ -1503,12 +1541,16 @@ Cohesion: 0.36
 Nodes (4): CheckResult, Scanner, NewScanner(), truncate()
 
 ### Community 265 - "Agent"
-Cohesion: 0.1
-Nodes (24): Do(), Ea(), getGlobalOmit(), Gs(), he(), It(), ko(), ls() (+16 more)
+Cohesion: 0.09
+Nodes (27): Br(), constructor(), Ct(), Do(), ds(), getGlobalOmit(), _getName(), _getNamespace() (+19 more)
+
+### Community 266 - "Webhook Transform"
+Cohesion: 0.23
+Nodes (13): ConversationContactGql, ConversationDetailGql, ConversationGql, ConversationStateGql, PUB_SUB, ChannelKindGql, MessageConnectionGql, MessageGql (+5 more)
 
 ### Community 267 - "Webhook Dlq"
-Cohesion: 0.33
-Nodes (3): MetaWhatsApp(), MetaWhatsAppVerify(), MetaSignature()
+Cohesion: 0.12
+Nodes (20): Al(), An(), au(), Fs(), gr(), gs(), handleRequestError(), highlight() (+12 more)
 
 ### Community 268 - "Cluster 268"
 Cohesion: 0.27
@@ -1519,8 +1561,8 @@ Cohesion: 0.12
 Nodes (18): IceServer, SfuRoomHandle, SignalEvent, TurnCredential, useSfuRoom(), UseSfuRoomOpts, useTurnCredentials(), applyReceiverE2EE() (+10 more)
 
 ### Community 270 - "Agent Eval"
-Cohesion: 0.6
-Nodes (4): Mailgun(), SendGrid(), SES(), stringOf()
+Cohesion: 0.12
+Nodes (3): AnalyticsService, AnalyticsSnapshotsWorker, jsonStringify()
 
 ### Community 271 - "Hipaa"
 Cohesion: 0.22
@@ -1531,12 +1573,16 @@ Cohesion: 0.26
 Nodes (13): addMarginSymbol(), afterNextNewline(), getCurrentLineLength(), indent(), setColor(), underline(), unindent(), withIndent() (+5 more)
 
 ### Community 273 - "Cluster 273"
-Cohesion: 0.12
-Nodes (9): NewDiscord(), DiscordAdapter, NewLINE(), LINEAdapter, digJSON(), doJSONPost(), NewTelegram(), stringOf() (+1 more)
+Cohesion: 0.18
+Nodes (7): NewLINE(), LINEAdapter, digJSON(), doJSONPost(), NewTelegram(), stringOf(), TelegramAdapter
 
 ### Community 274 - "Email Sender Auth"
 Cohesion: 0.23
 Nodes (23): aa(), concat(), de(), di(), Dr(), fi(), findField(), getArgumentName() (+15 more)
+
+### Community 275 - "Email Sender Auth"
+Cohesion: 0.15
+Nodes (5): AsyncMessages, _Messages, Resource classes — paired sync + async to keep both clients in lockstep., Shared serialization between Messages / AsyncMessages., _scheduled()
 
 ### Community 276 - "Saml"
 Cohesion: 0.09
@@ -1563,8 +1609,8 @@ Cohesion: 0.11
 Nodes (16): ComplianceDocument, CompliancePage(), countByStatus(), Doc, docs(), getTenant(), metadata, OPTIONAL_TIERS (+8 more)
 
 ### Community 283 - "Centrifugo"
-Cohesion: 0.26
-Nodes (15): CreateOutageDto, PostUpdateDto, ResolveDto, UpdateOutageDto, Outage, OutageKind, OutageStatus, OutageUpdate (+7 more)
+Cohesion: 0.35
+Nodes (11): Outage, OutageKind, OutageStatus, OutageUpdate, RawOutage, RawUpdate, Severity, toOutage() (+3 more)
 
 ### Community 284 - "Uploads"
 Cohesion: 0.27
@@ -1595,16 +1641,16 @@ Cohesion: 0.19
 Nodes (5): Claims, VerifyJWT(), Hub, New(), Session
 
 ### Community 291 - "Conversation Notes"
-Cohesion: 0.14
-Nodes (15): cc(), highlight(), indentedCurrentLine(), l, ld(), li(), newLine(), pc() (+7 more)
+Cohesion: 0.39
+Nodes (13): CommentInputs, Diff between two reports — surfaced on PRs., RegressionDelta, _case(), Renderer tests for the PR-comment bot. No network — pure string output., _report(), test_baseline_comment_has_new_emoji(), test_dashboard_url_replaces_dataset_footer() (+5 more)
 
 ### Community 294 - "Cluster 294"
-Cohesion: 0.29
-Nodes (5): extractPaidAt(), mapSubscriptionStatus(), StripeEvent, StripeWebhookController, verifyStripeSig()
+Cohesion: 0.07
+Nodes (18): extractPaidAt(), mapSubscriptionStatus(), StripeEvent, StripeWebhookController, verifyStripeSig(), RecordCard(), BulkOp, Client (+10 more)
 
 ### Community 296 - "Email Sender Auth"
 Cohesion: 0.03
-Nodes (40): BillingController, IssueCreditDto, ProrateDto, RefundDto, SubscribeDto, DunningService, DunningStage, nextAtFrom() (+32 more)
+Nodes (37): BillingController, IssueCreditDto, ProrateDto, RefundDto, SubscribeDto, DunningService, DunningStage, nextAtFrom() (+29 more)
 
 ### Community 297 - "Cluster 297"
 Cohesion: 0.39
@@ -1615,20 +1661,20 @@ Cohesion: 0.43
 Nodes (5): MessageEvent, Options, Pipeline, New(), nullable()
 
 ### Community 301 - "Cluster 301"
-Cohesion: 0.06
-Nodes (46): ap(), Bu(), ci(), e(), en(), ep(), Es(), fromContent() (+38 more)
+Cohesion: 0.09
+Nodes (32): ci(), en(), ep(), He(), ic(), ie(), is(), K() (+24 more)
 
 ### Community 302 - "Cluster 302"
 Cohesion: 0.12
-Nodes (19): addItem(), As(), at(), de(), Dl(), Fe(), getGlobalOmit(), js() (+11 more)
+Nodes (18): addItem(), As(), de(), Dl(), Fe(), getGlobalOmit(), js(), lt() (+10 more)
 
 ### Community 303 - "Cluster 303"
 Cohesion: 0.13
 Nodes (14): expressWebhookMiddleware(), ExpressWebhookMiddlewareOptions, IncomingMessageLike, NextFunction, parseSignatureHeader(), ServerResponseLike, verifyWebhook(), VerifyWebhookOptions (+6 more)
 
 ### Community 304 - "Cluster 304"
-Cohesion: 0.2
-Nodes (10): Fr(), gi(), jr(), ka(), le(), mapQueryEngineResult(), n, unpack() (+2 more)
+Cohesion: 0.35
+Nodes (12): _card(), Picker policy tests — pure function, no DB., Mini is 1/10 the price of opus but 5x slower — balanced should     still pick mi, test_allowed_providers_restricts_pool(), test_balanced_does_not_chase_a_pure_cost_winner_when_latency_cratered(), test_capability_filter_drops_non_vision_models(), test_cheapest_picks_lowest_estimated_cost(), test_disabled_card_is_filtered() (+4 more)
 
 ### Community 305 - "Cluster 305"
 Cohesion: 0.2
@@ -1639,8 +1685,12 @@ Cohesion: 0.06
 Nodes (15): BrowserExtensionController, BrowserExtensionPublicController, EnrollDto, PairDto, RecordActionDto, RevokeDto, VerifyDto, BrowserExtensionModule (+7 more)
 
 ### Community 310 - "Audit Diff"
-Cohesion: 0.47
-Nodes (6): build(), buildCaptureSettings(), getActiveContext(), getGlobalTracingHelper(), getTraceParent(), isEnabled()
+Cohesion: 0.24
+Nodes (10): build(), buildCaptureSettings(), getActiveContext(), getGlobalTracingHelper(), getTraceParent(), handleError(), isEnabled(), runInChildSpan() (+2 more)
+
+### Community 311 - "Community 311"
+Cohesion: 0.16
+Nodes (12): ClearDto, IssueDto, UpdateConfigDto, VerifyDto, BotChallenge, ChallengeKind, ChallengeState, ipMatchesCidr() (+4 more)
 
 ### Community 314 - "Cluster 314"
 Cohesion: 0.5
@@ -1654,21 +1704,25 @@ Nodes (17): AnyNull, Args, Config, Constructor, DbNull, Decimal, Exact, GetRunti
 Cohesion: 0.8
 Nodes (3): canonicalTwilioURL(), concatSortedForm(), Twilio()
 
+### Community 317 - "Community 317"
+Cohesion: 0.23
+Nodes (6): bcryptHashStub(), bridgeName(), CreateCredentialDto, cryptoRandom(), KopAdminController, ResetOffsetDto
+
 ### Community 319 - "Cluster 319"
 Cohesion: 0.12
 Nodes (16): code:bash (# macOS), code:bash (export BASE_URL=https://api.staging.com0.io), code:bash (k6 run smoke.js), code:bash (k6 run soak.js), code:bash (k6 run stress.js), code:bash (docker run --rm -i \), code:bash (k6 run --out influxdb=http://localhost:8086/k6 smoke.js), Com0 k6 Load Tests (+8 more)
 
 ### Community 320 - "Cluster 320"
-Cohesion: 0.18
-Nodes (17): addMarginSymbol(), afterNextNewline(), cs(), getCurrentLineLength(), indent(), indentedCurrentLine(), newLine(), Rs() (+9 more)
+Cohesion: 0.21
+Nodes (15): addMarginSymbol(), afterNextNewline(), cs(), getCurrentLineLength(), indent(), Rs(), setColor(), underline() (+7 more)
 
 ### Community 322 - "Cluster 322"
 Cohesion: 0.12
 Nodes (15): Agent runtime — state graph, BYOK LLM routing, code:block1 (app/), code:block2 (START → input_guard → model ⇄ model (tool-loop)), code:block3 (inbound μ-law frames → Deepgram (Nova-3, interim_results)), code:bash (cd services/ai-agents), code:bash (pytest services/ai-agents/tests -q), com0-ai-agents (+7 more)
 
 ### Community 335 - "Community 335"
-Cohesion: 0.05
-Nodes (42): AsyncCom0, Com0, Public client classes — the only thing most users import., Synchronous Com0 client.      >>> client = Com0(api_key="com0_live_...")     >>>, Asynchronous Com0 client. Use as an async context manager.      >>> async with A, Com0AuthError, Com0Error, Com0NetworkError (+34 more)
+Cohesion: 0.08
+Nodes (16): AsyncCom0, Com0, Public client classes — the only thing most users import., Synchronous Com0 client.      >>> client = Com0(api_key="com0_live_...")     >>>, Asynchronous Com0 client. Use as an async context manager.      >>> async with A, AgentRunEvent, _Base, Contact (+8 more)
 
 ### Community 336 - "Community 336"
 Cohesion: 0.29
@@ -1677,6 +1731,10 @@ Nodes (10): Codable, SentMessage, TemplateRef, VerifyChannel, email, sms, voice,
 ### Community 338 - "Community 338"
 Cohesion: 0.2
 Nodes (16): addMarginSymbol(), afterNextNewline(), bi(), Ei(), getCurrentLineLength(), indent(), setColor(), underline() (+8 more)
+
+### Community 339 - "Community 339"
+Cohesion: 0.27
+Nodes (10): invalidate_cache(), load_cards(), ModelCard, NoCandidate, pick(), Cost + latency-aware model picker.  The LLM gateway accepts two model-ref shapes, No model card satisfies the constraints., Apply filters then minimise the policy's objective.      Pure function — no I/O, (+2 more)
 
 ### Community 340 - "Community 340"
 Cohesion: 0.25
@@ -1687,12 +1745,12 @@ Cohesion: 0.17
 Nodes (10): blocks, file, fileAppends, filePath, fs, legacyContent, legacyPath, modulesDir (+2 more)
 
 ### Community 342 - "Community 342"
-Cohesion: 0.2
-Nodes (16): addMarginSymbol(), afterNextNewline(), fi(), getCurrentLineLength(), gi(), hi(), indent(), setColor() (+8 more)
+Cohesion: 0.13
+Nodes (23): addMarginSymbol(), afterNextNewline(), Cn(), fi(), getCurrentLineLength(), gi(), hi(), indent() (+15 more)
 
 ### Community 343 - "Community 343"
-Cohesion: 0.2
-Nodes (16): addMarginSymbol(), afterNextNewline(), ci(), getCurrentLineLength(), indent(), pi(), setColor(), ui() (+8 more)
+Cohesion: 0.13
+Nodes (22): addMarginSymbol(), afterNextNewline(), append(), ci(), e, getCurrentLineLength(), indent(), is() (+14 more)
 
 ### Community 344 - "Community 344"
 Cohesion: 0.16
@@ -1706,13 +1764,21 @@ Nodes (9): ApiError, CheckOtpReq, DeviceRegistrationReq, email(), push(), SendMe
 Cohesion: 0.13
 Nodes (14): AI plane — what's live today, Architecture overview, Bootstrap, code:block1 (com0/), code:bash (# 1. Start the dev infrastructure (Postgres, Redis, RabbitMQ), code:block3 ([ Dashboard / Customer SDK ]), Com0, License (+6 more)
 
+### Community 347 - "Community 347"
+Cohesion: 0.35
+Nodes (8): CreateFormDto, SetStatusDto, SubmitFormDto, CreateFormInput, FormStatus, Row, SubmissionStatus, SubmitFormInput
+
 ### Community 348 - "Community 348"
-Cohesion: 0.13
-Nodes (15): ce(), el(), eo(), ft(), getPrintWidth(), ic(), mo(), No() (+7 more)
+Cohesion: 0.1
+Nodes (22): as(), cs(), dc(), Ea(), ft(), getAllQueryCallbacks(), Gs(), he() (+14 more)
+
+### Community 349 - "Community 349"
+Cohesion: 0.26
+Nodes (3): InvoiceLine, RazorpayService, RazorpaySubscription
 
 ### Community 350 - "Community 350"
-Cohesion: 0.22
-Nodes (5): buildLogger(), sdk, AppModule, bootstrap(), emit()
+Cohesion: 0.36
+Nodes (3): buildLogger(), sdk, bootstrap()
 
 ### Community 352 - "Community 352"
 Cohesion: 0.2
@@ -1750,6 +1816,14 @@ Nodes (11): Webhook signature verification.  Com0 signs every webhook with HMAC-
 Cohesion: 0.33
 Nodes (12): B(), compare(), readIntBE(), readIntLE(), readUIntBE(), readUIntLE(), V(), writeIntBE() (+4 more)
 
+### Community 363 - "Community 363"
+Cohesion: 0.18
+Nodes (5): Channel, Message, MessagesResource, MessageStatus, SendMessageInput
+
+### Community 364 - "Community 364"
+Cohesion: 0.27
+Nodes (4): escapeHtml(), ScheduledReportsWorker, table(), wrapEmail()
+
 ### Community 365 - "Community 365"
 Cohesion: 0.25
 Nodes (7): aliasRegex, lines, log, match, missingColumns, missingRelations, tableMatch
@@ -1763,16 +1837,24 @@ Cohesion: 0.05
 Nodes (27): Delivery, ListResp, Status, STATUS_FILTERS, SummaryRow, cn(), Props, ChecklistState (+19 more)
 
 ### Community 369 - "Community 369"
-Cohesion: 0.39
-Nodes (5): BulkOp, Client, min(), New(), readErrBody()
+Cohesion: 0.36
+Nodes (5): readDottedPath(), readHeader(), StepUpGuard, StepUpMetadata, StepUpOptions
 
 ### Community 371 - "Community 371"
 Cohesion: 0.26
 Nodes (5): isConflict(), truncate(), AdminClient, AdminConfig, errConflict
 
+### Community 372 - "Community 372"
+Cohesion: 0.36
+Nodes (3): AnalyticsController, VolumeBucket, windowToParams()
+
 ### Community 373 - "Community 373"
 Cohesion: 0.43
 Nodes (3): MessageEvent, Threader, New()
+
+### Community 375 - "Community 375"
+Cohesion: 0.33
+Nodes (5): AdvisorResponse, DeliverabilityAdvisorController, Finding, Severity, severityOrder()
 
 ### Community 376 - "Community 376"
 Cohesion: 0.29
@@ -1823,8 +1905,8 @@ Cohesion: 0.18
 Nodes (10): code:bash (pnpm add @com0/react @com0/web), code:tsx (import { Com0ChatWidget } from '@com0/react';), code:tsx (import { useChatWidget } from '@com0/react';), code:tsx (import { Com0ChatProvider, useCom0Chat } from '@com0/react';), @com0/react, Context provider (deep trees), Drop-in component, Hook form (+2 more)
 
 ### Community 393 - "Community 393"
-Cohesion: 0.2
-Nodes (11): addField(), Da(), di(), _getName(), Io(), mi(), Oo(), Pt() (+3 more)
+Cohesion: 0.29
+Nodes (8): addField(), Da(), di(), Io(), mi(), Pt(), yi(), ze()
 
 ### Community 394 - "Community 394"
 Cohesion: 0.18
@@ -1838,9 +1920,13 @@ Nodes (10): code:bash (pnpm add @com0/web), code:html (<script), code:ts (import
 Cohesion: 0.2
 Nodes (9): code:bash (pnpm add @com0/angular @com0/web), code:ts (import { Component } from '@angular/core';), code:ts (import { Component, inject } from '@angular/core';), code:ts (import { provideCom0Chat } from '@com0/angular';), @com0/angular, Imperative, Install, Quick start (standalone) (+1 more)
 
-### Community 403 - "Community 403"
-Cohesion: 0.39
-Nodes (3): Options, Scheduler, New()
+### Community 398 - "Community 398"
+Cohesion: 0.32
+Nodes (3): NewInstagram(), NewMessenger(), MessengerAdapter
+
+### Community 400 - "Community 400"
+Cohesion: 0.5
+Nodes (4): b64url(), b64urlBytes(), CentrifugoController, signHS256()
 
 ### Community 404 - "Community 404"
 Cohesion: 0.2
@@ -1892,9 +1978,13 @@ Nodes (8): code:bash (go get github.com/com0/com0-go), code:go (package main), c
 Cohesion: 0.22
 Nodes (8): code:bash (npm install @com0/sdk), code:ts (import Com0 from '@com0/sdk';), code:ts (import express from 'express';), @com0/sdk, Features, License, Quick start, Webhooks
 
+### Community 414 - "Community 414"
+Cohesion: 0.29
+Nodes (7): a(), ci(), g(), l(), on(), ri(), xa()
+
 ### Community 415 - "Community 415"
-Cohesion: 0.09
-Nodes (14): BotVerificationModule, CreateFormDto, OptinFormsController, OptinFormsInternalController, OptinFormsPublicController, SetStatusDto, SubmitFormDto, OptinFormsModule (+6 more)
+Cohesion: 0.22
+Nodes (4): BotVerificationModule, OptinFormsInternalController, OptinFormsPublicController, OptinFormsModule
 
 ### Community 417 - "Community 417"
 Cohesion: 0.25
@@ -1919,6 +2009,10 @@ Nodes (4): metadata, Researcher, RESEARCHERS, SEVERITY_TONE
 ### Community 422 - "Community 422"
 Cohesion: 0.29
 Nodes (6): Auth, Centrifugo — high-fanout pub/sub for status + dashboard live updates, Channels, code:bash (docker run --rm -p 8000:8000 \), Local dev, Production
+
+### Community 423 - "Community 423"
+Cohesion: 0.33
+Nodes (4): Event, abs64(), Verify(), VerifyError
 
 ### Community 425 - "Community 425"
 Cohesion: 0.29
@@ -1993,15 +2087,17 @@ Nodes (3): Locale, LOCALES, requested
 ## Knowledge Gaps
 - **33127 isolated node(s):** `CreateRoomDto`, `AssignSfuDto`, `CloseRoomDto`, `JoinDto`, `ParticipantStateDto` (+33122 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **60 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **69 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Boolean` connect `Template Variables` to `Sender Identities`, `Dunning`, `Cluster 259`, `Deploy Hooks`, `Channel`, `Billing`, `Contact Dedup`, `Agent Evals`, `Sso`, `Community 366`, `Dsr`, `Community 340`, `Csat Feedback`, `Out Of Office`, `Churn Risk Admin`, `Onboarding`?**
-  _High betweenness centrality (0.208) - this node is a cross-community bridge._
-- **Why does `PrismaService` connect `Workflow Runs` to `Step Up`, `Number Masking Internal`, `India Dlt`, `Trial Conversion Admin`, `Ivr Flows`, `Email Domain Auth`, `Webhook Transforms`, `Admin Status`, `Tcr Registrations`, `Data Exports`, `Dnc Registry Admin`, `Feature Flags Admin`, `Sms Rate Cards Admin`, `OAuth App Catalog`, `Brand Safety`, `Scim`, `Pricing Simulator Admin`, `Email Reputation`, `Message Retry`, `Media Library`, `Ab Experiments`, `Whats App Templates`, `Geo Fence Admin`, `Agent Availability`, `Suppression`, `Number Porting`, `Region Failover`, `Cluster 33`, `Api Changelog Admin`, `Bulk`, `Provider Failover`, `Scheduled Imports`, `Stir Shaken`, `Deploy Hooks`, `Template Blocks`, `Campaigns`, `Routing`, `Dlp Scanner`, `Optin Forms`, `Rcs Admin`, `Csv Mapper`, `Limits`, `Media Transcoder`, `Voice Sessions`, `Voice Transcription`, `Contact Imports`, `Inbound Routing`, `Provider Error Codes`, `Social Dm`, `Two Factor`, `Contact Tags`, `Conversion Funnels`, `Multilang Settings`, `Siem`, `Out Of Office`, `Scheduled Reports`, `Public Surveys`, `Usage Alerts`, `Audit`, `Preference Center`, `Scheduled Messages`, `Short Links`, `Ab Results`, `Api Recordings`, `Replication Lag Admin`, `Conversation Transfer`, `Smart Segments`, `Persisted Queries`, `Kb Ingestion`, `Webhook Deliveries`, `Slack Bridge`, `Backup Drills`, `Proxy`, `Holiday Calendar`, `Admin Impersonation`, `Lookup`, `Contact Timeline`, `Conversation Sla Internal`, `Tenant Clone`, `Chaos`, `Cost`, `Numbers`, `Presence`, `Residency Migration`, `Warmup`, `Sla`, `Bounce Handler Internal`, `Agent Budgets`, `Consent Timeline`, `Dlq`, `Prompt Library`, `Dlr Reconciliation`, `Sso`, `Compliance`, `Agent Cost Attribution`, `Snapshots`, `Quiet Hours`, `Region Health Admin`, `Segments`, `Tenant Export`, `Voice Recording`, `Dns Records`, `Invite`, `Webhook Replay`, `Cost`, `Cluster 139`, `Agent Capacity`, `Abuse`, `Streams`, `Template`, `Project`, `Agent`, `Attestation`, `Deflection Metrics`, `Agent Management`, `Email Heatmap`, `Sender Health`, `Conversation Summary`, `Prisma`, `Auth`, `Conversation Auto Tagger`, `Send Time`, `Agent Evals`, `Whats App Flows`, `Conversation Notes`, `Api Key Activity`, `Lineage`, `Cost Anomaly`, `Email Sender Auth`, `Preferences`, `Audit Diff`, `Audit Chain Verification`, `Provider Health`, `Webhook Transform`, `Onboarding`, `Trust Portal`, `Message`, `Prisma`, `Preferences`, `Agent Tool`, `Stripe Webhook`, `Billing`, `Hipaa`, `Centrifugo`, `Uploads`, `Cluster 294`, `Email Sender Auth`, `Audit Chain Verification`, `Community 354`, `Community 390`, `Community 415`?**
-  _High betweenness centrality (0.127) - this node is a cross-community bridge._
+- **Why does `Boolean` connect `Template Variables` to `Sender Identities`, `Dunning`, `Cluster 259`, `Deploy Hooks`, `Channel`, `Billing`, `Contact Dedup`, `Agent Evals`, `Community 366`, `Dsr`, `Community 340`, `Csat Feedback`, `Webhook Rotation`, `Out Of Office`, `Churn Risk Admin`, `Onboarding`?**
+  _High betweenness centrality (0.207) - this node is a cross-community bridge._
+- **Why does `PrismaService` connect `Audit` to `Step Up`, `Number Masking Internal`, `India Dlt`, `Trial Conversion Admin`, `Ivr Flows`, `Email Domain Auth`, `Webhook Transforms`, `Admin Status`, `Tcr Registrations`, `Data Exports`, `Dnc Registry Admin`, `Feature Flags Admin`, `Sms Rate Cards Admin`, `OAuth App Catalog`, `Brand Safety`, `Scim`, `Pricing Simulator Admin`, `Email Reputation`, `Message Retry`, `Media Library`, `Ab Experiments`, `Whats App Templates`, `Geo Fence Admin`, `Agent Availability`, `Suppression`, `Number Porting`, `Region Failover`, `Api Changelog Admin`, `Bulk`, `Provider Failover`, `Scheduled Imports`, `Deploy Hooks`, `Template Blocks`, `Campaigns`, `Routing`, `Dlp Scanner`, `Optin Forms`, `Csv Mapper`, `Limits`, `Media Transcoder`, `Voice Sessions`, `Voice Transcription`, `Contact Imports`, `Inbound Routing`, `Provider Error Codes`, `Two Factor`, `Contact Tags`, `Conversion Funnels`, `Multilang Settings`, `Siem`, `Out Of Office`, `Scheduled Reports`, `Public Surveys`, `Usage Alerts`, `Preference Center`, `Short Links`, `Ab Results`, `Api Recordings`, `Replication Lag Admin`, `Conversation Transfer`, `Smart Segments`, `Persisted Queries`, `Webhook Deliveries`, `Slack Bridge`, `Backup Drills`, `Proxy`, `Holiday Calendar`, `Admin Impersonation`, `Lookup`, `Contact Timeline`, `Conversation Sla Internal`, `Tenant Clone`, `Chaos`, `Cost`, `Numbers`, `Presence`, `Residency Migration`, `Warmup`, `Sla`, `Bounce Handler Internal`, `Agent Budgets`, `Consent Timeline`, `Dlq`, `Prompt Library`, `Dlr Reconciliation`, `Sso`, `Compliance`, `Agent Cost Attribution`, `Snapshots`, `Quiet Hours`, `Region Health Admin`, `Segments`, `Tenant Export`, `Voice Recording`, `Dns Records`, `Invite`, `Webhook Replay`, `Cost`, `Agent Capacity`, `Abuse`, `Streams`, `Template`, `Project`, `Agent`, `Attestation`, `Deflection Metrics`, `Agent Management`, `Email Heatmap`, `Sender Health`, `Conversation Summary`, `Prisma`, `Auth`, `Conversation Auto Tagger`, `Send Time`, `Agent Evals`, `Conversation Notes`, `Api Key Activity`, `Lineage`, `Email Sender Auth`, `Cluster 192`, `Preferences`, `Audit Chain Verification`, `Provider Health`, `Workflow Runs`, `Webhook Transform`, `Conversation Search`, `Onboarding`, `Trust Portal`, `Message`, `Agent Tool`, `Experiment`, `Template`, `Billing`, `Webhook Transform`, `Agent Eval`, `Hipaa`, `Centrifugo`, `Uploads`, `Cluster 294`, `Email Sender Auth`, `Audit Chain Verification`, `Community 311`, `Community 317`, `Community 347`, `Community 354`, `Community 372`, `Community 375`?**
+  _High betweenness centrality (0.120) - this node is a cross-community bridge._
+- **Why does `SsoController` connect `Webhook Rotation` to `Template`, `Audit`, `Sso`?**
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Are the 163 inferred relationships involving `String` (e.g. with `.create()` and `.history()`) actually correct?**
   _`String` has 163 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 17 inferred relationships involving `main()` (e.g. with `String` and `Setup()`) actually correct?**
@@ -2010,5 +2106,3 @@ _Questions this graph is uniquely positioned to answer:_
   _33127 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Conversational IVR Pipeline` be split into smaller, more focused modules?**
   _Cohesion score 0.07 - nodes in this community are weakly interconnected._
-- **Should `Step Up` be split into smaller, more focused modules?**
-  _Cohesion score 0.06 - nodes in this community are weakly interconnected._

@@ -47,6 +47,11 @@ services:
   # --- Database Migration (one-shot) ---
   migrate:
     image: com0-control-plane
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: control-plane
     user: root
     entrypoint: ["sh", "-c"]
     command:
@@ -217,7 +222,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: dev-jwt-secret-change-in-production-min32chars
       REALTIME_LISTEN_ADDR: ":4000"
-    ports: ["4000:4000"]
+    ports: ["4002:4000"]
     networks: ["com0"]
     restart: on-failure
     healthcheck:
