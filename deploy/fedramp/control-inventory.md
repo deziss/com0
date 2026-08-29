@@ -68,7 +68,7 @@
 
 | Control | Title | Implementation | Status |
 |---------|-------|----------------|--------|
-| SI-2 | Flaw Remediation | Dependabot alerts; Trivy + Semgrep on every PR; critical CVEs remediated within 72h SLA | Planned |
+| SI-2 | Flaw Remediation | Dependabot weekly (`.github/dependabot.yml`); Trivy + Semgrep + dependency-review per PR and CodeQL nightly (`.github/workflows/security.yml`); critical CVEs remediated within 72h SLA | Implemented |
 | SI-3 | Malicious Code Protection | Container image scanning (Trivy); no shell in prod containers | Implemented |
 | SI-4 | System Monitoring | OpenTelemetry traces + Loki logs + Prometheus metrics; Grafana dashboards; Alertmanager → PagerDuty | Implemented |
 | SI-10 | Information Input Validation | class-validator DTOs on all NestJS endpoints; Zod env schema at startup | Implemented |
@@ -95,7 +95,7 @@
 
 | Control | Title | Implementation | Status |
 |---------|-------|----------------|--------|
-| SA-11 | Developer Testing and Evaluation | Unit (Vitest/pytest/go test) + E2E (Playwright) + SAST (Semgrep) + DAST (ZAP, planned) | Partially implemented |
+| SA-11 | Developer Testing and Evaluation | SAST (Semgrep, CodeQL) and build/vet/race gates run per PR across Go, TS and Python. Unit coverage is thin — 5 Go test files across 166 sources, none for control-plane — and DAST (ZAP) is not wired. | Partially implemented |
 
 ---
 

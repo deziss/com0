@@ -33,8 +33,8 @@
 | **MP-6** | Media Sanitization | ✅ Implemented | EBS volumes use aws:kms; snapshots deleted with key rotation |
 | **PE-2** | Physical Access Authorizations | ✅ Implemented | AWS GovCloud data center controls (inherited); on-prem: Helm chart deployers responsible |
 | **PL-2** | System Security Plan | 🔶 Partial | This document serves as interim SSP; full SSP required for ATO |
-| **RA-5** | Vulnerability Monitoring | ✅ Implemented | Trivy in CI (every PR); Dependabot weekly; pentest annually |
-| **SA-22** | Unsupported System Components | ✅ Implemented | Dependabot + Renovate auto-PRs; EOL policy: upgrade within 90 days |
+| **RA-5** | Vulnerability Monitoring | 🔶 Partial | Trivy per PR and Dependabot weekly, both live since 2026-06-18. Annual third-party pentest not yet scheduled |
+| **SA-22** | Unsupported System Components | 🔶 Partial | Dependabot weekly auto-PRs (`.github/dependabot.yml`). Renovate is not configured. EOL policy: upgrade within 90 days |
 | **SC-7** | Boundary Protection | ✅ Implemented | Kong API gateway; security groups; VPC with private subnets |
 | **SC-8** | Transmission Confidentiality | ✅ Implemented | TLS 1.3 on all ingress; mTLS on service mesh (Linkerd or Istio) |
 | **SC-28** | Protection at Rest | ✅ Implemented | AES-256-GCM; per-tenant DEK via AWS KMS (FIPS 140-2 validated) |

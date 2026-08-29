@@ -55,7 +55,7 @@ com0/
 │   ├── prisma/           # Modular schema + generated client
 │   ├── shared-ts/        # Shared TS types/utilities
 │   ├── shared-go/        # Shared Go libraries
-│   ├── ui/               # Shared React components (shadcn)
+│   ├── ui/               # (empty — dashboard currently owns its components)
 │   └── eslint-config/    # Lint config
 ├── sdks/                 # Per-language SDKs
 ├── deploy/
@@ -97,8 +97,20 @@ pnpm prisma:generate
 # 5. Run migrations
 pnpm prisma:migrate
 
-# 6. Start everything (each service in its own process)
+# 6. Start the JS/TS workspaces (dashboard, docs, status, control-plane)
 pnpm dev
+```
+
+`pnpm dev` covers the pnpm workspaces only. The Go dispatchers and the Python
+AI plane are separate toolchains and are started on their own:
+
+```bash
+# Go services — each is its own module; go.work ties them together for
+# editor/tooling purposes.
+cd services/dispatcher-sms && go mod download && go run ./cmd
+
+# Python AI plane
+cd services/ai-agents && uv sync && uv run uvicorn app.main:app --reload --port 5000
 ```
 
 ### Service URLs (local)
@@ -166,9 +178,46 @@ plane      (Python)   (Go workers, one per channel)
 | 1 — Core channels | Email · SMS · WhatsApp · Push · billing (Stripe + Razorpay + GST + dunning) · usage · webhooks · voice (Twilio · Vonage · Telnyx · Plivo · Asterisk · FreeSWITCH) | ✅ |
 | 2 — Voice + Realtime + Social | Voice/IVR · WebRTC SFU · Socket.IO · Kafka↔Pulsar mirror · KoP · GraphQL · social DMs (IG · X · Telegram · LINE · Discord · Slack) · 10DLC/STIR-SHAKEN | ✅ |
 | 3 — AI plane + Workflows | LangGraph runtime · RAG · NL→DSL segments · BYOK · auto-routing · streaming · conversational IVR · PR eval bot · Deepgram/AssemblyAI ASR | ✅ |
-| 4 — Compliance + Enterprise + Multi-region | HIPAA isolated schemas · BYOK rotation worker · STIR/SHAKEN carriers · Aurora Global Terraform · FedRAMP controls · LCR engine · full adapter coverage | ✅ (≈95%) |
+| 4 — Compliance + Enterprise + Multi-region | HIPAA isolated schemas · BYOK rotation worker · STIR/SHAKEN carriers · Aurora Global Terraform · FedRAMP controls · LCR engine · full adapter coverage | 🔶 written, not verified |
+
+"Status" above tracks whether the **code was written**, not whether it runs.
+See the next section for what has actually been proven.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for shipped features and the full design plan for the 48-week roadmap. Beta target: end of Phase 2. GA target: end of Phase 4.
+
+### Build status — read this before trusting the table above
+
+A June 2026 audit found that the feature code was extensive but had never been
+compiled, dependency-installed, or run through CI. Every workflow triggered on
+`main` while the repo is on `master`, so CI had never executed once. Three
+non-compiling Go files had reached the default branch unnoticed.
+
+Fixed since:
+
+- The three compile failures, plus two silent Web Push crypto defects (a key
+  schedule that discarded its extract step, and a VAPID parser that never read
+  the PKCS#8 structure). See `CHANGELOG.md` → *Build-baseline repair*.
+- 23 provider adapters that were compiled but never registered — each
+  dispatcher only ever wired one reference provider. Registrations went 8 → 33.
+- CI for Go, control-plane, and the Python AI plane, plus Trivy/Semgrep/
+  dependency-review/CodeQL. Branch triggers corrected.
+
+Still outstanding — tracked as **Part II** of the design plan:
+
+| Area | State |
+|---|---|
+| Go modules | 16 of 18 have no `go.sum`; resolution now runs in CI, not locally |
+| Container images | 2 Dockerfiles exist; 18 of 21 services cannot be built |
+| Terraform | `deploy/terraform/multi-region/` does not parse (invalid HCL, missing module) |
+| Helm | 8 workloads have values but no template; duplicate `temporal:` key |
+| Temporal | absent from both compose files, so `workflow-runtime` has no server |
+| RAG | `app/rag/retriever.py` returns `[]` unconditionally |
+| Inbound webhooks | SendGrid/Mailgun/SES signature verification not implemented |
+| SDKs | java, dotnet, php, ruby, react-native, flutter are empty directories |
+| Tests | 5 Go test files across 166 sources; control-plane has none |
+
+Do not treat any channel as production-ready until its dispatcher builds green
+in CI and an end-to-end send has been observed.
 
 ### AI plane — what's live today
 
@@ -186,8 +235,3 @@ The Phase 3 AI plane is feature-complete on the canonical path:
 ## License
 
 TBD — likely a dual-license: BSL/Elastic for SaaS-competing use, Apache 2.0 for self-host.
-
-
-cp /root/.netrc /opt/apps/.netrc
-chmod 600 /opt/apps/.netrc
-chown jenkins:jenkins /opt/apps/.netrc

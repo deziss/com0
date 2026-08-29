@@ -74,6 +74,34 @@ gated on their credentials being present at startup:
 - `.golangci.yml` — shared lint config. Includes `noctx`, which catches the
   `smtp.go` class of defect (context accepted then discarded).
 
+### Changed — documentation corrected against the audit
+- `README.md` — the phase table said Phase 4 was "✅ (≈95%)". It now reads
+  "written, not verified" and is followed by a **Build status** section listing
+  what has actually been proven versus what is still outstanding (Go modules
+  without `go.sum`, 18 of 21 services with no Dockerfile, non-parsing
+  Terraform, Helm template gaps, the no-op RAG retriever, unimplemented
+  inbound webhook signature verification, empty SDK directories, thin tests).
+  Also removed three stray Jenkins `netrc` shell lines pasted at EOF, corrected
+  the claim that `pnpm dev` starts everything (it covers only the pnpm
+  workspaces — Go and Python are started separately), and stopped describing
+  the empty `packages/ui` as a shared component library.
+- `docs/compliance/fedramp-control-inventory.md` — RA-5 and SA-22 were marked
+  "✅ Implemented" citing Trivy, Dependabot and Renovate. Trivy only became
+  real in this change and Renovate does not exist; both rows are now "Partial"
+  and say so. A compliance inventory that overstates its controls is worse
+  than one with gaps.
+- `deploy/fedramp/control-inventory.md` — SI-2 moves Planned → Implemented now
+  that the scanning it describes exists. SA-11 stays "Partially implemented"
+  and now names the actual weakness (5 Go test files across 166 sources, no
+  control-plane tests, no DAST).
+
+### Added — dependency automation
+- `.github/dependabot.yml` — weekly updates for GitHub Actions, npm, pip, and
+  each of the 19 Go modules individually (Dependabot does not recurse and does
+  not read `go.work`). Grouped so framework majors land together. The FedRAMP
+  inventory cites this file for RA-5, SA-22 and SI-2, so the claim and the
+  config now match.
+
 ### Added — build tooling
 - `go.work` at the repo root spanning all 18 service modules plus
   `packages/shared-go`. 16 of 18 modules had no `go.sum`; dependency

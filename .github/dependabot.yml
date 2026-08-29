@@ -1,0 +1,56 @@
+# Dependency updates. The FedRAMP control inventory cites this for RA-5
+# (Vulnerability Monitoring), SA-22 (Unsupported Components) and SI-2 (Flaw
+# Remediation), so it must stay in sync with what those rows claim.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 10
+    groups:
+      # Framework majors land together or not at all — piecemeal bumps break
+      # the workspace.
+      nest:
+        patterns: ['@nestjs/*']
+      next:
+        patterns: ['next', 'react', 'react-dom', '@types/react*']
+
+  - package-ecosystem: pip
+    directory: /services/ai-agents
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+
+  # One entry per Go module — Dependabot does not recurse, and go.work is not
+  # a supported manifest.
+  - package-ecosystem: gomod
+    directories:
+      - /services/billing-aggregator
+      - /services/conversation
+      - /services/dispatcher-email
+      - /services/dispatcher-push
+      - /services/dispatcher-rcs
+      - /services/dispatcher-sms
+      - /services/dispatcher-social
+      - /services/dispatcher-voice
+      - /services/dispatcher-whatsapp
+      - /services/dns-verifier
+      - /services/inbound-event-consumer
+      - /services/inbound-receiver
+      - /services/kafka-pulsar-mirror
+      - /services/number-manager
+      - /services/opensearch-ingest
+      - /services/realtime-hub
+      - /services/webhook-pump
+      - /services/workflow-runtime
+      - /packages/shared-go/pulsar
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 10
+    groups:
+      go-deps:
+        patterns: ['*']
+        update-types: [minor, patch]
