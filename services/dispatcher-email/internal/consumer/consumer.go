@@ -83,14 +83,45 @@ func New(ctx context.Context, cfg *config.Config, log *zap.Logger) (*Consumer, e
 		return nil, err
 	}
 
-	reg := adapter.NewRegistry()
-	if cfg.SendGridAPIKey != "" {
-		reg.Register(adapter.NewSendGrid(cfg.SendGridAPIKey))
-		log.Info("registered email adapter", zap.String("provider", "sendgrid"))
-	}
-	// SES, Mailgun, SMTP slot in here. Each registers under its provider name
-	// (sendgrid | ses | mailgun | smtp_relay) which matches the enum value
+	// Each adapter registers under its Name(), which matches the enum value
 	// stored in project_channel_providers.provider.
+	reg := adapter.NewRegistry()
+	regIf := func(ok bool, name string, build func() adapter.EmailAdapter) {
+		if !ok {
+			return
+		}
+		reg.Register(build())
+		log.Info("registered email adapter", zap.String("provider", name))
+	}
+
+	regIf(cfg.SendGridAPIKey != "", "sendgrid",
+		func() adapter.EmailAdapter { return adapter.NewSendGrid(cfg.SendGridAPIKey) })
+	regIf(cfg.PostmarkServerToken != "", "postmark",
+		func() adapter.EmailAdapter { return adapter.NewPostmark(cfg.PostmarkServerToken) })
+	regIf(cfg.MailgunAPIKey != "" && cfg.MailgunDomain != "", "mailgun",
+		func() adapter.EmailAdapter {
+			return adapter.NewMailgun(cfg.MailgunAPIKey, cfg.MailgunDomain, cfg.MailgunRegion)
+		})
+	regIf(cfg.SMTPHost != "", "smtp",
+		func() adapter.EmailAdapter {
+			return adapter.NewSMTP(adapter.SMTPConfig{
+				Host: cfg.SMTPHost, Port: cfg.SMTPPort,
+				Username: cfg.SMTPUser, Password: cfg.SMTPPass,
+				UseTLS: cfg.SMTPUseTLS,
+			})
+		})
+
+	// SES needs a context and can fail on credential resolution, so it does not
+	// fit the regIf shape.
+	if cfg.AWSRegion != "" {
+		ses, sesErr := adapter.NewSES(ctx, cfg.AWSRegion, cfg.SESConfigurationSet)
+		if sesErr != nil {
+			log.Warn("ses init", zap.Error(sesErr))
+		} else {
+			reg.Register(ses)
+			log.Info("registered email adapter", zap.String("provider", "ses"))
+		}
+	}
 
 	return &Consumer{cfg: cfg, log: log, conn: conn, ch: ch, registry: reg, store: st, events: pub}, nil
 }

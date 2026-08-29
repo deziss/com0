@@ -96,6 +96,14 @@ func New(ctx context.Context, cfg *config.Config, log *zap.Logger) (*Consumer, e
 		reg.Register(adapter.NewDiscord(cfg.DiscordBotToken))
 		log.Info("registered social adapter", zap.String("channel", "DISCORD"))
 	}
+	if cfg.SlackBotToken != "" {
+		reg.Register(adapter.NewSlackConnect(cfg.SlackBotToken))
+		log.Info("registered social adapter", zap.String("channel", "SLACK"))
+	}
+	if cfg.XBearerToken != "" {
+		reg.Register(adapter.NewX(cfg.XBearerToken))
+		log.Info("registered social adapter", zap.String("channel", "X"))
+	}
 
 	return &Consumer{cfg: cfg, log: log, conn: conn, ch: ch, registry: reg, store: st, events: pub}, nil
 }

@@ -2,6 +2,85 @@
 
 All notable changes to Com0. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are pre-release until Phase 4 GA. Dates use the project working date.
 
+## [Unreleased] — Build-baseline repair — 2026-06-18
+
+An audit found that the ~991 source files written across Phases 0–4 had never
+been compiled, dependency-installed, or run through CI. Three consequences were
+fixed here; the rest are tracked in Part II of the design plan.
+
+### Fixed — commit `aeed435` shipped three files that do not compile
+- **`dispatcher-sms/internal/lcr/lcr.go`** — `type card` was declared inside
+  `resolve()` while `sortCards([]card)` sat at package scope (`undefined: card`).
+  Hoisted to a package-level `rateCard`.
+- **`lcr.go` sort was inverted and lossy** — the hand-rolled insertion sort
+  shifted while `cards[j] < key`, producing *most-expensive-first*, and `j--`
+  ran before `break` so the final write landed one slot low and overwrote an
+  element (`[twilio plivo sinch]` sorted to `[sinch plivo plivo]`). Replaced
+  with `sort.Slice`. Regression test added in `lcr_test.go`.
+- **`dispatcher-push/internal/adapter/webpush.go`** — `hkdf` was called with no
+  import. Added `golang.org/x/crypto` to `go.mod` (stdlib `crypto/hkdf` needs
+  Go 1.24; this module targets 1.23).
+- **Web Push key derivation was wrong** — `hkdfExpand` ignored its `prk`
+  argument and used plain SHA-256 rather than HMAC, discarding the extract
+  step, so no payload would have decrypted. Replaced with a single correct
+  `hkdfDerive` per RFC 8291 §3.3.
+- **VAPID keys were never really parsed** — `parseECPrivKey` took the last 32
+  bytes of the DER as the private scalar without reading the PKCS#8 structure
+  (and panicked on short input), so every signed JWT would have been rejected.
+  Now uses `encoding/pem` + `x509.ParsePKCS8PrivateKey` with a SEC1 fallback.
+- **`dispatcher-whatsapp/internal/adapter/twilio_wa.go`** — imported
+  `twilio-go`, absent from that module's `go.mod`. Added. Also replaced three
+  `x[:10]` prefix checks that panicked on strings shorter than 10 characters
+  with `strings.HasPrefix`.
+- Corrected the previous changelog entry's claim that Web Push used "stdlib
+  crypto only".
+
+### Added — adapter registration (23 adapters were unreachable dead code)
+Each dispatcher registered exactly one reference provider; every other adapter
+file was compiled but never reachable at runtime. All are now registered,
+gated on their credentials being present at startup:
+
+| Dispatcher | Was | Now |
+|---|---|---|
+| email | sendgrid | + postmark, smtp/postfix, ses, mailgun |
+| sms | twilio | + plivo, sinch, infobip, gupshup, msg91, kaleyra, vonage, messagebird |
+| whatsapp | meta_wa_cloud | + threesixty_dialog, twilio_wa |
+| social | telegram, line, instagram, messenger, discord | + slack, x |
+| push | fcm, apns | + webpush, huawei |
+| voice | twilio_voice | + vonage, telnyx, plivo, asterisk, freeswitch |
+
+- Added the matching `Config` fields and `Load()` wiring to all six
+  dispatchers, and expanded `.env.example` from 3 to 40+ provider variables.
+- **`dispatcher-push` `ForPlatform` was non-deterministic** — FCM claims `WEB`
+  alongside `ANDROID`/`IOS`, and registering the dedicated Web Push adapter
+  made map iteration order decide which served `WEB`. Selection now prefers
+  the most specific adapter (fewest declared platforms), then name order.
+
+### Added — CI (none of the Go, control-plane, or Python code was ever built)
+- **All workflows triggered on `main` while the repo is on `master`, so CI had
+  never run once.** Triggers now include both.
+- `go-ci.yml` — matrix over every module in `go.work`: build, vet, race tests,
+  `go mod tidy` drift check, gofmt, golangci-lint. Each module builds with
+  `GOWORK=off` so it must stand alone, as its container image would. This gate
+  catches all three compile failures above.
+- `control-plane-ci.yml` — Prisma generate, typecheck, lint, test, build, plus
+  an `openapi:emit` job that publishes `openapi.json` as an artifact (the SDK
+  generators for java/dotnet/php/ruby are blocked without it).
+- `ai-agents-ci.yml` — ruff + the 7 existing pytest files, which no workflow
+  had ever executed.
+- `security.yml` — Trivy (vuln/secret/misconfig), Semgrep, dependency review
+  per PR, CodeQL nightly across Go/TS/Python. Required by plan §630; none
+  existed.
+- `.golangci.yml` — shared lint config. Includes `noctx`, which catches the
+  `smtp.go` class of defect (context accepted then discarded).
+
+### Added — build tooling
+- `go.work` at the repo root spanning all 18 service modules plus
+  `packages/shared-go`. 16 of 18 modules had no `go.sum`; dependency
+  resolution now runs in CI rather than on a developer machine.
+
+---
+
 ## [Unreleased] — Full adapter coverage + LCR + KoP + ASR — 2026-06-18
 
 ### Added — Channel adapter coverage (all gaps closed)

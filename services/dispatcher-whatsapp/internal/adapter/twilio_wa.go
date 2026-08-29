@@ -3,6 +3,7 @@ package adapter
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/twilio/twilio-go"
 	twapi "github.com/twilio/twilio-go/rest/api/v2010"
@@ -19,12 +20,8 @@ type TwilioWAAdapter struct {
 }
 
 func NewTwilioWA(accountSID, authToken, fromWhatsAppNumber string) *TwilioWAAdapter {
-	from := fromWhatsAppNumber
-	if len(from) > 0 && from[:10] != "whatsapp:+" {
-		from = "whatsapp:" + from
-	}
 	return &TwilioWAAdapter{
-		from: from,
+		from: waPrefix(fromWhatsAppNumber),
 		client: twilio.NewRestClientWithParams(twilio.ClientParams{
 			Username: accountSID,
 			Password: authToken,
@@ -32,20 +29,23 @@ func NewTwilioWA(accountSID, authToken, fromWhatsAppNumber string) *TwilioWAAdap
 	}
 }
 
-func (a *TwilioWAAdapter) Name() string  { return "twilio_wa" }
-func (a *TwilioWAAdapter) MaxRPS() int   { return 80 }
+// waPrefix ensures a number carries Twilio's "whatsapp:" channel prefix.
+// Empty input stays empty so the caller's own validation still applies.
+func waPrefix(number string) string {
+	if number == "" || strings.HasPrefix(number, "whatsapp:") {
+		return number
+	}
+	return "whatsapp:" + number
+}
+
+func (a *TwilioWAAdapter) Name() string { return "twilio_wa" }
+func (a *TwilioWAAdapter) MaxRPS() int  { return 80 }
 
 func (a *TwilioWAAdapter) Send(ctx context.Context, msg *WhatsAppMessage) (*SendResult, error) {
-	to := msg.To
-	if len(to) > 0 && to[:10] != "whatsapp:+" {
-		to = "whatsapp:" + to
-	}
+	to := waPrefix(msg.To)
 	from := a.from
 	if msg.From != "" {
-		from = msg.From
-		if len(from) > 0 && from[:10] != "whatsapp:+" {
-			from = "whatsapp:" + from
-		}
+		from = waPrefix(msg.From)
 	}
 
 	params := &twapi.CreateMessageParams{}

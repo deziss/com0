@@ -1,0 +1,34 @@
+# Shared golangci-lint config for every Go module in the workspace.
+# Deliberately close to the default set — the goal is to catch real defects
+# (unchecked errors, shadowed returns, dead code) without drowning a
+# scaffold-stage codebase in style noise.
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  enable:
+    - errcheck      # unchecked errors — the dispatchers ignore a lot of these
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - misspell
+    - bodyclose     # every adapter does HTTP; leaked bodies are a real leak
+    - noctx         # catches the smtp.go class of bug: ctx accepted, ignored
+
+linters-settings:
+  errcheck:
+    # Deliberate fire-and-forget writes are marked with `_ =` at the call site;
+    # this only excludes the conventional always-safe cases.
+    exclude-functions:
+      - (io.Closer).Close
+      - (*database/sql.Rows).Close
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-rules:
+    # Table-driven tests routinely ignore errors on purpose.
+    - path: _test\.go
+      linters: [errcheck, bodyclose]

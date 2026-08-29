@@ -1,0 +1,144 @@
+name: Go CI
+
+# The 18 Go modules had no CI until now, which is why three non-compiling
+# files reached master. Build + vet is the gate that catches that class of
+# defect; it runs on every push and PR that touches Go code.
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'services/**/*.go'
+      - 'services/**/go.mod'
+      - 'services/**/go.sum'
+      - 'packages/shared-go/**'
+      - 'go.work'
+      - '.github/workflows/go-ci.yml'
+  pull_request:
+    paths:
+      - 'services/**/*.go'
+      - 'services/**/go.mod'
+      - 'services/**/go.sum'
+      - 'packages/shared-go/**'
+      - 'go.work'
+
+concurrency:
+  group: go-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Enumerate modules from go.work rather than hardcoding a list, so a new
+  # service is covered the moment it is added to the workspace.
+  discover:
+    name: Discover modules
+    runs-on: ubuntu-latest
+    outputs:
+      modules: ${{ steps.list.outputs.modules }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.23' }
+      - id: list
+        run: |
+          modules=$(go work edit -json \
+            | jq -c '[.Use[].DiskPath | sub("^\\./"; "")]')
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "Discovered: $modules"
+
+  build:
+    name: build ${{ matrix.module }}
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.discover.outputs.modules) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+
+      # go.work makes the whole workspace resolve as one unit locally, but in
+      # CI each module must stand on its own — a module that only builds
+      # because a sibling is in the workspace would break its own image build.
+      - name: Build module in isolation
+        working-directory: ${{ matrix.module }}
+        env:
+          GOWORK: 'off'
+        run: |
+          go mod download
+          go build ./...
+
+      - name: Vet
+        working-directory: ${{ matrix.module }}
+        env:
+          GOWORK: 'off'
+        run: go vet ./...
+
+      - name: Test
+        working-directory: ${{ matrix.module }}
+        env:
+          GOWORK: 'off'
+        run: go test ./... -race -count=1
+
+  # go.sum drift is the failure mode that left 16 of 18 modules unbuildable.
+  # Fail the build if `go mod tidy` would change anything.
+  tidy-check:
+    name: go mod tidy is clean
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.discover.outputs.modules) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.23' }
+      - working-directory: ${{ matrix.module }}
+        env:
+          GOWORK: 'off'
+        run: |
+          cp go.mod go.mod.bak
+          [ -f go.sum ] && cp go.sum go.sum.bak || true
+          go mod tidy
+          if ! diff -q go.mod go.mod.bak >/dev/null; then
+            echo "::error::go.mod is not tidy in ${{ matrix.module }}"
+            diff go.mod.bak go.mod || true
+            exit 1
+          fi
+
+  format:
+    name: gofmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.23' }
+      - run: |
+          unformatted=$(gofmt -l services packages/shared-go)
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt needed on:"; echo "$unformatted"; exit 1
+          fi
+
+  lint:
+    name: golangci-lint
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.discover.outputs.modules) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.23' }
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.62
+          working-directory: ${{ matrix.module }}
+          args: --timeout=5m
+        env:
+          GOWORK: 'off'

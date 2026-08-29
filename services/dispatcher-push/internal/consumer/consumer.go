@@ -97,6 +97,19 @@ func New(ctx context.Context, cfg *config.Config, log *zap.Logger) (*Consumer, e
 			log.Info("registered push adapter", zap.String("provider", "apns"))
 		}
 	}
+	if cfg.VAPIDPrivateKey != "" && cfg.VAPIDPublicKey != "" {
+		wp, err := adapter.NewWebPush(cfg.VAPIDPrivateKey, cfg.VAPIDPublicKey, cfg.VAPIDSubject)
+		if err != nil {
+			log.Warn("webpush init", zap.Error(err))
+		} else {
+			reg.Register(wp)
+			log.Info("registered push adapter", zap.String("provider", "webpush"))
+		}
+	}
+	if cfg.HuaweiAppID != "" && cfg.HuaweiAppSecret != "" {
+		reg.Register(adapter.NewHuaweiAdapter(cfg.HuaweiAppID, cfg.HuaweiAppSecret))
+		log.Info("registered push adapter", zap.String("provider", "huawei"))
+	}
 
 	return &Consumer{cfg: cfg, log: log, conn: conn, ch: ch, registry: reg, store: st, events: pub}, nil
 }

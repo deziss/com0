@@ -84,6 +84,26 @@ func New(ctx context.Context, cfg *config.Config, log *zap.Logger) (*Consumer, e
 		reg.Register(adapter.NewTwilio(cfg.TwilioAccountSID, cfg.TwilioAuthToken))
 		log.Info("registered voice adapter", zap.String("provider", "twilio_voice"))
 	}
+	if cfg.VonageAppID != "" {
+		reg.Register(adapter.NewVonageVoice(cfg.VonageAppID, nil))
+		log.Info("registered voice adapter", zap.String("provider", "vonage_voice"))
+	}
+	if cfg.TelnyxAPIKey != "" {
+		reg.Register(adapter.NewTelnyx(cfg.TelnyxAPIKey, cfg.TelnyxConnection))
+		log.Info("registered voice adapter", zap.String("provider", "telnyx_voice"))
+	}
+	if cfg.PlivoAuthID != "" && cfg.PlivoAuthToken != "" {
+		reg.Register(adapter.NewPlivo(cfg.PlivoAuthID, cfg.PlivoAuthToken))
+		log.Info("registered voice adapter", zap.String("provider", "plivo_voice"))
+	}
+	switch cfg.SIPKind {
+	case "asterisk":
+		reg.Register(adapter.NewAsterisk(cfg.SIPBaseURL, cfg.SIPUser, cfg.SIPPass, cfg.SIPContext))
+		log.Info("registered voice adapter", zap.String("provider", "asterisk"))
+	case "freeswitch":
+		reg.Register(adapter.NewFreeSWITCH(cfg.SIPBaseURL, cfg.SIPUser, cfg.SIPPass, cfg.SIPContext))
+		log.Info("registered voice adapter", zap.String("provider", "freeswitch"))
+	}
 
 	return &Consumer{cfg: cfg, log: log, conn: conn, ch: ch, registry: reg, store: st, events: pub}, nil
 }

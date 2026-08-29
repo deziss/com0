@@ -27,7 +27,24 @@ type Config struct {
 	TwilioAuthToken  string
 	VonageAPIKey     string
 	VonageAPISecret  string
+	VonageAppID      string
 	TelnyxAPIKey     string
+	TelnyxConnection string
+	PlivoAuthID      string
+	PlivoAuthToken   string
+
+	// Self-host SIP backend — Asterisk ARI or FreeSWITCH webapi. Only one is
+	// active; SIPKind selects which.
+	SIPKind    string // "asterisk" | "freeswitch" | "" (disabled)
+	SIPBaseURL string
+	SIPUser    string
+	SIPPass    string
+	SIPContext string // Asterisk stasis app, or FreeSWITCH dialplan context
+
+	// ASR for the IVR `recognize` step and the conversational-IVR bridge.
+	ASRProvider      string // "deepgram" | "assemblyai"
+	DeepgramAPIKey   string
+	AssemblyAIAPIKey string
 }
 
 func Load() (*Config, error) {
@@ -48,6 +65,18 @@ func Load() (*Config, error) {
 		VonageAPIKey:     os.Getenv("VONAGE_API_KEY"),
 		VonageAPISecret:  os.Getenv("VONAGE_API_SECRET"),
 		TelnyxAPIKey:     os.Getenv("TELNYX_API_KEY"),
+		VonageAppID:      os.Getenv("VONAGE_APPLICATION_ID"),
+		TelnyxConnection: os.Getenv("TELNYX_CONNECTION_ID"),
+		PlivoAuthID:      os.Getenv("PLIVO_AUTH_ID"),
+		PlivoAuthToken:   os.Getenv("PLIVO_AUTH_TOKEN"),
+		SIPKind:          os.Getenv("SIP_KIND"),
+		SIPBaseURL:       os.Getenv("SIP_BASE_URL"),
+		SIPUser:          os.Getenv("SIP_USER"),
+		SIPPass:          os.Getenv("SIP_PASS"),
+		SIPContext:       getOr("SIP_CONTEXT", "default"),
+		ASRProvider:      getOr("ASR_PROVIDER", "deepgram"),
+		DeepgramAPIKey:   os.Getenv("DEEPGRAM_API_KEY"),
+		AssemblyAIAPIKey: os.Getenv("ASSEMBLYAI_API_KEY"),
 	}
 	if cfg.DatabaseURL == "" {
 		return nil, fmt.Errorf("DATABASE_URL required")

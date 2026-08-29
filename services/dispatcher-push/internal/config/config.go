@@ -23,10 +23,10 @@ type Config struct {
 	FCMProjectID       string
 
 	// APNs token-based auth (preferred over the legacy cert flow).
-	APNSAuthKey   string // P8 private key contents
-	APNSKeyID     string
-	APNSTeamID    string
-	APNSBundleID  string
+	APNSAuthKey    string // P8 private key contents
+	APNSKeyID      string
+	APNSTeamID     string
+	APNSBundleID   string
 	APNSProduction bool
 
 	// Web Push (VAPID) — keys are per-tenant in production, kept here as
@@ -34,6 +34,11 @@ type Config struct {
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
 	VAPIDSubject    string
+
+	// Huawei Push Kit (HMS) — required on Chinese-market Android builds where
+	// Google Play Services is unavailable.
+	HuaweiAppID     string
+	HuaweiAppSecret string
 }
 
 func Load() (*Config, error) {
@@ -58,6 +63,8 @@ func Load() (*Config, error) {
 		VAPIDPublicKey:     os.Getenv("VAPID_PUBLIC_KEY"),
 		VAPIDPrivateKey:    os.Getenv("VAPID_PRIVATE_KEY"),
 		VAPIDSubject:       getOr("VAPID_SUBJECT", "mailto:noreply@com0.dev"),
+		HuaweiAppID:        os.Getenv("HUAWEI_APP_ID"),
+		HuaweiAppSecret:    os.Getenv("HUAWEI_APP_SECRET"),
 	}
 	if cfg.DatabaseURL == "" {
 		return nil, fmt.Errorf("DATABASE_URL is required")

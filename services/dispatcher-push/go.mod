@@ -10,6 +10,7 @@ require (
 	github.com/sideshow/apns2 v0.25.0
 	github.com/twmb/franz-go v1.18.0
 	go.uber.org/zap v1.27.0
+	golang.org/x/crypto v0.31.0
 	golang.org/x/oauth2 v0.24.0
 	google.golang.org/api v0.214.0
 	firebase.google.com/go/v4 v4.15.2

@@ -7,9 +7,9 @@
 //   - p256dh    : subscriber's ECDH public key (base64url)
 //   - auth      : 16-byte random auth secret (base64url)
 //
-// We use raw stdlib crypto (ecdh, ecdsa, aes, sha256) with no external deps so
-// the dispatcher-push binary stays self-contained.  The encrypt+sign logic is a
-// direct implementation of the draft-ietf-webpush-encryption-08 spec.
+// Encryption uses stdlib crypto (ecdh, ecdsa, aes, sha256) plus
+// golang.org/x/crypto/hkdf for the RFC 5869 key schedule (stdlib crypto/hkdf
+// requires Go 1.24; this module targets 1.23).
 package adapter
 
 import (
@@ -22,15 +22,18 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
-	"math/big"
 	"net/http"
 	"strings"
 	"time"
+
+	"golang.org/x/crypto/hkdf"
 )
 
 type WebPushAdapter struct {
@@ -213,15 +216,27 @@ func encryptWebPush(plaintext []byte, p256dhB64, authB64 string) ([]byte, error)
 	}
 
 	// HKDF-SHA-256 key derivation (RFC 8291 §3.3).
-	prk := hkdfExtract(authSecret, shared)
+	//   IKM   = HKDF(salt=auth_secret, ikm=ecdh_secret,
+	//                info="WebPush: info\x00" || ua_public || as_public, L=32)
+	//   CEK   = HKDF(salt=salt, ikm=IKM, info="Content-Encoding: aes128gcm\x00", L=16)
+	//   NONCE = HKDF(salt=salt, ikm=IKM, info="Content-Encoding: nonce\x00",    L=12)
 	keyInfo := make([]byte, 0, 14+len(subPub)+len(senderPubBytes))
 	keyInfo = append(keyInfo, []byte("WebPush: info\x00")...)
 	keyInfo = append(keyInfo, subPub...)
 	keyInfo = append(keyInfo, senderPubBytes...)
-	ikm := hkdfExpand(prk, keyInfo, 32)
 
-	contentEncKey := hkdfExpand(hkdfExtract(salt, ikm), []byte("Content-Encoding: aes128gcm\x00"), 16)
-	nonce := hkdfExpand(hkdfExtract(salt, ikm), []byte("Content-Encoding: nonce\x00"), 12)
+	ikm, err := hkdfDerive(authSecret, shared, keyInfo, 32)
+	if err != nil {
+		return nil, err
+	}
+	contentEncKey, err := hkdfDerive(salt, ikm, []byte("Content-Encoding: aes128gcm\x00"), 16)
+	if err != nil {
+		return nil, err
+	}
+	nonce, err := hkdfDerive(salt, ikm, []byte("Content-Encoding: nonce\x00"), 12)
+	if err != nil {
+		return nil, err
+	}
 
 	block, err := aes.NewCipher(contentEncKey)
 	if err != nil {
@@ -248,29 +263,16 @@ func encryptWebPush(plaintext []byte, p256dhB64, authB64 string) ([]byte, error)
 	return append(header, ciphertext...), nil
 }
 
-// ---------- HKDF helpers (RFC 5869) ----------------------------------------
+// ---------- HKDF (RFC 5869) -------------------------------------------------
 
-func hkdfExtract(salt, ikm []byte) []byte {
-	r := hkdf.New(sha256.New, ikm, salt, nil)
-	out := make([]byte, 32)
-	_, _ = io.ReadFull(r, out)
-	return out
-}
-
-func hkdfExpand(prk, info []byte, length int) []byte {
-	n := (length + 31) / 32
-	okm := make([]byte, 0, n*32)
-	prev := []byte{}
-	for i := 1; i <= n; i++ {
-		h := sha256.New()
-		h.Write(prev)
-		h.Write(info)
-		h.Write([]byte{byte(i)})
-		mac := h.Sum(nil)
-		okm = append(okm, mac...)
-		prev = mac
+// hkdfDerive runs HKDF-SHA-256 extract-and-expand and returns `length` bytes.
+func hkdfDerive(salt, ikm, info []byte, length int) ([]byte, error) {
+	r := hkdf.New(sha256.New, ikm, salt, info)
+	out := make([]byte, length)
+	if _, err := io.ReadFull(r, out); err != nil {
+		return nil, err
 	}
-	return okm[:length]
+	return out, nil
 }
 
 func decodeB64URL(s string) ([]byte, error) {
@@ -286,33 +288,27 @@ func mustJSON(v any) []byte {
 	return b
 }
 
-func parseECPrivKey(pem string) (*ecdsa.PrivateKey, error) {
-	// Minimal PEM → DER extraction for P-256 PKCS#8 keys.
-	// Production code should use crypto/x509.ParsePKCS8PrivateKey.
-	pem = strings.TrimSpace(pem)
-	lines := strings.Split(pem, "\n")
-	var b64 strings.Builder
-	for _, l := range lines {
-		l = strings.TrimSpace(l)
-		if strings.HasPrefix(l, "-----") {
-			continue
+func parseECPrivKey(pemText string) (*ecdsa.PrivateKey, error) {
+	block, _ := pem.Decode([]byte(strings.TrimSpace(pemText)))
+	if block == nil {
+		return nil, errors.New("no PEM block found")
+	}
+
+	// PKCS#8 is the documented input format; fall back to SEC1 ("EC PRIVATE KEY")
+	// so keys straight out of `openssl ecparam -genkey` also work.
+	if key, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
+		ec, ok := key.(*ecdsa.PrivateKey)
+		if !ok {
+			return nil, fmt.Errorf("expected an EC private key, got %T", key)
 		}
-		b64.WriteString(l)
+		return ec, nil
 	}
-	der, err := base64.StdEncoding.DecodeString(b64.String())
+	ec, err := x509.ParseECPrivateKey(block.Bytes)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parse EC private key: %w", err)
 	}
-	// Parse P-256 raw key from PKCS#8 DER.
-	// PKCS#8 for EC: sequence { version, algorithmIdentifier, octetString { EC private key } }
-	// For simplicity use the EC P-256 curve arithmetic directly.
-	// In production: import "crypto/x509" and call x509.ParsePKCS8PrivateKey.
-	_ = der
-	// Placeholder parse — real implementation uses crypto/x509.
-	// Replace with: key, err := x509.ParsePKCS8PrivateKey(der) then assert *ecdsa.PrivateKey.
-	priv := new(ecdsa.PrivateKey)
-	priv.PublicKey.Curve = elliptic.P256()
-	priv.D = new(big.Int).SetBytes(der[len(der)-32:])
-	priv.PublicKey.X, priv.PublicKey.Y = elliptic.P256().ScalarBaseMult(priv.D.Bytes())
-	return priv, nil
+	if ec.Curve != elliptic.P256() {
+		return nil, fmt.Errorf("VAPID requires P-256, got %s", ec.Curve.Params().Name)
+	}
+	return ec, nil
 }

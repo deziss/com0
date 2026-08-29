@@ -10,12 +10,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 )
 
 // PushMessage is the rendered payload that targets a specific device.
 type PushMessage struct {
-	Token     string // FCM token / APNs device token / web-push subscription endpoint
-	Platform  string // IOS | ANDROID | WEB | HUAWEI
+	Token    string // FCM token / APNs device token / web-push subscription endpoint
+	Platform string // IOS | ANDROID | WEB | HUAWEI
 
 	Title    string
 	Body     string
@@ -29,8 +30,8 @@ type PushMessage struct {
 	Actions []PushAction
 
 	// iOS-specific.
-	APNSCategory      string
-	APNSThreadID      string
+	APNSCategory       string
+	APNSThreadID       string
 	APNSContentMutable bool
 	APNSCriticalSound  bool
 
@@ -57,7 +58,7 @@ type SendResult struct {
 
 type Adapter interface {
 	Name() string
-	Platforms() []string                            // {"ANDROID","WEB"} for FCM, {"IOS"} for APNs, etc.
+	Platforms() []string // {"ANDROID","WEB"} for FCM, {"IOS"} for APNs, etc.
 	Send(ctx context.Context, m *PushMessage) (*SendResult, error)
 	IsTransient(err error) bool
 }
@@ -67,7 +68,7 @@ var ErrTokenInvalid = errors.New("device token invalid")
 
 type Registry struct{ adapters map[string]Adapter }
 
-func NewRegistry() *Registry { return &Registry{adapters: map[string]Adapter{}} }
+func NewRegistry() *Registry           { return &Registry{adapters: map[string]Adapter{}} }
 func (r *Registry) Register(a Adapter) { r.adapters[a.Name()] = a }
 func (r *Registry) Get(name string) (Adapter, error) {
 	a, ok := r.adapters[name]
@@ -84,14 +85,44 @@ func (r *Registry) Names() []string {
 	return out
 }
 
-// ForPlatform returns the first registered adapter that supports `platform`.
+// ForPlatform returns the registered adapter best suited to `platform`.
+//
+// Several adapters can claim the same platform — FCM claims WEB as well as
+// ANDROID, and the dedicated Web Push adapter claims only WEB. Iterating the
+// map directly would pick a different one per process start, so selection is
+// deterministic and prefers the *most specific* adapter: fewest declared
+// platforms first, then name order. A specialist beats a generalist, and a
+// generalist still serves the platform when no specialist is registered.
 func (r *Registry) ForPlatform(platform string) Adapter {
-	for _, a := range r.adapters {
-		for _, p := range a.Platforms() {
-			if p == platform {
-				return a
-			}
+	var best Adapter
+	bestBreadth := 0
+	for _, name := range sortedNames(r.adapters) {
+		a := r.adapters[name]
+		if !supports(a, platform) {
+			continue
+		}
+		breadth := len(a.Platforms())
+		if best == nil || breadth < bestBreadth {
+			best, bestBreadth = a, breadth
 		}
 	}
-	return nil
+	return best
+}
+
+func supports(a Adapter, platform string) bool {
+	for _, p := range a.Platforms() {
+		if p == platform {
+			return true
+		}
+	}
+	return false
+}
+
+func sortedNames(m map[string]Adapter) []string {
+	out := make([]string, 0, len(m))
+	for n := range m {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
 }

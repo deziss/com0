@@ -94,3 +94,7 @@ graphify-out/
 .claude/
 .specify/
 scratch/
+# go.work is committed so the workspace resolves consistently; go.work.sum is
+# not, because CI builds each module in isolation with GOWORK=off and each
+# module carries its own go.sum.
+go.work.sum

@@ -1,11 +1,11 @@
 // Package lcr implements Least-Cost Routing for SMS.
 //
 // Resolution order:
-//   1. In-process cache (TTL 5 min) keyed by countryCode+trafficType.
-//   2. sms_routing_decisions table — pre-computed nightly by the
-//      control-plane's routing-optimizer service.
-//   3. Live rate-card query (sms_rate_cards) — fallback when the
-//      pre-computed table has no entry or is stale (>1 h).
+//  1. In-process cache (TTL 5 min) keyed by countryCode+trafficType.
+//  2. sms_routing_decisions table — pre-computed nightly by the
+//     control-plane's routing-optimizer service.
+//  3. Live rate-card query (sms_rate_cards) — fallback when the
+//     pre-computed table has no entry or is stale (>1 h).
 //
 // Callers receive a []string of provider names ordered cheapest-first for
 // the destination. The consumer then reorders its ProviderConfig slice to
@@ -16,6 +16,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -119,14 +120,9 @@ func (r *Resolver) resolve(ctx context.Context, countryCode string) ([]string, e
 	}
 	defer rows.Close()
 
-	type card struct {
-		name          string
-		priceMicros   int64
-		deliverability float64
-	}
-	var cards []card
+	var cards []rateCard
 	for rows.Next() {
-		var c card
+		var c rateCard
 		if err := rows.Scan(&c.name, &c.priceMicros, &c.deliverability); err != nil {
 			continue
 		}
@@ -139,7 +135,6 @@ func (r *Resolver) resolve(ctx context.Context, countryCode string) ([]string, e
 		return nil, errors.New("no rate cards for country")
 	}
 
-	// Sort: cheapest first; tie-break deliverability desc.
 	sortCards(cards)
 
 	names := make([]string, len(cards))
@@ -149,25 +144,21 @@ func (r *Resolver) resolve(ctx context.Context, countryCode string) ([]string, e
 	return names, nil
 }
 
-// sortCards sorts in-place: price_micros ASC, deliverability DESC.
-func sortCards(cards []card) {
-	// Insertion sort — list is typically 2–6 items.
-	for i := 1; i < len(cards); i++ {
-		key := cards[i]
-		j := i - 1
-		for j >= 0 {
-			a, b := cards[j], key
-			less := a.priceMicros < b.priceMicros ||
-				(a.priceMicros == b.priceMicros && a.deliverability > b.deliverability)
-			if !less {
-				j--
-				break
-			}
-			cards[j+1] = cards[j]
-			j--
+// rateCard is one provider's price for a destination country.
+type rateCard struct {
+	name           string
+	priceMicros    int64
+	deliverability float64
+}
+
+// sortCards sorts in place: price_micros ASC, then deliverability DESC.
+func sortCards(cards []rateCard) {
+	sort.Slice(cards, func(i, j int) bool {
+		if cards[i].priceMicros != cards[j].priceMicros {
+			return cards[i].priceMicros < cards[j].priceMicros
 		}
-		cards[j+1] = key
-	}
+		return cards[i].deliverability > cards[j].deliverability
+	})
 }
 
 // ---------- E.164 prefix → ISO-2 ----------------------------------------
@@ -207,10 +198,10 @@ var prefixMap = map[string]string{
 	"1": "US",
 	// US territories & NANP members
 	"1787": "PR", "1939": "PR", // Puerto Rico
-	"1876": "JM",               // Jamaica
-	"1868": "TT",               // Trinidad & Tobago
-	"1649": "TC",               // Turks & Caicos
-	"1242": "BS",               // Bahamas
+	"1876": "JM", // Jamaica
+	"1868": "TT", // Trinidad & Tobago
+	"1649": "TC", // Turks & Caicos
+	"1242": "BS", // Bahamas
 
 	// Russia & CIS
 	"7": "RU",

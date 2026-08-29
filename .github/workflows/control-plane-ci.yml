@@ -1,0 +1,82 @@
+name: Control Plane CI
+
+# The NestJS control plane (637 source files) had no CI. Typecheck is the
+# gate that matters most here — the GraphQL layer silently stopped compiling
+# and nothing noticed.
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'services/control-plane/**'
+      - 'packages/prisma/**'
+      - '.github/workflows/control-plane-ci.yml'
+  pull_request:
+    paths:
+      - 'services/control-plane/**'
+      - 'packages/prisma/**'
+
+concurrency:
+  group: control-plane-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  build:
+    name: typecheck · lint · test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
+      # The Prisma client is generated from modular .prisma files; typecheck
+      # depends on it existing.
+      - name: Generate Prisma client
+        run: pnpm prisma:generate
+
+      - name: Typecheck
+        run: pnpm --filter control-plane typecheck
+
+      - name: Lint
+        run: pnpm --filter control-plane lint
+
+      - name: Unit tests
+        run: pnpm --filter control-plane test --passWithNoTests
+
+      - name: Build
+        run: pnpm --filter control-plane build
+
+  # Emitting the OpenAPI document proves the decorators are coherent, and
+  # publishes the artifact the java/dotnet/php/ruby SDK generators consume.
+  openapi:
+    name: OpenAPI spec emits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prisma:generate
+      - run: pnpm --filter control-plane openapi:emit
+      - name: Fail if spec is empty
+        run: |
+          test -s tools/openapi-generator/openapi.json
+          node -e "JSON.parse(require('fs').readFileSync('tools/openapi-generator/openapi.json','utf8'))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi-spec
+          path: tools/openapi-generator/openapi.json

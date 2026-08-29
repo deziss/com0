@@ -86,6 +86,14 @@ func New(ctx context.Context, cfg *config.Config, log *zap.Logger) (*Consumer, e
 		reg.Register(adapter.NewMetaCloud(cfg.MetaPhoneID, cfg.MetaAccessToken, cfg.MetaAPIVersion))
 		log.Info("registered whatsapp adapter", zap.String("provider", "meta_wa_cloud"))
 	}
+	if cfg.WA360APIKey != "" {
+		reg.Register(adapter.NewThreeSixtyDialog(cfg.WA360APIKey, cfg.WA360BaseURL))
+		log.Info("registered whatsapp adapter", zap.String("provider", "threesixty_dialog"))
+	}
+	if cfg.TwilioAccountSID != "" && cfg.TwilioAuthToken != "" && cfg.TwilioWhatsAppFrom != "" {
+		reg.Register(adapter.NewTwilioWA(cfg.TwilioAccountSID, cfg.TwilioAuthToken, cfg.TwilioWhatsAppFrom))
+		log.Info("registered whatsapp adapter", zap.String("provider", "twilio_wa"))
+	}
 
 	return &Consumer{cfg: cfg, log: log, conn: conn, ch: ch, registry: reg, store: st, events: pub}, nil
 }

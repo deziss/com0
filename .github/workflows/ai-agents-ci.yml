@@ -1,0 +1,48 @@
+name: AI Agents CI
+
+# The 7 pytest files under services/ai-agents/tests were never executed by
+# CI — only the eval workflows ran. This runs the actual unit suite.
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'services/ai-agents/**'
+      - '.github/workflows/ai-agents-ci.yml'
+  pull_request:
+    paths:
+      - 'services/ai-agents/**'
+
+concurrency:
+  group: ai-agents-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: services/ai-agents
+
+jobs:
+  test:
+    name: ruff · pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+
+      - name: Install
+        run: uv pip install --system -e '.[dev]' || uv pip install --system -e .
+
+      - name: Lint
+        run: uv tool run ruff check app tests
+
+      - name: Format check
+        run: uv tool run ruff format --check app tests
+
+      # Tests are stub-driven and make no network calls, so no provider keys
+      # are needed here.
+      - name: Tests
+        run: uv tool run pytest tests -q

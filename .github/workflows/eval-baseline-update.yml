@@ -23,6 +23,7 @@ on:
   push:
     branches:
       - main
+      - master
     paths:
       - 'services/ai-agents/**'
       - 'packages/prisma/migrations/_seed_agent_evals.sql'

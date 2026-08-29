@@ -16,12 +16,14 @@ type Config struct {
 	Concurrency  int
 	MetricsAddr  string
 
-	TelegramBotToken    string
-	LineChannelToken    string
-	IGAccessToken       string
-	IGPageID            string
-	MessengerToken      string
-	DiscordBotToken     string
+	TelegramBotToken string
+	LineChannelToken string
+	IGAccessToken    string
+	IGPageID         string
+	MessengerToken   string
+	DiscordBotToken  string
+	SlackBotToken    string
+	XBearerToken     string
 }
 
 func Load() (*Config, error) {
@@ -40,6 +42,8 @@ func Load() (*Config, error) {
 		IGPageID:         os.Getenv("IG_PAGE_ID"),
 		MessengerToken:   os.Getenv("FB_PAGE_ACCESS_TOKEN"),
 		DiscordBotToken:  os.Getenv("DISCORD_BOT_TOKEN"),
+		SlackBotToken:    os.Getenv("SLACK_BOT_TOKEN"),
+		XBearerToken:     os.Getenv("X_BEARER_TOKEN"),
 	}
 	if cfg.DatabaseURL == "" {
 		return nil, fmt.Errorf("DATABASE_URL required")

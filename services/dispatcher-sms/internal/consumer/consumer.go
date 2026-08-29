@@ -5,8 +5,9 @@
 //   - Sender-identity rate limits live in Redis (token bucket per E.164
 //     phone number) since carrier MPS is per-number, not per-account.
 //     Bucket check is inserted before each send attempt.
-//   - LCR (least-cost routing): provider list is already priority-ordered
-//     by the control-plane based on destination country. We just iterate.
+//   - LCR (least-cost routing): the control plane supplies a base priority
+//     order in project_channel_providers; the lcr.Resolver then reorders that
+//     list per destination country from rate-card data before we iterate.
 package consumer
 
 import (
@@ -80,11 +81,47 @@ func New(ctx context.Context, cfg *config.Config, log *zap.Logger) (*Consumer, e
 		return nil, err
 	}
 
+	// Every provider whose credentials are present at startup is registered.
+	// Per-message ordering is decided later: the control plane sets a base
+	// priority in project_channel_providers, and the LCR resolver reorders on
+	// top of that per destination country.
 	reg := adapter.NewRegistry()
-	if cfg.TwilioAccountSID != "" && cfg.TwilioAuthToken != "" {
-		reg.Register(adapter.NewTwilio(cfg.TwilioAccountSID, cfg.TwilioAuthToken))
-		log.Info("registered sms adapter", zap.String("provider", "twilio"))
+	regIf := func(ok bool, name string, build func() adapter.Adapter) {
+		if !ok {
+			return
+		}
+		reg.Register(build())
+		log.Info("registered sms adapter", zap.String("provider", name))
 	}
+
+	regIf(cfg.TwilioAccountSID != "" && cfg.TwilioAuthToken != "", "twilio",
+		func() adapter.Adapter { return adapter.NewTwilio(cfg.TwilioAccountSID, cfg.TwilioAuthToken) })
+	regIf(cfg.VonageAPIKey != "" && cfg.VonageAPISecret != "", "vonage",
+		func() adapter.Adapter {
+			return adapter.NewVonage(cfg.VonageAPIKey, cfg.VonageAPISecret, cfg.VonageAppID, nil)
+		})
+	regIf(cfg.MessageBirdKey != "", "messagebird",
+		func() adapter.Adapter { return adapter.NewMessageBird(cfg.MessageBirdKey) })
+	regIf(cfg.PlivoAuthID != "" && cfg.PlivoAuthToken != "", "plivo",
+		func() adapter.Adapter { return adapter.NewPlivo(cfg.PlivoAuthID, cfg.PlivoAuthToken) })
+	regIf(cfg.SinchServicePlan != "" && cfg.SinchAPIToken != "", "sinch",
+		func() adapter.Adapter { return adapter.NewSinch(cfg.SinchServicePlan, cfg.SinchAPIToken) })
+	regIf(cfg.InfobipBaseURL != "" && cfg.InfobipAPIKey != "", "infobip",
+		func() adapter.Adapter { return adapter.NewInfobip(cfg.InfobipBaseURL, cfg.InfobipAPIKey) })
+	regIf(cfg.KaleyraSID != "" && cfg.KaleyraAPIKey != "", "kaleyra",
+		func() adapter.Adapter { return adapter.NewKaleyra(cfg.KaleyraSID, cfg.KaleyraAPIKey) })
+	regIf(cfg.GupshupAPIKey != "" && cfg.GupshupUserID != "", "gupshup",
+		func() adapter.Adapter {
+			return adapter.NewGupshup(adapter.GupshupConfig{
+				APIKey: cfg.GupshupAPIKey, UserID: cfg.GupshupUserID, Method: cfg.GupshupMethod,
+			})
+		})
+	regIf(cfg.MSG91AuthKey != "" && cfg.MSG91SenderID != "", "msg91",
+		func() adapter.Adapter {
+			return adapter.NewMSG91(adapter.MSG91Config{
+				AuthKey: cfg.MSG91AuthKey, SenderID: cfg.MSG91SenderID, Route: cfg.MSG91Route,
+			})
+		})
 
 	resolver := lcr.New(st.Pool(), log)
 

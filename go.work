@@ -1,0 +1,23 @@
+go 1.24.2
+
+use (
+	./packages/shared-go/pulsar
+	./services/billing-aggregator
+	./services/conversation
+	./services/dispatcher-email
+	./services/dispatcher-push
+	./services/dispatcher-rcs
+	./services/dispatcher-sms
+	./services/dispatcher-social
+	./services/dispatcher-voice
+	./services/dispatcher-whatsapp
+	./services/dns-verifier
+	./services/inbound-event-consumer
+	./services/inbound-receiver
+	./services/kafka-pulsar-mirror
+	./services/number-manager
+	./services/opensearch-ingest
+	./services/realtime-hub
+	./services/webhook-pump
+	./services/workflow-runtime
+)
